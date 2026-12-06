@@ -55,6 +55,23 @@ How merging behaves:
 
 `tests/Unit/Output/JsonWriterTest.php` parses the example in section 12 of the schema doc and checks the writer reproduces it byte for byte, so the doc and the code cannot drift apart.
 
+## Fixtures and ground truth (`tests/Fixtures/apps/`)
+
+Each fixture is a small fake Laravel app (plain files, no `vendor/`) used only as
+extractor input. Next to it, `EXPECTED.md` lists every node and edge a perfect
+scan must produce, plus a "must NOT be emitted" list. It is the accuracy contract:
+extractor tests compare their output to it by id and confidence. See
+[ADR 0004](decisions/0004-fixture-ground-truth.md).
+
+| Fixture | Covers |
+|---|---|
+| `shop` | Every node and edge type of schema v1, all `certain`: named/grouped/resource/invokable/closure/api routes, FormRequest, service with event + job + HTTP call, policy via `authorize()` and `@can`, model relations, migrations with foreign keys, Blade `@extends`/`@include`/links/forms. |
+
+Guards: `pint.json` excludes `tests/Fixtures` (formatting would shift lines),
+`composer.json` keeps the fixtures out of the classmap, and
+`tests/Unit/Fixtures/ShopFixtureTest.php` checks the fixture parses and that every
+`file:line` in `EXPECTED.md` points at a real line.
+
 ## Rules every edge follows
 
 - Carries **evidence**: file, line, extractor name.

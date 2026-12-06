@@ -33,7 +33,10 @@
     "autoload": {
         "psr-4": {
             "AbdullahDheir\\Mapit\\": "src/"
-        }
+        },
+        "exclude-from-classmap": [
+            "tests/Fixtures/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
