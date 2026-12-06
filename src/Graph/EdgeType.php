@@ -1,0 +1,66 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Graph;
+
+/** Edge catalogue: docs/graph-schema.md section 8. An edge outside it is a bug. */
+enum EdgeType: string
+{
+    case Contains = 'contains';
+    case Includes = 'includes';
+    case Renders = 'renders';
+    case NavigatesTo = 'navigates_to';
+    case SubmitsTo = 'submits_to';
+    case HandledBy = 'handled_by';
+    case ProtectedBy = 'protected_by';
+    case ValidatedBy = 'validated_by';
+    case AuthorizedBy = 'authorized_by';
+    case Calls = 'calls';
+    case Reads = 'reads';
+    case Writes = 'writes';
+    case RelatesTo = 'relates_to';
+    case MapsToTable = 'maps_to_table';
+    case Dispatches = 'dispatches';
+    case Listens = 'listens';
+    case RequestsExternal = 'requests_external';
+
+    /** @return list<NodeType> */
+    public function allowedFrom(): array
+    {
+        $actors = [NodeType::ControllerAction, NodeType::Service, NodeType::Listener, NodeType::Job];
+
+        return match ($this) {
+            self::Contains, self::Includes => [NodeType::Page],
+            self::Renders => [NodeType::ControllerAction, NodeType::Route],
+            self::NavigatesTo => [NodeType::UiElement, NodeType::ControllerAction],
+            self::SubmitsTo => [NodeType::UiElement],
+            self::HandledBy, self::ProtectedBy => [NodeType::Route],
+            self::ValidatedBy => [NodeType::ControllerAction],
+            self::AuthorizedBy => [NodeType::ControllerAction, NodeType::Route, NodeType::UiElement],
+            self::Calls, self::Reads, self::Writes, self::RequestsExternal => $actors,
+            self::RelatesTo, self::MapsToTable => [NodeType::Model],
+            self::Dispatches => [...$actors, NodeType::Model],
+            self::Listens => [NodeType::Listener],
+        };
+    }
+
+    /** @return list<NodeType> */
+    public function allowedTo(): array
+    {
+        return match ($this) {
+            self::Contains => [NodeType::UiElement],
+            self::NavigatesTo, self::SubmitsTo => [NodeType::Route],
+            self::HandledBy => [NodeType::ControllerAction],
+            self::Includes, self::Renders => [NodeType::Page],
+            self::ProtectedBy => [NodeType::Middleware],
+            self::ValidatedBy => [NodeType::FormRequest],
+            self::AuthorizedBy => [NodeType::Policy],
+            self::Calls => [NodeType::Service],
+            self::Reads, self::Writes => [NodeType::Model, NodeType::Table],
+            self::RelatesTo => [NodeType::Model],
+            self::MapsToTable => [NodeType::Table],
+            self::Dispatches => [NodeType::Event, NodeType::Job],
+            self::Listens => [NodeType::Event],
+            self::RequestsExternal => [NodeType::ExternalApi],
+        };
+    }
+}

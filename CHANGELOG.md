@@ -12,6 +12,8 @@ All notable changes to `mapit` will be documented in this file.
 - Arch test guarding against database access from package code.
 - Graph schema v1 (`docs/graph-schema.md`) and ADR 0002: node/edge shape, ID rules, merging, versioning.
 - Edge types `contains`, `renders` and `includes`.
+- Graph data layer: `Node`, `Edge`, `Evidence` value objects, `NodeType` / `EdgeType` / `Confidence` enums, and `Graph`, which merges duplicate nodes and edges as they are added.
+- `Output\JsonWriter`: deterministic, pretty-printed `graph.json` (sorted by id), verified against the example in the schema doc.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.

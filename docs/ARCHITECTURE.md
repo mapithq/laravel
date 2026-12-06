@@ -33,6 +33,28 @@ when its content hash changes.
 | `resources/viewer/` | Viewer source (vanilla JS + inlined Cytoscape.js), built into one HTML template |
 | `tests/Fixtures/apps/` | Small fake Laravel apps used as extractor input |
 
+## Graph data layer (`src/Graph`, `src/Output`)
+
+Implements [graph-schema.md](graph-schema.md). No I/O except `JsonWriter`.
+
+| Class | Role |
+|---|---|
+| `NodeType`, `EdgeType`, `Confidence` | Backed enums. `EdgeType::allowedFrom()/allowedTo()` encode the edge catalogue (schema section 8). |
+| `Evidence` | `file`, `line`, `extractor`, `snippet` (normalised: one line, collapsed whitespace, max 120 chars). |
+| `Node`, `Edge` | `final readonly` value objects. Constructors validate the schema invariants (id prefix equals type, `file`/`line` null together, at least one evidence, edge endpoints allowed by the catalogue). `mergeWith()` returns a new object. `Edge::id()` is derived (`from\|type\|to[#from_method>method]`), never stored. |
+| `Precedence`, `Merge` | Extractor precedence and the shared merge rules (deep-merge `meta`, union and dedupe evidence). |
+| `Graph` | The only mutable class. `addNode()` / `addEdge()` merge by canonical id as they go, so extractors never coordinate. `nodes()` / `edges()` come back sorted by id. |
+| `Output\JsonWriter` | Deterministic JSON (sorted ids, evidence and object keys, 2-space indent, trailing newline), written atomically. |
+
+How merging behaves:
+
+- Class-keyed ids (`model`, `service`, `controller_action`, ...) match case-insensitively; the **defining** node's casing is kept (a node with a `file` beats a pure reference, ties go to extractor precedence).
+- Same-id edges merge evidence, `meta` and confidence (`certain` wins). Two calls through different methods have different edge ids, so they stay two edges.
+- Lists inside `meta` are merged as scalars (the winner's list is kept); only associative arrays are deep-merged.
+- Resolving `route:?:name` placeholders belongs to the `Resolver`, not to `Graph`.
+
+`tests/Unit/Output/JsonWriterTest.php` parses the example in section 12 of the schema doc and checks the writer reproduces it byte for byte, so the doc and the code cannot drift apart.
+
 ## Rules every edge follows
 
 - Carries **evidence**: file, line, extractor name.
