@@ -10,6 +10,8 @@ All notable changes to `mapit` will be documented in this file.
 - `mapit:scan` command stub (`--json`, `--open`); no extraction yet.
 - `docs/ARCHITECTURE.md` and ADR 0001 (static analysis first).
 - Arch test guarding against database access from package code.
+- Graph schema v1 (`docs/graph-schema.md`) and ADR 0002: node/edge shape, ID rules, merging, versioning.
+- Edge types `contains`, `renders` and `includes`.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.

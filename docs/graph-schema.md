@@ -1,0 +1,883 @@
+# Graph schema (v1)
+
+The graph is the single contract between the extractors, the resolver, the JSON
+writer and the viewer. This document is the source of truth for its shape. The
+reasoning behind the main choices is in
+[ADR 0002](decisions/0002-graph-schema.md).
+
+- **Schema version:** `1`
+- **Output:** `storage/mapit/graph.json`
+- Everything is deterministic except `metadata.scanned_at` (see [Determinism](#determinism)).
+
+## 1. Top level
+
+```json
+{
+  "schema_version": 1,
+  "metadata": { "...": "see 2" },
+  "nodes": [],
+  "edges": []
+}
+```
+
+## 2. Metadata
+
+| Field | Type | Notes |
+|---|---|---|
+| `app_name` | string | From `config('app.name')`, falling back to the folder name. |
+| `laravel_version` | string | From `composer.lock` (static; the app is never booted). |
+| `php_version` | string | PHP version Mapit ran on. |
+| `mapit_version` | string | Version of this package. Not the same as `schema_version`. |
+| `scanned_at` | string | ISO-8601 UTC. The only non-deterministic field. |
+| `extractors` | string[] | Extractors that ran, sorted. |
+| `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
+
+Metadata never contains absolute paths (they would leak the user's home folder).
+
+## 3. Node
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | Stable and deterministic, see [section 6](#6-node-ids). Opaque: never parse it, read `type` and `meta`. |
+| `type` | string | One of the node types below. Always equal to the id prefix. |
+| `label` | string | Human readable. For a `ui_element`, its visible text. |
+| `file` | string or null | Path relative to the app root, `/` separators. Where the node is **defined**. `null` for vendor/framework nodes and unresolved ones. |
+| `line` | int or null | 1-based. `null` exactly when `file` is `null`. |
+| `meta` | object | Type-specific details. May be `{}`. Unknown keys must be ignored by consumers. |
+| `confidence` | `certain` or `inferred` | See [section 5](#5-confidence). |
+| `evidence` | Evidence[] | Every place an extractor identified this node (at least one). |
+
+Node types: `page`, `ui_element`, `route`, `controller_action`, `form_request`,
+`service`, `model`, `table`, `event`, `listener`, `job`, `policy`, `middleware`,
+`external_api`.
+
+`service` and `model` nodes are **class-level**. Which method a call goes to is
+recorded on the edge (see [section 9](#9-tracing-method-aware)).
+`controller_action` nodes are method-level (`Class@method`).
+
+## 4. Edge and evidence
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | See [section 7](#7-edge-ids). |
+| `from`, `to` | string | Node ids. Both must exist in `nodes` (unresolved targets become placeholder nodes). |
+| `type` | string | One of the edge types in [section 8](#8-edge-catalogue). |
+| `confidence` | `certain` or `inferred` | |
+| `evidence` | Evidence[] | At least one. |
+| `meta` | object | Common keys: `method`, `from_method`, `via`, `parameters`, `position`. |
+
+**Evidence** (identical on nodes and edges):
+
+| Field | Type | Notes |
+|---|---|---|
+| `file` | string | Relative to the app root. |
+| `line` | int | 1-based. |
+| `extractor` | string | Short class name, e.g. `RouteExtractor`. |
+| `snippet` | string | The source line, trimmed, whitespace collapsed, at most 120 characters, single line. |
+
+## 5. Confidence
+
+- `certain`: explicit in code, or following from Laravel's fixed rules
+  (model → table naming, event listener discovery by type-hint). Edges that rely
+  on such a rule carry `meta.via` (`"convention"`, `"type-hint"`, …) so the viewer can
+  say why.
+- `inferred`: a heuristic, unresolved dynamic code, or anything an AI proposed.
+  Never silently promoted to `certain`.
+
+## 6. Node IDs
+
+Format: `<type>:<key>`. The prefix is the node type exactly.
+
+| Type | Key | Example |
+|---|---|---|
+| `page` | Dotted view name. Package views keep `::`. | `page:checkout`, `page:mail::invoice` |
+| `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
+| `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
+| `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
+| `form_request`, `service`, `model`, `event`, `listener`, `job`, `policy` | FQCN, no leading `\`. | `model:App\Models\Order` |
+| `table` | Table name. `<connection>.<table>` only for a non-default connection. | `table:orders` |
+| `middleware` | The registered alias, else the FQCN. Parameters are stripped (`can:update,post` → `middleware:can`, parameters go on the edge). Groups are `group:<name>`. | `middleware:auth` |
+| `external_api` | Host when static. Else `config:<key>` or `env:<KEY>` (and the edge is `inferred`). | `external_api:api.stripe.com` |
+
+Rules for all IDs:
+
+1. IDs contain no line numbers. The single exception is a closure action, which has no other name.
+2. A ui_element's key is built from the **view name**, not the file path, so moving a file keeps the ID.
+3. FQCNs keep the casing of their declaration. They are compared case-insensitively (as PHP does), and the declared casing wins when merging.
+4. If a ui_element's target cannot be read statically (a dynamic `{{ $url }}`), the target is `?` (`ui_element:checkout:link:GET:?`) and no navigation edge is emitted. Never invent a target.
+5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging).
+
+## 7. Edge IDs
+
+```
+<from>|<type>|<to>
+<from>|<type>|<to>#<from_method>><method>      (when either is set)
+```
+
+An absent side is empty (`#create>`). The ID is unique by construction, so two
+calls between the same classes through different methods are two edges:
+`OrderService::create → Order::create` and `OrderService::cancel → Order::update`.
+
+Because node ids can contain `|` (multi-method routes), never split an edge id.
+Use `from`, `to` and `type`.
+
+## 8. Edge catalogue
+
+| Edge | From | To | Meaning |
+|---|---|---|---|
+| `contains` | page | ui_element | The view contains the element. |
+| `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
+| `renders` | controller_action, route | page | `view()`, `Route::view()`. |
+| `navigates_to` | ui_element, controller_action | route | Link, `href`, `redirect()->route()`. |
+| `submits_to` | ui_element | route | Form action. |
+| `handled_by` | route | controller_action | |
+| `protected_by` | route | middleware | `meta.position` keeps the order. |
+| `validated_by` | controller_action | form_request | |
+| `authorized_by` | controller_action, route, ui_element | policy | `authorize()`, `can:`, `@can`. `meta.ability`. |
+| `calls` | controller_action, service, listener, job | service | |
+| `reads`, `writes` | controller_action, service, listener, job | model, table | |
+| `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.foreign_key`. |
+| `maps_to_table` | model | table | |
+| `dispatches` | controller_action, service, listener, job, model | event, job | |
+| `listens` | listener | event | `meta.method` is the handler. |
+| `requests_external` | controller_action, service, listener, job | external_api | |
+
+An edge outside this table is a bug, not an extension: add it here first.
+
+## 9. Tracing (method-aware)
+
+Following a chain from a button must not pull in unrelated calls from other
+methods of the same class. Class-level nodes would otherwise mix them.
+
+- `meta.method`: the method that is **called** on the target.
+- `meta.from_method`: the method the call **starts from** in the source class.
+
+Rule: when a trace arrives at a node through an edge, the *arrival method* is
+that edge's `meta.method`. From that node it follows only outgoing edges whose
+`from_method` equals the arrival method, plus edges with no `from_method` at all
+(class-level facts such as `maps_to_table` and `relates_to`).
+
+Details:
+
+- A `controller_action` is already method-level, so its arrival method is its own
+  `meta.method`.
+- `listens` is stored listener → event but is followed **backwards** in a forward
+  trace (an event reaches its listeners). The arrival method is the edge's
+  `meta.method` (`handle`).
+- A trace may visit the same class-level node again with a different arrival
+  method. Visited-ness is tracked per (node, arrival method).
+
+Example: `OrderService` has `create` and `cancel`. A trace that arrived through
+`calls … method: "create"` follows `writes … from_method: "create"` and ignores
+`writes … from_method: "cancel"`, so `cancel`'s writes never show up under the
+checkout button.
+
+## 10. Merging
+
+Extractors are independent. Each emits nodes and edges for what it sees. The
+merger combines them **by id** before resolving references:
+
+1. **Same id, different `type`** is a bug. Abort with an error naming both extractors.
+2. **`file`, `line`, `label`:** taken from the extractor that *defines* the node
+   (class declaration, route definition, view file, migration) over one that only
+   references it. A pure reference has `file: null`. Ties go to extractor
+   precedence: `Route > Controller > Model > Migration > FormRequest > Blade > Event`, then the rest alphabetically.
+3. **`meta`:** deep merge. For a conflicting scalar the higher-precedence extractor wins.
+4. **`evidence`:** union, deduplicated on `(file, line, extractor)`, then sorted.
+5. **`confidence`:** `certain` if any contributor says `certain`.
+6. **Edges** merge the same way, keyed by edge id (their `meta` follows rule 3).
+7. **Resolve.** Unresolved ids (`route:?:orders.store`) are rewritten to the real
+   node and their edges re-keyed, then merged again by rules 4–6.
+8. **Placeholders.** A reference that is still unresolved after resolving keeps a
+   node with `meta.unresolved: true`, `file: null`, `confidence: inferred`; edges
+   pointing to it are `inferred`.
+
+In the example below:
+
+- `model:App\Models\Order` is defined by `ModelExtractor` (the class) and only
+  referenced by `ServiceExtractor` (`Order::create`). `file`/`line` come from the class;
+  both pieces of evidence are kept.
+- `route:POST:/orders` is defined by `RouteExtractor`. `BladeExtractor` only knew
+  the name `orders.store` (`route:?:orders.store`); after resolving, its evidence
+  (the `<form>` line) is merged in.
+- `table:orders` is defined by `MigrationExtractor` and also reached by
+  `ModelExtractor` through the naming convention.
+
+## 11. Determinism
+
+Same code, same Mapit version → byte-identical JSON, except `scanned_at`
+(and `duration_ms` in stats).
+
+- `nodes` and `edges` sorted by `id`, bytewise (`strcmp`).
+- `evidence` sorted by `(file, line, extractor)`.
+- Object keys sorted alphabetically (`meta` included).
+- Pretty-printed, 2 spaces, unescaped slashes and unicode, trailing newline.
+- Paths relative to the app root, `/` separators on every OS.
+
+## 12. Example
+
+The chain: button **Confirm order** in `resources/views/checkout.blade.php`
+→ `POST /orders` (`orders.store`, middleware `auth`, `verified`)
+→ `OrderController@store` → `StoreOrderRequest` → `OrderService::create`
+→ `Order::create` → table `orders`, plus `event(OrderPlaced)` → `SendInvoiceListener`.
+It also shows the page, its layout, and the controller that renders it.
+
+```json
+{
+  "edges": [
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/CheckoutController.php",
+          "line": 12,
+          "snippet": "return view('checkout');"
+        }
+      ],
+      "from": "controller_action:App\\Http\\Controllers\\CheckoutController@show",
+      "id": "controller_action:App\\Http\\Controllers\\CheckoutController@show|renders|page:checkout",
+      "meta": {},
+      "to": "page:checkout",
+      "type": "renders"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/OrderController.php",
+          "line": 26,
+          "snippet": "$order = $orders->create($request->validated());"
+        }
+      ],
+      "from": "controller_action:App\\Http\\Controllers\\OrderController@store",
+      "id": "controller_action:App\\Http\\Controllers\\OrderController@store|calls|service:App\\Services\\OrderService#store>create",
+      "meta": {
+        "from_method": "store",
+        "method": "create",
+        "via": "method-injection"
+      },
+      "to": "service:App\\Services\\OrderService",
+      "type": "calls"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/OrderController.php",
+          "line": 22,
+          "snippet": "public function store(StoreOrderRequest $request, OrderService $orders): RedirectResponse"
+        }
+      ],
+      "from": "controller_action:App\\Http\\Controllers\\OrderController@store",
+      "id": "controller_action:App\\Http\\Controllers\\OrderController@store|validated_by|form_request:App\\Http\\Requests\\StoreOrderRequest",
+      "meta": {
+        "parameter": "$request"
+      },
+      "to": "form_request:App\\Http\\Requests\\StoreOrderRequest",
+      "type": "validated_by"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Listeners/SendInvoiceListener.php",
+          "line": 14,
+          "snippet": "public function handle(OrderPlaced $event): void"
+        }
+      ],
+      "from": "listener:App\\Listeners\\SendInvoiceListener",
+      "id": "listener:App\\Listeners\\SendInvoiceListener|listens|event:App\\Events\\OrderPlaced#>handle",
+      "meta": {
+        "method": "handle",
+        "via": "type-hint"
+      },
+      "to": "event:App\\Events\\OrderPlaced",
+      "type": "listens"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ModelExtractor",
+          "file": "app/Models/Order.php",
+          "line": 9,
+          "snippet": "class Order extends Model"
+        }
+      ],
+      "from": "model:App\\Models\\Order",
+      "id": "model:App\\Models\\Order|maps_to_table|table:orders",
+      "meta": {
+        "table": "orders",
+        "via": "convention"
+      },
+      "to": "table:orders",
+      "type": "maps_to_table"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 18,
+          "snippet": "<button type=\"submit\">Confirm order</button>"
+        }
+      ],
+      "from": "page:checkout",
+      "id": "page:checkout|contains|ui_element:checkout:button:POST:orders.store",
+      "meta": {},
+      "to": "ui_element:checkout:button:POST:orders.store",
+      "type": "contains"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 1,
+          "snippet": "@extends('layouts.app')"
+        }
+      ],
+      "from": "page:checkout",
+      "id": "page:checkout|includes|page:layouts.app",
+      "meta": {
+        "directive": "extends"
+      },
+      "to": "page:layouts.app",
+      "type": "includes"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "from": "route:POST:/orders",
+      "id": "route:POST:/orders|handled_by|controller_action:App\\Http\\Controllers\\OrderController@store",
+      "meta": {},
+      "to": "controller_action:App\\Http\\Controllers\\OrderController@store",
+      "type": "handled_by"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "from": "route:POST:/orders",
+      "id": "route:POST:/orders|protected_by|middleware:auth",
+      "meta": {
+        "parameters": [],
+        "position": 0
+      },
+      "to": "middleware:auth",
+      "type": "protected_by"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "from": "route:POST:/orders",
+      "id": "route:POST:/orders|protected_by|middleware:verified",
+      "meta": {
+        "parameters": [],
+        "position": 1
+      },
+      "to": "middleware:verified",
+      "type": "protected_by"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 19,
+          "snippet": "event(new OrderPlaced($order));"
+        }
+      ],
+      "from": "service:App\\Services\\OrderService",
+      "id": "service:App\\Services\\OrderService|dispatches|event:App\\Events\\OrderPlaced#create>",
+      "meta": {
+        "from_method": "create"
+      },
+      "to": "event:App\\Events\\OrderPlaced",
+      "type": "dispatches"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ServiceExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 17,
+          "snippet": "$order = Order::create($data);"
+        }
+      ],
+      "from": "service:App\\Services\\OrderService",
+      "id": "service:App\\Services\\OrderService|writes|model:App\\Models\\Order#create>create",
+      "meta": {
+        "from_method": "create",
+        "method": "create"
+      },
+      "to": "model:App\\Models\\Order",
+      "type": "writes"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 14,
+          "snippet": "<form method=\"POST\" action=\"{{ route('orders.store') }}\">"
+        }
+      ],
+      "from": "ui_element:checkout:button:POST:orders.store",
+      "id": "ui_element:checkout:button:POST:orders.store|submits_to|route:POST:/orders",
+      "meta": {
+        "http_method": "POST",
+        "route_name": "orders.store"
+      },
+      "to": "route:POST:/orders",
+      "type": "submits_to"
+    }
+  ],
+  "metadata": {
+    "app_name": "shop",
+    "extractors": [
+      "BladeExtractor",
+      "ControllerExtractor",
+      "EventExtractor",
+      "FormRequestExtractor",
+      "MigrationExtractor",
+      "ModelExtractor",
+      "RouteExtractor",
+      "ServiceExtractor"
+    ],
+    "laravel_version": "12.4.1",
+    "mapit_version": "0.1.0",
+    "php_version": "8.4.27",
+    "scanned_at": "2026-12-06T15:30:00Z",
+    "stats": {
+      "duration_ms": 412,
+      "edges": 13,
+      "edges_by_type": {
+        "calls": 1,
+        "contains": 1,
+        "dispatches": 1,
+        "handled_by": 1,
+        "includes": 1,
+        "listens": 1,
+        "maps_to_table": 1,
+        "protected_by": 2,
+        "renders": 1,
+        "submits_to": 1,
+        "validated_by": 1,
+        "writes": 1
+      },
+      "files_from_cache": 0,
+      "files_scanned": 11,
+      "inferred_edges": 0,
+      "nodes": 14,
+      "nodes_by_type": {
+        "controller_action": 2,
+        "event": 1,
+        "form_request": 1,
+        "listener": 1,
+        "middleware": 2,
+        "model": 1,
+        "page": 2,
+        "route": 1,
+        "service": 1,
+        "table": 1,
+        "ui_element": 1
+      }
+    }
+  },
+  "nodes": [
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/CheckoutController.php",
+          "line": 10,
+          "snippet": "public function show(): View"
+        }
+      ],
+      "file": "app/Http/Controllers/CheckoutController.php",
+      "id": "controller_action:App\\Http\\Controllers\\CheckoutController@show",
+      "label": "CheckoutController@show",
+      "line": 10,
+      "meta": {
+        "class": "App\\Http\\Controllers\\CheckoutController",
+        "method": "show"
+      },
+      "type": "controller_action"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/OrderController.php",
+          "line": 22,
+          "snippet": "public function store(StoreOrderRequest $request, OrderService $orders): RedirectResponse"
+        },
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "file": "app/Http/Controllers/OrderController.php",
+      "id": "controller_action:App\\Http\\Controllers\\OrderController@store",
+      "label": "OrderController@store",
+      "line": 22,
+      "meta": {
+        "class": "App\\Http\\Controllers\\OrderController",
+        "method": "store"
+      },
+      "type": "controller_action"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Events/OrderPlaced.php",
+          "line": 9,
+          "snippet": "class OrderPlaced"
+        },
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 19,
+          "snippet": "event(new OrderPlaced($order));"
+        }
+      ],
+      "file": "app/Events/OrderPlaced.php",
+      "id": "event:App\\Events\\OrderPlaced",
+      "label": "OrderPlaced",
+      "line": 9,
+      "meta": {},
+      "type": "event"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/OrderController.php",
+          "line": 22,
+          "snippet": "public function store(StoreOrderRequest $request, OrderService $orders): RedirectResponse"
+        },
+        {
+          "extractor": "FormRequestExtractor",
+          "file": "app/Http/Requests/StoreOrderRequest.php",
+          "line": 8,
+          "snippet": "class StoreOrderRequest extends FormRequest"
+        }
+      ],
+      "file": "app/Http/Requests/StoreOrderRequest.php",
+      "id": "form_request:App\\Http\\Requests\\StoreOrderRequest",
+      "label": "StoreOrderRequest",
+      "line": 8,
+      "meta": {
+        "rule_fields": [
+          "address_id",
+          "items"
+        ]
+      },
+      "type": "form_request"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Listeners/SendInvoiceListener.php",
+          "line": 10,
+          "snippet": "class SendInvoiceListener implements ShouldQueue"
+        }
+      ],
+      "file": "app/Listeners/SendInvoiceListener.php",
+      "id": "listener:App\\Listeners\\SendInvoiceListener",
+      "label": "SendInvoiceListener",
+      "line": 10,
+      "meta": {
+        "queued": true
+      },
+      "type": "listener"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "file": null,
+      "id": "middleware:auth",
+      "label": "auth",
+      "line": null,
+      "meta": {
+        "alias": "auth",
+        "class": "Illuminate\\Auth\\Middleware\\Authenticate"
+      },
+      "type": "middleware"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "file": null,
+      "id": "middleware:verified",
+      "label": "verified",
+      "line": null,
+      "meta": {
+        "alias": "verified",
+        "class": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified"
+      },
+      "type": "middleware"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ModelExtractor",
+          "file": "app/Models/Order.php",
+          "line": 9,
+          "snippet": "class Order extends Model"
+        },
+        {
+          "extractor": "ServiceExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 17,
+          "snippet": "$order = Order::create($data);"
+        }
+      ],
+      "file": "app/Models/Order.php",
+      "id": "model:App\\Models\\Order",
+      "label": "Order",
+      "line": 9,
+      "meta": {
+        "table": "orders",
+        "table_resolved_by": "convention"
+      },
+      "type": "model"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/CheckoutController.php",
+          "line": 12,
+          "snippet": "return view('checkout');"
+        },
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 1,
+          "snippet": "@extends('layouts.app')"
+        }
+      ],
+      "file": "resources/views/checkout.blade.php",
+      "id": "page:checkout",
+      "label": "checkout",
+      "line": 1,
+      "meta": {
+        "view": "checkout"
+      },
+      "type": "page"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 1,
+          "snippet": "@extends('layouts.app')"
+        },
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/layouts/app.blade.php",
+          "line": 1,
+          "snippet": "<!DOCTYPE html>"
+        }
+      ],
+      "file": "resources/views/layouts/app.blade.php",
+      "id": "page:layouts.app",
+      "label": "layouts.app",
+      "line": 1,
+      "meta": {
+        "view": "layouts.app"
+      },
+      "type": "page"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 14,
+          "snippet": "<form method=\"POST\" action=\"{{ route('orders.store') }}\">"
+        },
+        {
+          "extractor": "RouteExtractor",
+          "file": "routes/web.php",
+          "line": 14,
+          "snippet": "Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware(['auth', 'verified']);"
+        }
+      ],
+      "file": "routes/web.php",
+      "id": "route:POST:/orders",
+      "label": "POST /orders",
+      "line": 14,
+      "meta": {
+        "action": "App\\Http\\Controllers\\OrderController@store",
+        "methods": [
+          "POST"
+        ],
+        "middleware": [
+          "auth",
+          "verified"
+        ],
+        "name": "orders.store",
+        "uri": "/orders"
+      },
+      "type": "route"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ControllerExtractor",
+          "file": "app/Http/Controllers/OrderController.php",
+          "line": 26,
+          "snippet": "$order = $orders->create($request->validated());"
+        },
+        {
+          "extractor": "ServiceExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 11,
+          "snippet": "class OrderService"
+        },
+        {
+          "extractor": "EventExtractor",
+          "file": "app/Services/OrderService.php",
+          "line": 19,
+          "snippet": "event(new OrderPlaced($order));"
+        }
+      ],
+      "file": "app/Services/OrderService.php",
+      "id": "service:App\\Services\\OrderService",
+      "label": "OrderService",
+      "line": 11,
+      "meta": {},
+      "type": "service"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "ModelExtractor",
+          "file": "app/Models/Order.php",
+          "line": 9,
+          "snippet": "class Order extends Model"
+        },
+        {
+          "extractor": "MigrationExtractor",
+          "file": "database/migrations/2024_01_10_000000_create_orders_table.php",
+          "line": 12,
+          "snippet": "Schema::create('orders', function (Blueprint $table) {"
+        }
+      ],
+      "file": "database/migrations/2024_01_10_000000_create_orders_table.php",
+      "id": "table:orders",
+      "label": "orders",
+      "line": 12,
+      "meta": {},
+      "type": "table"
+    },
+    {
+      "confidence": "certain",
+      "evidence": [
+        {
+          "extractor": "BladeExtractor",
+          "file": "resources/views/checkout.blade.php",
+          "line": 18,
+          "snippet": "<button type=\"submit\">Confirm order</button>"
+        }
+      ],
+      "file": "resources/views/checkout.blade.php",
+      "id": "ui_element:checkout:button:POST:orders.store",
+      "label": "Confirm order",
+      "line": 18,
+      "meta": {
+        "element": "button",
+        "form_action_route": "orders.store",
+        "form_line": 14,
+        "form_method": "POST",
+        "page": "checkout"
+      },
+      "type": "ui_element"
+    }
+  ],
+  "schema_version": 1
+}
+```
+
+## 13. Versioning
+
+`schema_version` is an integer. It is independent of the package version.
+
+| Change | Bump? |
+|---|---|
+| New optional field, new `meta` key, new node type, new edge type | No. Consumers must ignore what they do not know. |
+| Removing or renaming a field, changing a field's type or meaning, **changing any ID rule or the edge id format** | Yes, `+1`. |
+
+An ID rule change always bumps, because cached graphs and saved diffs are keyed
+by ID.
+
+Rules:
+
+- The writer always emits the version it was built for.
+- The viewer refuses a `schema_version` higher than it supports, with a message
+  saying to upgrade Mapit. It does not guess.
+- The incremental cache is invalidated when the schema version changes.
+- Every bump needs an ADR and a CHANGELOG entry.
+- Within one major version of the package, only one schema version is written. There is no dual output.

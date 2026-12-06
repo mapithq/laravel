@@ -39,8 +39,9 @@ when its content hash changes.
 - Carries **confidence**: `certain` (explicit in code) or `inferred`.
 - Patterns that cannot be resolved statically become `inferred` edges or are skipped — never silent guesses.
 
-Node and edge types are listed in `CLAUDE.md`; the JSON format will be
-specified in `docs/graph-schema.md`.
+Node and edge types are listed in `CLAUDE.md`; the JSON format, ID rules and
+merge rules are specified in [graph-schema.md](graph-schema.md)
+([ADR 0002](decisions/0002-graph-schema.md)).
 
 ## Constraints
 
