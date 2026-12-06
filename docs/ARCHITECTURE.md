@@ -74,6 +74,22 @@ files, it never boots or executes the scanned app. See
 `tests/ArchTest.php` enforces that classes in `Extractors` implement `Extractor` and that
 `Detect` / `Support` use no Laravel facades or contracts.
 
+## Route extractor (`src/Extractors/RouteExtractor.php`, `src/Routes`)
+
+Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
+`protected_by` edges. See [ADR 0006](decisions/0006-route-sources.md).
+
+| Class | Role |
+|---|---|
+| `Extractors\RouteExtractor` | Picks the source (booted router when given a `RuntimeRouteReader`, else static; falls back to static on any error) and writes the graph. `RouteExtractor::forApplication($app)` builds the runtime variant. |
+| `Routes\StaticRouteReader` | AST fallback: `withRouting()` entry files, `Route::` chains, groups, resources, `require`d route files. Skips what it cannot read. |
+| `Routes\RuntimeRouteReader` | Reads `Router::getRoutes()` plus Reflection for action locations; skips vendor routes; takes definition lines from the static match. |
+| `Routes\ClassLocator` | FQCN and method to declaring file and line via the app's PSR-4 map, following `extends`. |
+| `RouteDefinition`, `RouteAction`, `MiddlewareUse` | Plain values shared by both readers. |
+
+`tests/Support/ExpectedGraph.php` parses a fixture's `EXPECTED.md` and prints a
+missing/extra diff; `shop` and `routing` fixtures are scored with it.
+
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 
 Each fixture is a small fake Laravel app (plain files, no `vendor/`) used only as

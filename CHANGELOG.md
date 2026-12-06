@@ -30,3 +30,4 @@ All notable changes to `mapit` will be documented in this file.
 ### Removed
 - PHPStan / Larastan tooling, config, baseline and CI workflow.
 - Skeleton config file, migration stub, model factory, facade, views and example command (not needed by a zero-config, static-only tool).
+- `RouteExtractor` (ADR 0006): routes, controller actions (closures included) and middleware from the booted router, with a static AST fallback (groups, resources, `match`/`any`, `Controller@method`, `require`d route files); scored against `shop` and the new `routing` fixture.

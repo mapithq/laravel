@@ -1,0 +1,153 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Routes;
+
+use Illuminate\Routing\Route;
+use Illuminate\Routing\Router;
+use ReflectionFunction;
+use ReflectionMethod;
+use Throwable;
+
+/**
+ * Reads the booted Router (ADR 0006): exact methods, URIs, names, middleware and
+ * actions as Laravel resolved them. Read-only: it never calls `getController()` or
+ * `gatherMiddleware()` (both can instantiate classes) and never dispatches a request.
+ *
+ * The Router does not know where a route was declared, so definition lines come
+ * from the static reader when it found the same route id.
+ */
+final class RuntimeRouteReader
+{
+    public function __construct(
+        private readonly Router $router,
+        private readonly string $basePath,
+    ) {}
+
+    /**
+     * @param  list<RouteDefinition>  $static
+     * @return list<RouteDefinition>
+     */
+    public function read(array $static): array
+    {
+        $byId = [];
+        foreach ($static as $definition) {
+            $byId[$definition->id()] ??= $definition;
+        }
+
+        $groups = array_keys($this->router->getMiddlewareGroups());
+        $definitions = [];
+
+        foreach ($this->router->getRoutes()->getRoutes() as $route) {
+            $definition = $this->definition($route, $groups, $byId);
+            if ($definition !== null) {
+                $definitions[] = $definition;
+            }
+        }
+
+        return $definitions;
+    }
+
+    /**
+     * @param  list<string>  $groups
+     * @param  array<string, RouteDefinition>  $static
+     */
+    private function definition(Route $route, array $groups, array $static): ?RouteDefinition
+    {
+        $uri = RouteDefinition::normalizeUri($route->uri());
+        $methods = RouteDefinition::normalizeMethods($route->methods());
+        $domain = $route->getDomain();
+        $probe = new RouteDefinition($methods, $uri, $domain, $route->getName(), RouteAction::unresolved(), [], null, null, '');
+        $match = $static[$probe->id()] ?? null;
+
+        $action = $this->action($route);
+        if (! $action->isResolved() && $match !== null) {
+            $action = $match->action;
+        }
+
+        // A route nobody in the app wrote: framework and package routes (/up, Livewire, ...).
+        if ($match === null && ($action->file === null || $this->isVendor($action->file))) {
+            return null;
+        }
+
+        $file = $match?->file ?? $action->file;
+        $line = $match?->line ?? $action->line;
+        if ($file === null || $line === null) {
+            return null; // no location to cite as evidence
+        }
+
+        $staticUses = [];
+        foreach ($match?->middleware ?? [] as $use) {
+            $staticUses[$use->id] = $use;
+        }
+        $snippet = $match->snippet ?? "{$route->uri()} -> ".($route->getActionName());
+
+        $excluded = array_map(fn (string $m): string => $this->id($m, $groups), $route->excludedMiddleware());
+        $middleware = [];
+        foreach ($route->middleware() as $name) {
+            if (! is_string($name)) {
+                continue; // closure middleware has no name
+            }
+            $use = MiddlewareUse::fromName($name, $file, $line, $snippet);
+            $id = $this->id($name, $groups);
+            if (in_array($id, $excluded, true) || isset($middleware[$id])) {
+                continue;
+            }
+            $known = $staticUses[$id] ?? null;
+            $middleware[$id] = new MiddlewareUse(
+                $id, $use->parameters,
+                $known->file ?? $file, $known->line ?? $line, $known->snippet ?? $snippet,
+            );
+        }
+
+        return new RouteDefinition($methods, $uri, $domain, $route->getName(), $action, array_values($middleware), $match?->file, $match?->line, $snippet);
+    }
+
+    /** @param  list<string>  $groups */
+    private function id(string $name, array $groups): string
+    {
+        $base = explode(':', ltrim($name, '\\'), 2)[0];
+
+        return MiddlewareUse::idFor($base, in_array($base, $groups, true));
+    }
+
+    private function action(Route $route): RouteAction
+    {
+        $uses = $route->getAction('uses');
+
+        try {
+            if ($uses instanceof \Closure) {
+                $reflection = new ReflectionFunction($uses);
+                $file = $this->relative($reflection->getFileName());
+
+                return $file === null ? RouteAction::unresolved() : RouteAction::closure($file, $reflection->getStartLine());
+            }
+
+            if (is_string($uses) && str_contains($uses, '@')) {
+                [$class, $method] = explode('@', $uses, 2);
+                $reflection = new ReflectionMethod($class, $method);
+
+                return RouteAction::controller($class, $method, $this->relative($reflection->getFileName()), $reflection->getStartLine() ?: null);
+            }
+        } catch (Throwable) {
+            // not loadable (e.g. a cached, serialized closure): the caller falls back to the static action
+        }
+
+        return RouteAction::unresolved();
+    }
+
+    private function relative(string|false $file): ?string
+    {
+        if ($file === false) {
+            return null;
+        }
+        $base = rtrim(str_replace('\\', '/', $this->basePath), '/').'/';
+        $file = str_replace('\\', '/', $file);
+
+        return str_starts_with($file, $base) ? substr($file, strlen($base)) : $file;
+    }
+
+    private function isVendor(string $file): bool
+    {
+        return str_starts_with($file, '/') || str_starts_with($file, 'vendor/');
+    }
+}

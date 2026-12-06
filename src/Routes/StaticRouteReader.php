@@ -1,0 +1,655 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Routes;
+
+use AbdullahDheir\Mapit\Support\PhpParserFactory;
+use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Illuminate\Support\Str;
+use PhpParser\Node;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
+
+/**
+ * Reads routes from `routes/*.php` by AST only (ADR 0006). Starts from the files
+ * `bootstrap/app.php` registers in `withRouting(web:, api:)` (else `routes/web.php`
+ * and `routes/api.php` by convention, then the group edges are `inferred`) and
+ * follows `Route::` chains, groups, `require`d route files and resources.
+ *
+ * What it cannot read (dynamic URIs, `Route::view`, `Route::redirect`, `then:`
+ * callbacks) is skipped, never guessed.
+ */
+final class StaticRouteReader
+{
+    private const REGISTER = ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match'];
+
+    private const ANY_VERBS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+
+    /** verb => [http methods, uri suffix] */
+    private const RESOURCE_VERBS = [
+        'index' => [['GET'], ''],
+        'create' => [['GET'], '/create'],
+        'store' => [['POST'], ''],
+        'show' => [['GET'], '/{p}'],
+        'edit' => [['GET'], '/{p}/edit'],
+        'update' => [['PUT', 'PATCH'], '/{p}'],
+        'destroy' => [['DELETE'], '/{p}'],
+    ];
+
+    private ProjectFiles $files;
+
+    /** @var list<RouteDefinition> */
+    private array $routes = [];
+
+    /** @var array<string, list<string>> */
+    private array $lines = [];
+
+    /** @var list<string> files being walked, to stop `require` cycles */
+    private array $visiting = [];
+
+    /** @return list<RouteDefinition> */
+    public function read(ProjectFiles $files): array
+    {
+        $this->files = $files;
+        $this->routes = [];
+        $this->lines = [];
+        $this->visiting = [];
+
+        $available = $files->routes();
+        foreach ($this->entries($files) as $entry) {
+            if (! in_array($entry['file'], $available, true)) {
+                continue;
+            }
+            $group = MiddlewareUse::group($entry['group'], $entry['groupFile'], $entry['groupLine'], $entry['groupSnippet'], $entry['inferred']);
+            $this->walkFile($entry['file'], $this->context(prefix: $entry['prefix'], middleware: [$group]));
+        }
+
+        return $this->routes;
+    }
+
+    // ---------------------------------------------------------------- entries
+
+    /** @return list<array{file: string, group: string, prefix: string, groupFile: string, groupLine: int, groupSnippet: string, inferred: bool}> */
+    private function entries(ProjectFiles $files): array
+    {
+        $bootstrap = 'bootstrap/app.php';
+        $entries = [];
+
+        if (is_file($files->path($bootstrap))) {
+            $stmts = PhpParserFactory::parse($files->read($bootstrap))->stmts;
+            $call = (new NodeFinder)->findFirst($stmts, static fn (Node $n): bool => $n instanceof MethodCall
+                && $n->name instanceof Node\Identifier && $n->name->toString() === 'withRouting');
+
+            if ($call instanceof MethodCall) {
+                $apiPrefix = 'api';
+                foreach ($call->args as $arg) {
+                    if ($arg instanceof Arg && $arg->name?->toString() === 'apiPrefix') {
+                        $apiPrefix = $this->literal($arg->value) ?? 'api';
+                    }
+                }
+                foreach ($call->args as $arg) {
+                    $name = $arg instanceof Arg ? $arg->name?->toString() : null;
+                    if (! in_array($name, ['web', 'api'], true)) {
+                        continue;
+                    }
+                    foreach ($this->pathList($arg->value, $bootstrap) as $path) {
+                        $entries[] = [
+                            'file' => $path,
+                            'group' => $name,
+                            'prefix' => $name === 'api' ? trim($apiPrefix, '/') : '',
+                            'groupFile' => $bootstrap,
+                            'groupLine' => $arg->getStartLine(),
+                            'groupSnippet' => $this->lineOf($bootstrap, $arg->getStartLine()),
+                            'inferred' => false,
+                        ];
+                    }
+                }
+
+                return $entries;
+            }
+        }
+
+        // No withRouting(): the RouteServiceProvider convention (Laravel 10 and older).
+        foreach (['web' => 'routes/web.php', 'api' => 'routes/api.php'] as $group => $file) {
+            if (is_file($files->path($file))) {
+                $entries[] = [
+                    'file' => $file,
+                    'group' => $group,
+                    'prefix' => $group === 'api' ? 'api' : '',
+                    'groupFile' => $file,
+                    'groupLine' => 1,
+                    'groupSnippet' => "convention: {$file} is loaded in the '{$group}' group",
+                    'inferred' => true,
+                ];
+            }
+        }
+
+        return $entries;
+    }
+
+    // ---------------------------------------------------------------- walking
+
+    /** @param  array<string, mixed>  $ctx */
+    private function walkFile(string $file, array $ctx): void
+    {
+        if (in_array($file, $this->visiting, true)) {
+            return;
+        }
+        $this->visiting[] = $file;
+        $this->walk(PhpParserFactory::parse($this->files->read($file))->stmts, $file, $ctx);
+        array_pop($this->visiting);
+    }
+
+    /**
+     * @param  array<Node>  $stmts
+     * @param  array<string, mixed>  $ctx
+     */
+    private function walk(array $stmts, string $file, array $ctx): void
+    {
+        foreach ($stmts as $stmt) {
+            if ($stmt instanceof Stmt\Expression) {
+                $this->walkExpr($stmt->expr, $file, $ctx);
+            } elseif ($stmt instanceof Stmt\ClassLike || $stmt instanceof Stmt\Function_ || $stmt instanceof Stmt\ClassMethod) {
+                continue;
+            } elseif ($stmt instanceof Stmt) {
+                foreach ($stmt->getSubNodeNames() as $name) {
+                    $value = $stmt->{$name};
+                    if (is_array($value)) {
+                        $this->walk(array_filter($value, static fn ($v): bool => $v instanceof Stmt), $file, $ctx);
+                    } elseif ($value instanceof Stmt) {
+                        $this->walk([$value], $file, $ctx);
+                    }
+                }
+            }
+        }
+    }
+
+    /** @param  array<string, mixed>  $ctx */
+    private function walkExpr(Expr $expr, string $file, array $ctx): void
+    {
+        if ($expr instanceof Expr\Include_) {
+            $this->include($expr->expr, $file, $ctx);
+
+            return;
+        }
+        if ($expr instanceof MethodCall || $expr instanceof StaticCall) {
+            $this->chain($expr, $file, $ctx);
+        }
+    }
+
+    /** @param  array<string, mixed>  $ctx */
+    private function include(Expr $path, string $file, array $ctx): void
+    {
+        $target = $this->evalPath($path, $file);
+        if ($target !== null && in_array($target, $this->files->routes(), true)) {
+            $this->walkFile($target, $ctx);
+        }
+    }
+
+    // ----------------------------------------------------------------- chains
+
+    /** @param  array<string, mixed>  $ctx */
+    private function chain(Expr $expr, string $file, array $ctx): void
+    {
+        $calls = $this->flatten($expr);
+        if ($calls === null) {
+            return;
+        }
+
+        $terminal = null;
+        foreach ($calls as $i => $call) {
+            if (in_array($call['name'], [...self::REGISTER, 'resource', 'apiResource', 'group'], true)) {
+                $terminal = $i;
+                break;
+            }
+        }
+        if ($terminal === null) {
+            return;
+        }
+
+        $groupName = $ctx['name'];
+        foreach ($calls as $i => $call) {
+            if ($i !== $terminal) {
+                $ctx = $this->applyAttribute($ctx, $call['name'], $call['args'], $file, $call['line']);
+            }
+        }
+
+        // A route is only named when this chain names it; a bare group prefix (`admin.`) is not a name.
+        $ctx['ownName'] = $ctx['name'] !== $groupName;
+        $call = $calls[$terminal];
+        match (true) {
+            $call['name'] === 'group' => $this->group($call['args'], $file, $ctx),
+            $call['name'] === 'resource' => $this->resource($call, $calls, $terminal, $file, $ctx, false),
+            $call['name'] === 'apiResource' => $this->resource($call, $calls, $terminal, $file, $ctx, true),
+            default => $this->register($call, $file, $ctx),
+        };
+    }
+
+    /** @return list<array{name: string, args: list<Arg>, line: int}>|null root call first */
+    private function flatten(Expr $expr): ?array
+    {
+        $calls = [];
+        while ($expr instanceof MethodCall) {
+            if ($expr->name instanceof Node\Identifier) {
+                array_unshift($calls, ['name' => $expr->name->toString(), 'args' => $this->args($expr->args), 'line' => $expr->name->getStartLine()]);
+            } else {
+                return null;
+            }
+            $expr = $expr->var;
+        }
+
+        if ($expr instanceof StaticCall && $expr->class instanceof Node\Name && $expr->name instanceof Node\Identifier
+            && in_array($expr->class->getLast(), ['Route', 'Router'], true)) {
+            array_unshift($calls, ['name' => $expr->name->toString(), 'args' => $this->args($expr->args), 'line' => $expr->name->getStartLine()]);
+
+            return $calls;
+        }
+
+        // `$router->get(...)`: the first method call is the root.
+        if ($expr instanceof Expr\Variable && $expr->name === 'router' && $calls !== []) {
+            return $calls;
+        }
+
+        return null;
+    }
+
+    /** @param  array<Arg|Node\VariadicPlaceholder>  $args @return list<Arg> */
+    private function args(array $args): array
+    {
+        return array_values(array_filter($args, static fn ($a): bool => $a instanceof Arg));
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     * @param  list<Arg>  $args
+     * @return array<string, mixed>
+     */
+    private function applyAttribute(array $ctx, string $name, array $args, string $file, int $line): array
+    {
+        $first = $args[0]->value ?? null;
+
+        switch ($name) {
+            case 'prefix':
+                $ctx['prefix'] = $this->join($ctx['prefix'], $this->literal($first) ?? '');
+                break;
+            case 'name':
+            case 'as':
+                $ctx['name'] .= $this->literal($first) ?? '';
+                break;
+            case 'domain':
+                $ctx['domain'] = $this->literal($first) ?? $ctx['domain'];
+                break;
+            case 'namespace':
+                $ctx['namespace'] = $this->literal($first) ?? $ctx['namespace'];
+                break;
+            case 'controller':
+                $ctx['controller'] = $this->literal($first) ?? $ctx['controller'];
+                break;
+            case 'middleware':
+                foreach ($this->middlewareUses($args, $file, $line) as $use) {
+                    $ctx['middleware'][] = $use;
+                }
+                break;
+            case 'withoutMiddleware':
+                foreach ($this->middlewareUses($args, $file, $line) as $use) {
+                    $ctx['without'][] = $use->id;
+                }
+                break;
+        }
+
+        return $ctx;
+    }
+
+    /** @param  array<string, mixed>  $ctx @return array<string, mixed> */
+    private function applyArray(array $ctx, Expr $attributes, string $file): array
+    {
+        if (! $attributes instanceof Expr\Array_) {
+            return $ctx;
+        }
+        foreach ($attributes->items as $item) {
+            $key = $item->key instanceof String_ ? $item->key->value : null;
+            $name = match ($key) {
+                'prefix' => 'prefix', 'as' => 'name', 'domain' => 'domain', 'namespace' => 'namespace',
+                'controller' => 'controller', 'middleware' => 'middleware', 'excluded_middleware' => 'withoutMiddleware',
+                default => null,
+            };
+            if ($name !== null) {
+                $ctx = $this->applyAttribute($ctx, $name, [new Arg($item->value)], $file, $item->getStartLine());
+            }
+        }
+
+        return $ctx;
+    }
+
+    /** @param  list<Arg>  $args @param  array<string, mixed>  $ctx */
+    private function group(array $args, string $file, array $ctx): void
+    {
+        $body = null;
+        foreach ($args as $arg) {
+            if ($arg->value instanceof Expr\Array_ && count($args) > 1) {
+                $ctx = $this->applyArray($ctx, $arg->value, $file);
+            } else {
+                $body = $arg->value;
+            }
+        }
+
+        if ($body instanceof Closure) {
+            $this->walk($body->stmts, $file, $ctx);
+        } elseif ($body instanceof ArrowFunction) {
+            $this->walkExpr($body->expr, $file, $ctx);
+        } elseif ($body !== null) {
+            $this->include($body, $file, $ctx);
+        }
+    }
+
+    // -------------------------------------------------------------- one route
+
+    /** @param  array{name: string, args: list<Arg>, line: int}  $call @param  array<string, mixed>  $ctx */
+    private function register(array $call, string $file, array $ctx): void
+    {
+        $args = $call['args'];
+        $name = $call['name'];
+
+        if ($name === 'match') {
+            $verbs = $this->literalList($args[0]->value ?? null);
+            [$uriArg, $actionArg] = [$args[1] ?? null, $args[2] ?? null];
+        } else {
+            $verbs = $name === 'any' ? self::ANY_VERBS : [strtoupper($name)];
+            [$uriArg, $actionArg] = [$args[0] ?? null, $args[1] ?? null];
+        }
+
+        $uri = $uriArg === null ? null : $this->literal($uriArg->value);
+        if ($uri === null || $verbs === []) {
+            return; // dynamic URI or verbs: cannot be read statically
+        }
+
+        $action = $this->action($actionArg?->value, $ctx, $file);
+        $this->routes[] = $this->definition($verbs, $this->join($ctx['prefix'], $uri), ($ctx['ownName'] ?? false) ? $ctx['name'] : null, $ctx, $action, $file, $call['line']);
+    }
+
+    /** @param  array<string, mixed>  $ctx */
+    private function action(?Expr $expr, array $ctx, string $file): RouteAction
+    {
+        if ($expr instanceof Closure || $expr instanceof ArrowFunction) {
+            return RouteAction::closure($file, $expr->getStartLine());
+        }
+
+        if ($expr instanceof Expr\ClassConstFetch && $expr->class instanceof Node\Name) {
+            return RouteAction::controller($expr->class->toString(), '__invoke');
+        }
+
+        if ($expr instanceof Expr\Array_ && count($expr->items) === 2) {
+            $class = $expr->items[0]->value;
+            $method = $expr->items[1]->value;
+            if ($class instanceof Expr\ClassConstFetch && $class->class instanceof Node\Name && $method instanceof String_) {
+                return RouteAction::controller($class->class->toString(), $method->value);
+            }
+
+            return RouteAction::unresolved();
+        }
+
+        if ($expr instanceof String_) {
+            $value = $expr->value;
+            if (! str_contains($value, '@')) {
+                if ($ctx['controller'] !== null) {
+                    return RouteAction::controller($ctx['controller'], $value);
+                }
+                [$class, $method] = [$value, '__invoke'];
+            } else {
+                [$class, $method] = explode('@', $value, 2);
+            }
+
+            return $this->qualify($class, $method, $ctx);
+        }
+
+        return RouteAction::unresolved();
+    }
+
+    /** `'HomeController@index'` strings: Laravel prepends the group namespace; with none set the App default is assumed (inferred). */
+    private function qualify(string $class, string $method, array $ctx): RouteAction
+    {
+        if (str_starts_with($class, '\\')) {
+            return RouteAction::controller($class, $method);
+        }
+        if ($ctx['namespace'] !== null) {
+            return RouteAction::controller(trim($ctx['namespace'], '\\').'\\'.$class, $method);
+        }
+        if (str_contains($class, '\\')) {
+            return RouteAction::controller($class, $method);
+        }
+
+        return RouteAction::controller('App\\Http\\Controllers\\'.$class, $method, inferred: true);
+    }
+
+    // -------------------------------------------------------------- resources
+
+    /**
+     * @param  array{name: string, args: list<Arg>, line: int}  $call
+     * @param  list<array{name: string, args: list<Arg>, line: int}>  $calls
+     * @param  array<string, mixed>  $ctx
+     */
+    private function resource(array $call, array $calls, int $terminal, string $file, array $ctx, bool $api): void
+    {
+        $resource = $this->literal($call['args'][0]->value ?? null);
+        $controllerExpr = $call['args'][1]->value ?? null;
+        $controller = $controllerExpr instanceof Expr\ClassConstFetch && $controllerExpr->class instanceof Node\Name
+            ? $controllerExpr->class->toString()
+            : $this->literal($controllerExpr);
+        if ($resource === null || $controller === null) {
+            return;
+        }
+
+        $only = $except = $names = $parameters = null;
+        foreach ($calls as $i => $other) {
+            if ($i === $terminal) {
+                continue;
+            }
+            $value = $other['args'][0]->value ?? null;
+            match ($other['name']) {
+                'only' => $only = $this->literalList($value, $other['args']),
+                'except' => $except = $this->literalList($value, $other['args']),
+                'names' => $names = $value instanceof Expr\Array_ ? $this->literalMap($value) : $this->literal($value),
+                'parameters' => $parameters = $value instanceof Expr\Array_ ? $this->literalMap($value) : null,
+                'parameter' => $parameters[$this->literal($value) ?? ''] = $this->literal($other['args'][1]->value ?? null) ?? '',
+                default => null,
+            };
+        }
+
+        $segments = explode('.', trim($resource, '/'));
+        $base = '';
+        foreach ($segments as $i => $segment) {
+            $base .= ($i > 0 ? '/' : '').$segment;
+            if ($i < count($segments) - 1) {
+                $base .= '/{'.$this->wildcard($segment, $parameters).'}';
+            }
+        }
+        $wildcard = '{'.$this->wildcard(end($segments), $parameters).'}';
+
+        foreach (self::RESOURCE_VERBS as $verb => [$methods, $suffix]) {
+            if ($api && in_array($verb, ['create', 'edit'], true)) {
+                continue;
+            }
+            if ($only !== null && ! in_array($verb, $only, true)) {
+                continue;
+            }
+            if ($except !== null && in_array($verb, $except, true)) {
+                continue;
+            }
+
+            $name = is_array($names) ? ($names[$verb] ?? null) : null;
+            $name ??= (is_string($names) ? $names : $resource).'.'.$verb;
+
+            $this->routes[] = $this->definition(
+                $methods,
+                $this->join($ctx['prefix'], $base.str_replace('{p}', $wildcard, $suffix)),
+                $ctx['name'].$name,
+                $ctx,
+                RouteAction::controller($controller, $verb, inferred: false),
+                $file,
+                $call['line'],
+            );
+        }
+    }
+
+    /** @param  array<string, string>|null  $parameters */
+    private function wildcard(string $segment, ?array $parameters): string
+    {
+        return $parameters[$segment] ?? str_replace('-', '_', Str::singular($segment));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /**
+     * @param  list<string>  $methods
+     * @param  array<string, mixed>  $ctx
+     */
+    private function definition(array $methods, string $uri, ?string $name, array $ctx, RouteAction $action, string $file, int $line): RouteDefinition
+    {
+        $seen = [];
+        $middleware = [];
+        foreach ($ctx['middleware'] as $use) {
+            if (in_array($use->id, $ctx['without'], true) || isset($seen[$use->id])) {
+                continue;
+            }
+            $seen[$use->id] = true;
+            $middleware[] = $use;
+        }
+
+        return new RouteDefinition($methods, $uri, $ctx['domain'], $name, $action, $middleware, $file, $line, $this->lineOf($file, $line));
+    }
+
+    /**
+     * @param  list<MiddlewareUse>  $middleware
+     * @return array<string, mixed>
+     */
+    private function context(string $prefix = '', array $middleware = []): array
+    {
+        return ['prefix' => $prefix, 'name' => '', 'domain' => null, 'namespace' => null, 'controller' => null, 'middleware' => $middleware, 'without' => []];
+    }
+
+    /** @param  list<Arg>  $args @return list<MiddlewareUse> */
+    private function middlewareUses(array $args, string $file, int $line): array
+    {
+        $uses = [];
+        $snippet = $this->lineOf($file, $line);
+        foreach ($args as $arg) {
+            foreach ($this->names($arg->value) as $name) {
+                $uses[] = MiddlewareUse::fromName($name, $file, $line, $snippet);
+            }
+        }
+
+        return $uses;
+    }
+
+    /** @return list<string> strings and `X::class` names found in a string, class constant or array of them */
+    private function names(Expr $expr): array
+    {
+        if ($expr instanceof Expr\Array_) {
+            return array_merge([], ...array_map(fn ($item) => $this->names($item->value), $expr->items));
+        }
+        $value = $expr instanceof Expr\ClassConstFetch && $expr->class instanceof Node\Name
+            ? $expr->class->toString()
+            : $this->literal($expr);
+
+        return $value === null ? [] : [$value];
+    }
+
+    private function literal(?Expr $expr): ?string
+    {
+        return match (true) {
+            $expr instanceof String_ => $expr->value,
+            $expr instanceof Expr\ClassConstFetch && $expr->class instanceof Node\Name && $expr->name instanceof Node\Identifier && $expr->name->toString() === 'class' => $expr->class->toString(),
+            $expr instanceof Expr\BinaryOp\Concat => ($l = $this->literal($expr->left)) !== null && ($r = $this->literal($expr->right)) !== null ? $l.$r : null,
+            default => null,
+        };
+    }
+
+    /** @param  list<Arg>|null  $args @return list<string> */
+    private function literalList(?Expr $expr, ?array $args = null): array
+    {
+        if ($expr instanceof Expr\Array_) {
+            return array_values(array_filter(array_map(fn ($i) => $this->literal($i->value), $expr->items), static fn ($v) => $v !== null));
+        }
+        $all = array_filter(array_map(fn (Arg $a) => $this->literal($a->value), $args ?? []), static fn ($v) => $v !== null);
+
+        return $all !== [] ? array_values($all) : ($this->literal($expr) !== null ? [$this->literal($expr)] : []);
+    }
+
+    /** @return array<string, string> */
+    private function literalMap(Expr\Array_ $array): array
+    {
+        $map = [];
+        foreach ($array->items as $item) {
+            $key = $this->literal($item->key);
+            $value = $this->literal($item->value);
+            if ($key !== null && $value !== null) {
+                $map[$key] = $value;
+            }
+        }
+
+        return $map;
+    }
+
+    private function join(string ...$parts): string
+    {
+        return implode('/', array_filter(array_map(static fn (string $p): string => trim($p, '/'), $parts), static fn (string $p): bool => $p !== ''));
+    }
+
+    /** @return list<string> project-relative paths named by a string, `__DIR__.'...'`, `base_path()` or an array of them */
+    private function pathList(Expr $expr, string $file): array
+    {
+        $exprs = $expr instanceof Expr\Array_ ? array_map(static fn ($i) => $i->value, $expr->items) : [$expr];
+
+        return array_values(array_filter(array_map(fn (Expr $e) => $this->evalPath($e, $file), $exprs)));
+    }
+
+    private function evalPath(Expr $expr, string $file): ?string
+    {
+        $dir = dirname($file);
+        $path = match (true) {
+            $expr instanceof String_ => $dir.'/'.$expr->value,
+            $expr instanceof Expr\BinaryOp\Concat && $expr->left instanceof Node\Scalar\MagicConst\Dir && $expr->right instanceof String_ => $dir.'/'.$expr->right->value,
+            $expr instanceof Expr\BinaryOp\Concat && $expr->left instanceof Expr\FuncCall && $expr->right instanceof String_
+                && $expr->left->name instanceof Node\Name && $expr->left->name->toString() === 'dirname' => dirname($dir).'/'.$expr->right->value,
+            $expr instanceof Expr\FuncCall && $expr->name instanceof Node\Name && $expr->name->toString() === 'base_path'
+                && ($expr->args[0] ?? null) instanceof Arg && $expr->args[0]->value instanceof String_ => $expr->args[0]->value->value,
+            default => null,
+        };
+
+        return $path === null ? null : $this->normalize($path);
+    }
+
+    private function normalize(string $path): ?string
+    {
+        $out = [];
+        foreach (explode('/', str_replace('\\', '/', $path)) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..') {
+                if ($out === []) {
+                    return null;
+                }
+                array_pop($out);
+
+                continue;
+            }
+            $out[] = $part;
+        }
+
+        return implode('/', $out);
+    }
+
+    private function lineOf(string $file, int $line): string
+    {
+        $this->lines[$file] ??= preg_split('/\R/', $this->files->read($file)) ?: [];
+
+        return $this->lines[$file][$line - 1] ?? '';
+    }
+}
