@@ -23,6 +23,12 @@ final class RuntimeRouteReader
         private readonly string $basePath,
     ) {}
 
+    /** The verbs this Laravel registers for `Route::any()` / `Route::redirect()`. */
+    public function anyVerbs(): array
+    {
+        return array_values(Router::$verbs);
+    }
+
     /**
      * @param  list<RouteDefinition>  $static
      * @return list<RouteDefinition>
@@ -64,9 +70,14 @@ final class RuntimeRouteReader
             $action = $match->action;
         }
 
-        // A route nobody in the app wrote: framework and package routes (/up, Livewire, ...).
-        if ($match === null && ($action->file === null || $this->isVendor($action->file))) {
-            return null;
+        // A route nobody in the app parsed: a package or framework route, or an app route the
+        // static reader could not read. Without an action location there is nothing to cite.
+        $vendor = null;
+        if ($match === null) {
+            if ($action->file === null) {
+                return null;
+            }
+            $vendor = $this->vendorOf($action->file);
         }
 
         $file = $match?->file ?? $action->file;
@@ -99,7 +110,11 @@ final class RuntimeRouteReader
             );
         }
 
-        return new RouteDefinition($methods, $uri, $domain, $route->getName(), $action, array_values($middleware), $match?->file, $match?->line, $snippet);
+        return new RouteDefinition(
+            $methods, $uri, $domain, $route->getName(), $action, array_values($middleware),
+            $match?->file, $match?->line, $snippet,
+            $vendor !== null, $vendor['package'] ?? null,
+        );
     }
 
     /** @param  list<string>  $groups */
@@ -113,6 +128,15 @@ final class RuntimeRouteReader
     private function action(Route $route): RouteAction
     {
         $uses = $route->getAction('uses');
+
+        // Route::view() and Route::redirect() register a framework controller and keep their arguments in the defaults.
+        $framework = is_string($uses) ? ltrim($uses, '\\') : null;
+        if ($framework === 'Illuminate\\Routing\\ViewController@__invoke' && is_string($route->defaults['view'] ?? null)) {
+            return RouteAction::view($route->defaults['view']);
+        }
+        if ($framework === 'Illuminate\\Routing\\RedirectController@__invoke' && is_string($route->defaults['destination'] ?? null)) {
+            return RouteAction::redirect($route->defaults['destination'], (int) ($route->defaults['status'] ?? 302));
+        }
 
         try {
             if ($uses instanceof \Closure) {
@@ -146,8 +170,20 @@ final class RuntimeRouteReader
         return str_starts_with($file, $base) ? substr($file, strlen($base)) : $file;
     }
 
-    private function isVendor(string $file): bool
+    /**
+     * `null` for a file inside the app; otherwise the package that owns it, resolved from
+     * `vendor/<vendor>/<package>/` (relative to the app, or absolute for a path outside it).
+     * The package is `null` when the file is outside the app but not under a `vendor/` folder.
+     *
+     * @return array{package: ?string}|null
+     */
+    private function vendorOf(string $file): ?array
     {
-        return str_starts_with($file, '/') || str_starts_with($file, 'vendor/');
+        $absolute = str_starts_with($file, '/');
+        if (preg_match($absolute ? '#/vendor/([^/]+)/([^/]+)/#' : '#^vendor/([^/]+)/([^/]+)/#', $file, $m)) {
+            return ['package' => "{$m[1]}/{$m[2]}"];
+        }
+
+        return $absolute ? ['package' => null] : null;
     }
 }

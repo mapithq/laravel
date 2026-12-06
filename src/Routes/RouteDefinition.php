@@ -24,6 +24,10 @@ final readonly class RouteDefinition
         public ?string $file,
         public ?int $line,
         public string $snippet,
+        /** Registered by a package or the framework, not by the app (runtime mode only). */
+        public bool $vendor = false,
+        /** Composer package name resolved from the action's path under `vendor/`. */
+        public ?string $package = null,
     ) {
         $this->methods = self::normalizeMethods($methods);
         $this->uri = self::normalizeUri($uri);
@@ -60,6 +64,7 @@ final readonly class RouteDefinition
             $this->methods, $this->uri, $this->domain, $this->name,
             $action ?? $this->action, $middleware ?? $this->middleware,
             $file, $line, $snippet ?? $this->snippet,
+            $this->vendor, $this->package,
         );
     }
 }
