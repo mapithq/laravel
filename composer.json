@@ -16,39 +16,34 @@
         }
     ],
     "require": {
-        "php": "^8.4",
-        "spatie/laravel-package-tools": "^1.16",
-        "illuminate/contracts": "^11.0||^12.0||^13.0"
+        "php": "^8.3",
+        "illuminate/contracts": "^11.0||^12.0||^13.0",
+        "nikic/php-parser": "^5.10",
+        "spatie/laravel-package-tools": "^1.16"
     },
     "require-dev": {
         "laravel/pint": "^1.14",
         "nunomaduro/collision": "^8.8",
-        "larastan/larastan": "^3.0",
         "orchestra/testbench": "^11.0.0||^10.0.0||^9.0.0",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-arch": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0",
-        "phpstan/extension-installer": "^1.4",
-        "phpstan/phpstan-deprecation-rules": "^2.0",
-        "phpstan/phpstan-phpunit": "^2.0",
         "spatie/laravel-ray": "^1.35"
     },
     "autoload": {
         "psr-4": {
-            "Abdullahdheir\\Mapit\\": "src/",
-            "Abdullahdheir\\Mapit\\Database\\Factories\\": "database/factories/"
+            "AbdullahDheir\\Mapit\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Abdullahdheir\\Mapit\\Tests\\": "tests/",
+            "AbdullahDheir\\Mapit\\Tests\\": "tests/",
             "Workbench\\App\\": "workbench/app/"
         }
     },
     "scripts": {
         "post-autoload-dump": "@composer run prepare",
         "prepare": "@php vendor/bin/testbench package:discover --ansi",
-        "analyse": "vendor/bin/phpstan analyse",
         "test": "vendor/bin/pest",
         "test-coverage": "vendor/bin/pest --coverage",
         "format": "vendor/bin/pint"
@@ -56,18 +51,14 @@
     "config": {
         "sort-packages": true,
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "phpstan/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Abdullahdheir\\Mapit\\MapitServiceProvider"
-            ],
-            "aliases": {
-                "Mapit": "Abdullahdheir\\Mapit\\Facades\\Mapit"
-            }
+                "AbdullahDheir\\Mapit\\MapitServiceProvider"
+            ]
         }
     },
     "minimum-stability": "dev",

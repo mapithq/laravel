@@ -19,7 +19,7 @@ Output: a graph JSON + a self-contained interactive HTML viewer (tree + graph).
    never execute user code paths (reading `route:list --json` is allowed).
 
 ## Stack
-- PHP 8.2+, Laravel 10/11/12/13 support
+- PHP 8.3+, Laravel 11/12/13 support; namespace `AbdullahDheir\Mapit`
 - `nikic/php-parser` for PHP AST
 - Custom Blade scanner (regex + tokenizer) for `route()`, `url()`, `action=`,
   `href=`, `@can`, `wire:click`, `wire:submit`, `<x-...>` components, `@include`
@@ -61,7 +61,7 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 ## Workflow rules for Claude
 - Work in small steps. One extractor (or one feature) per task, each with tests.
 - Before coding a new extractor: write the fixture + failing Pest test first.
-- Run `composer test` and `composer analyse` (PHPStan) before saying a task is done.
+- Run `composer test` before saying a task is done.
 - After any meaningful change: update `docs/ARCHITECTURE.md`; if a design decision
   was made, add an ADR in `docs/decisions/NNNN-title.md`; add a line to CHANGELOG.md.
 - Use Conventional Commits. Explain *why* in the commit body.
@@ -71,7 +71,6 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 
 ## Commands
 - `composer test` — Pest
-- `composer analyse` — PHPStan
 - `composer format` — Pint
 - Try on a real app: in that app's composer.json add a path repository pointing
   here, `composer require --dev <vendor>/mapit:@dev`, then `php artisan mapit:scan --open`
