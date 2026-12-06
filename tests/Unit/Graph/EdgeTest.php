@@ -66,3 +66,9 @@ it('round-trips through an array', function () {
         ->and($arr['id'])->toBe($e->id())
         ->and(array_keys($arr))->toBe(['confidence', 'evidence', 'from', 'id', 'meta', 'to', 'type']);
 });
+
+it('lets a route navigate to another route (Route::redirect) but not a page', function () {
+    expect(makeEdge('route:GET:/old', 'route:GET:/new', EdgeType::NavigatesTo)->from)->toBe('route:GET:/old');
+
+    makeEdge('route:GET:/old', 'page:welcome', EdgeType::NavigatesTo);
+})->throws(InvalidArgumentException::class);

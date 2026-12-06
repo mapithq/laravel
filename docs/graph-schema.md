@@ -43,7 +43,7 @@ Metadata never contains absolute paths (they would leak the user's home folder).
 | `label` | string | Human readable. For a `ui_element`, its visible text. |
 | `file` | string or null | Path relative to the app root, `/` separators. Where the node is **defined**. `null` for vendor/framework nodes and unresolved ones. |
 | `line` | int or null | 1-based. `null` exactly when `file` is `null`. |
-| `meta` | object | Type-specific details. May be `{}`. Unknown keys must be ignored by consumers. |
+| `meta` | object | Type-specific details. May be `{}`. Unknown keys must be ignored by consumers. A `route` or `controller_action` registered by a package has `meta.vendor: true` and `meta.package` (`<vendor>/<package>`); it has no `file`/`line` and must not be analysed further. A `Route::view` route has `meta.view`; a `Route::redirect` route has `meta.redirect` and `meta.status`. |
 | `confidence` | `certain` or `inferred` | See [section 5](#5-confidence). |
 | `evidence` | Evidence[] | Every place an extractor identified this node (at least one). |
 
@@ -127,8 +127,8 @@ Use `from`, `to` and `type`.
 |---|---|---|---|
 | `contains` | page | ui_element | The view contains the element. |
 | `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
-| `renders` | controller_action, route | page | `view()`, `Route::view()`. |
-| `navigates_to` | ui_element, controller_action | route | Link, `href`, `redirect()->route()`. |
+| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`). |
+| `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
 | `submits_to` | ui_element | route | Form action. |
 | `handled_by` | route | controller_action | |
 | `protected_by` | route | middleware | `meta.position` keeps the order. |
