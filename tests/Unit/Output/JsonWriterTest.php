@@ -126,7 +126,7 @@ it('round-trips: write, read back, write again gives the same bytes', function (
 });
 
 it('reproduces the schema document example byte for byte', function () {
-    $doc = file_get_contents(__DIR__.'/../../../docs/graph-schema.md');
+    $doc = str_replace("\r\n", "\n", file_get_contents(__DIR__.'/../../../docs/graph-schema.md'));
     expect(preg_match('/## 12\. Example.*?```json\n(.*?)\n```/s', $doc, $m))->toBe(1);
     $example = $m[1]."\n";
 
