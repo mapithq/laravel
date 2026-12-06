@@ -93,8 +93,11 @@ it('returns empty lists for missing folders', function () {
 it('does not follow symlinks', function () {
     $outside = tempApp(['Outside.php']);
     $root = tempApp(['app/Keep.php']);
-    symlink($outside, "{$root}/app/linked");
-    symlink("{$outside}/Outside.php", "{$root}/app/link.php");
+    if (! @symlink($outside, "{$root}/app/linked") || ! @symlink("{$outside}/Outside.php", "{$root}/app/link.php")) {
+        removeTree($root);
+        removeTree($outside);
+        $this->markTestSkipped('Creating symlinks needs elevated rights on Windows.');
+    }
 
     expect(ProjectFiles::for($root)->app())->toBe(['app/Keep.php']);
 

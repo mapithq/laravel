@@ -33,7 +33,8 @@ final class ProjectFiles
             throw new InvalidArgumentException("Not a directory: {$root}");
         }
 
-        return new self($real);
+        // Always `/`, so `path()` and the relative paths agree on Windows too.
+        return new self(str_replace('\\', '/', $real));
     }
 
     public function root(): string
