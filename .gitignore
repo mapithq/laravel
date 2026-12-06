@@ -28,3 +28,6 @@ _ide_helper_models.php
 phpunit.xml
 testbench.yaml
 /coverage
+
+# Fixture lock files are test input (StackDetector reads them), not dependency locks.
+!tests/Fixtures/**/composer.lock
