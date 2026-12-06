@@ -1,0 +1,77 @@
+# Mapit (working name)
+
+Zero-config Laravel package that statically analyzes a Laravel app and builds a
+"living map": UI element (link/form/button) → route → controller → FormRequest →
+service → model → table, plus events, jobs, policies and external calls.
+Output: a graph JSON + a self-contained interactive HTML viewer (tree + graph).
+
+## Product principles (do not violate)
+1. **Zero-config**: the user runs one command. No config files, no annotations,
+   no changes to their code. Everything is inferred from code and conventions.
+2. **Evidence first, AI second**: every edge must carry evidence
+   (file + line + extractor name). AI may only name/explain nodes or fill gaps,
+   and AI-inferred edges must be marked `confidence: inferred`.
+3. **Confidence on every edge**: `certain` (explicit in code) | `inferred`.
+4. **Never pollute the user's repo**: write output only to `storage/mapit/`
+   (gitignored by Laravel). Never modify user files.
+5. **Incremental**: cache per file content hash; re-parse only changed files.
+6. **Static analysis only** in v0.x — never boot HTTP, never hit the DB,
+   never execute user code paths (reading `route:list --json` is allowed).
+
+## Stack
+- PHP 8.2+, Laravel 10/11/12/13 support
+- `nikic/php-parser` for PHP AST
+- Custom Blade scanner (regex + tokenizer) for `route()`, `url()`, `action=`,
+  `href=`, `@can`, `wire:click`, `wire:submit`, `<x-...>` components, `@include`
+- Viewer: single HTML file, vanilla JS + Cytoscape.js (inlined, no CDN at runtime)
+- Tests: Pest + Orchestra Testbench, with fixture apps in `tests/Fixtures/apps/`
+
+## Architecture
+```
+src/
+  MapitServiceProvider.php
+  Commands/ScanCommand.php          # php artisan mapit:scan [--json] [--open]
+  Graph/                            # Node, Edge, Evidence, Confidence, Graph (pure data)
+  Detect/StackDetector.php          # reads composer.json/package.json → enabled extractors
+  Extractors/                       # one class per layer, implements Extractor
+    RouteExtractor.php
+    ControllerExtractor.php
+    FormRequestExtractor.php
+    ModelExtractor.php              # relations: hasMany, belongsTo, ...
+    MigrationExtractor.php          # tables + columns
+    BladeExtractor.php
+    EventExtractor.php / JobExtractor.php / PolicyExtractor.php (phase 2)
+  Resolve/Resolver.php              # links names → nodes (route name → route → action)
+  Cache/FileHashCache.php
+  Output/JsonWriter.php, HtmlWriter.php
+resources/viewer/                   # viewer source, built into one HTML template
+tests/Fixtures/apps/                # small fake Laravel apps used as test input
+docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
+```
+
+## Node types
+`page`, `ui_element`, `route`, `controller_action`, `form_request`, `service`,
+`model`, `table`, `event`, `listener`, `job`, `policy`, `middleware`, `external_api`
+
+## Edge types
+`navigates_to`, `submits_to`, `handled_by`, `validated_by`, `calls`, `reads`,
+`writes`, `relates_to`, `maps_to_table`, `dispatches`, `listens`, `authorized_by`,
+`protected_by`, `requests_external`
+
+## Workflow rules for Claude
+- Work in small steps. One extractor (or one feature) per task, each with tests.
+- Before coding a new extractor: write the fixture + failing Pest test first.
+- Run `composer test` and `composer analyse` (PHPStan) before saying a task is done.
+- After any meaningful change: update `docs/ARCHITECTURE.md`; if a design decision
+  was made, add an ADR in `docs/decisions/NNNN-title.md`; add a line to CHANGELOG.md.
+- Use Conventional Commits. Explain *why* in the commit body.
+- If a pattern can't be resolved statically, emit an `inferred` edge or skip it —
+  never guess silently.
+- Keep extractors independent and pure: input = parsed files, output = nodes/edges.
+
+## Commands
+- `composer test` — Pest
+- `composer analyse` — PHPStan
+- `composer format` — Pint
+- Try on a real app: in that app's composer.json add a path repository pointing
+  here, `composer require --dev <vendor>/mapit:@dev`, then `php artisan mapit:scan --open`
