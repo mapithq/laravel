@@ -1,0 +1,4 @@
+{
+    "name": "acme/react",
+    "require": {"laravel/framework": "^10.0||^11.0"}
+}
