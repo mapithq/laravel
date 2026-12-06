@@ -1,0 +1,116 @@
+<?php
+
+use AbdullahDheir\Mapit\Support\ProjectFiles;
+
+function tempApp(array $files): string
+{
+    $root = sys_get_temp_dir().'/mapit-app-'.bin2hex(random_bytes(4));
+    foreach ($files as $path) {
+        @mkdir(dirname("{$root}/{$path}"), 0777, true);
+        file_put_contents("{$root}/{$path}", "<?php\n");
+    }
+    @mkdir($root, 0777, true);
+
+    return $root;
+}
+
+function removeTree(string $dir): void
+{
+    foreach (new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    ) as $item) {
+        $item->isDir() && ! $item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    }
+    rmdir($dir);
+}
+
+it('finds the relevant files of the shop fixture, sorted, relative to the root', function () {
+    $files = ProjectFiles::for(__DIR__.'/../../Fixtures/apps/shop');
+
+    expect($files->routes())->toBe(['routes/api.php', 'routes/web.php'])
+        ->and($files->app())->toHaveCount(16)
+        ->and($files->app())->toContain('app/Http/Controllers/CheckoutController.php', 'app/Services/OrderService.php')
+        ->and($files->migrations())->toHaveCount(4)
+        ->and($files->migrations()[0])->toBe('database/migrations/0001_01_01_000000_create_users_table.php')
+        ->and($files->views())->toBe([
+            'resources/views/checkout.blade.php',
+            'resources/views/layouts/app.blade.php',
+            'resources/views/partials/cart-summary.blade.php',
+            'resources/views/products/index.blade.php',
+            'resources/views/products/show.blade.php',
+        ])
+        ->and($files->all())->toHaveCount(27)
+        ->and($files->all())->not->toContain('bootstrap/app.php', 'EXPECTED.md');
+});
+
+it('never lists vendor, node_modules, storage or .git, at any depth', function () {
+    $root = tempApp([
+        'app/Keep.php',
+        'app/vendor/Skip.php',
+        'app/Sub/node_modules/Skip.php',
+        'app/storage/Skip.php',
+        'app/.git/Skip.php',
+        'routes/web.php',
+        'resources/views/home.blade.php',
+        'resources/views/vendor/pkg/skip.blade.php',
+        'database/migrations/storage/skip.php',
+    ]);
+
+    $files = ProjectFiles::for($root);
+
+    expect($files->all())->toBe([
+        'app/Keep.php',
+        'resources/views/home.blade.php',
+        'routes/web.php',
+    ]);
+
+    removeTree($root);
+});
+
+it('keeps Blade templates out of the PHP lists', function () {
+    $root = tempApp(['app/Real.php', 'app/odd.blade.php', 'resources/views/a.blade.php', 'resources/views/b.php']);
+
+    $files = ProjectFiles::for($root);
+
+    expect($files->app())->toBe(['app/Real.php'])
+        ->and($files->views())->toBe(['resources/views/a.blade.php']);
+
+    removeTree($root);
+});
+
+it('returns empty lists for missing folders', function () {
+    $root = tempApp([]);
+
+    $files = ProjectFiles::for($root);
+
+    expect($files->all())->toBe([])
+        ->and($files->routes())->toBe([]);
+
+    removeTree($root);
+});
+
+it('does not follow symlinks', function () {
+    $outside = tempApp(['Outside.php']);
+    $root = tempApp(['app/Keep.php']);
+    symlink($outside, "{$root}/app/linked");
+    symlink("{$outside}/Outside.php", "{$root}/app/link.php");
+
+    expect(ProjectFiles::for($root)->app())->toBe(['app/Keep.php']);
+
+    removeTree($root);
+    removeTree($outside);
+});
+
+it('reads files relative to the root and refuses to leave it', function () {
+    $files = ProjectFiles::for(__DIR__.'/../../Fixtures/apps/shop');
+
+    expect($files->read('routes/web.php'))->toContain('Route::')
+        ->and($files->path('routes/web.php'))->toEndWith('/shop/routes/web.php')
+        ->and(fn () => $files->read('../../../composer.json'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $files->read('/etc/passwd'))->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects a root that is not a directory', function () {
+    ProjectFiles::for('/definitely/not/here');
+})->throws(InvalidArgumentException::class);
