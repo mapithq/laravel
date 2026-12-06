@@ -25,13 +25,15 @@ when its content hash changes.
 |---|---|
 | `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--open]`) |
 | `src/Graph/` | Graph value objects, no I/O |
-| `src/Detect/` | Stack detection |
+| `src/Detect/` | Stack detection (`StackDetector`, `Stack`, `FrontendTool`) |
+| `src/Support/` | Shared plumbing for extractors: `ProjectFiles`, `PhpParserFactory`, `ParsedFile` |
 | `src/Extractors/` | One class per layer, implements `Extractor` |
 | `src/Resolve/` | Cross-extractor name resolution |
 | `src/Cache/` | Per-file content-hash cache |
 | `src/Output/` | JSON + HTML writers |
 | `resources/viewer/` | Viewer source (vanilla JS + inlined Cytoscape.js), built into one HTML template |
 | `tests/Fixtures/apps/` | Small fake Laravel apps used as extractor input |
+| `tests/Fixtures/stacks/` | Manifest-only folders (`composer.json` / `composer.lock` / `package.json`) for stack detection tests |
 
 ## Graph data layer (`src/Graph`, `src/Output`)
 
@@ -54,6 +56,23 @@ How merging behaves:
 - Resolving `route:?:name` placeholders belongs to the `Resolver`, not to `Graph`.
 
 `tests/Unit/Output/JsonWriterTest.php` parses the example in section 12 of the schema doc and checks the writer reproduces it byte for byte, so the doc and the code cannot drift apart.
+
+## Extractor foundation (`src/Detect`, `src/Support`, `src/Extractors`)
+
+What every extractor is built on. All of it is read-only and static: it opens
+files, it never boots or executes the scanned app. See
+[ADR 0005](decisions/0005-extractor-foundation.md).
+
+| Class | Role |
+|---|---|
+| `Detect\StackDetector` | `detect($root): Stack`. Reads `composer.json`, `composer.lock` and `package.json` only. Missing or malformed files count as empty, so detection never throws. |
+| `Detect\Stack` | `final readonly`: `laravelVersion` (exact from the lock, else the constraint), `laravelMajor` (lowest major of the constraint), `hasLivewire`, `hasFilament`, `hasInertia`, `hasVue`, `hasReact`, `frontendTool` (`FrontendTool`: `vite` > `mix` > `webpack` > `none`). |
+| `Support\ProjectFiles` | `ProjectFiles::for($root)`. `routes()`, `app()`, `migrations()` (`*.php`), `views()` (`*.blade.php`), `all()`; plus `read()` / `path()` that refuse to leave the root. Relative `/` paths, sorted bytewise, listed once and cached. Skips `vendor`, `node_modules`, `storage`, `.git` at any depth; never follows symlinks. |
+| `Support\PhpParserFactory` | One shared `nikic/php-parser` instance. `parse($code): ParsedFile` runs `NameResolver`, so every name is fully qualified and class-likes carry `namespacedName` (the spelling in the source stays in the `originalName` attribute). Syntax errors are collected, not thrown: a file yields its errors plus the recovered AST. |
+| `Extractors\Extractor` | The contract: `supports(Stack): bool` and `extract(ProjectFiles, Graph): void`. Extractors read only through `ProjectFiles`, write only through `Graph::addNode()` / `addEdge()`, and never call each other. |
+
+`tests/ArchTest.php` enforces that classes in `Extractors` implement `Extractor` and that
+`Detect` / `Support` use no Laravel facades or contracts.
 
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 

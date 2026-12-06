@@ -16,6 +16,12 @@ All notable changes to `mapit` will be documented in this file.
 - `Output\JsonWriter`: deterministic, pretty-printed `graph.json` (sorted by id), verified against the example in the schema doc.
 - `shop` fixture app (`tests/Fixtures/apps/shop`) with `EXPECTED.md`, the hand-written ground truth (44 nodes, 58 edges, plus what must not be emitted) that extractors are scored against; ADR 0004.
 - `pint.json` excluding `tests/Fixtures`, and fixtures excluded from the classmap.
+- `Detect\StackDetector` and `Stack`: detects Laravel version, Livewire, Filament, Inertia, Vue, React and the frontend tool (Vite / Mix / Webpack) from `composer.json`, `composer.lock` and `package.json`; never throws on missing or malformed manifests.
+- `Support\ProjectFiles`: lists routes, app, migration and Blade files with a fixed ignore list (`vendor`, `node_modules`, `storage`, `.git`), sorted, without following symlinks.
+- `Support\PhpParserFactory`: shared php-parser with `NameResolver` (fully qualified names) that collects syntax errors instead of throwing.
+- `Extractors\Extractor` interface (`supports(Stack)`, `extract(ProjectFiles, Graph)`) and arch tests for the new namespaces.
+- `package.json` in the `shop` fixture and manifest-only stack fixtures in `tests/Fixtures/stacks`.
+- ADR 0005 (extractor foundation).
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.
