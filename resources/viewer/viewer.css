@@ -33,6 +33,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220p
 .toolbar label { display: flex; gap: 6px; align-items: center; }
 #graph-note, .muted { color: var(--muted); }
 #graph { flex: 1; min-height: 0; text-align: left; }
+#hub { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; }
+#hub input { width: min(320px, 100%); margin-block-end: 6px; }
+#hub ul { list-style: none; margin: 2px 0 8px; padding-inline-start: 14px; }
+#hub summary { cursor: pointer; font-weight: 600; }
 #steps { max-height: 45%; overflow: auto; border-top: 1px solid var(--border); padding: 6px 10px; }
 #steps ol { margin: 4px 0; padding: 0; list-style-position: inside; }
 #steps li { padding-block: 2px; }

@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Changed
+- Viewer: middleware shows as badges on the nodes it protects instead of as graph neighbors; a node with more than 40 direct neighbors is shown as a grouped, searchable list with "Draw anyway".
+
 ### Fixed
 - `storage/mapit/` was not ignored by git: `mapit:scan` now writes a `.gitignore` there (Laravel does not). Files already tracked stay tracked.
 

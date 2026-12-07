@@ -200,4 +200,7 @@ into `template.html` and writes `index.html` next to `graph.json`
 
 `viewer.js` has one trace engine, following [graph-schema.md](graph-schema.md)
 section 9, used by both the tree and the Trace button. The centre graph shows the
-plain neighborhood of the selection (depth 1–4), or the traced chain.
+neighborhood of the selection (depth 1–4), or the traced chain. Middleware is a
+badge on what it protects unless a middleware node is selected. Above 40 direct
+neighbors the selection is listed (by node type and route prefix) instead of drawn,
+and busy nodes further out are not fanned out.

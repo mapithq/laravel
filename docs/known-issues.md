@@ -34,6 +34,12 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 | U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
 | U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 
+## Viewer and output
+
+| # | Issue | Example (lnk-paper) | Target |
+|---|---|---|---|
+| V1 | `index.html` contains the app's absolute path, for the "open in editor" links (ADR 0013). A future "shareable report" mode must strip it, and review source snippets and other app details, before a file is meant to leave the machine. | any `index.html` | v0.2 (shareable report) |
+
 ## True findings in the scanned app (not Mapit bugs)
 
 - Views link to `route('categories.create')`, `route('tag.archive')` and the literal
