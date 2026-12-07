@@ -20,7 +20,15 @@ function removeTree(string $dir): void
         new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::CHILD_FIRST,
     ) as $item) {
-        $item->isDir() && ! $item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        $path = $item->getPathname();
+        if ($item->isLink()) {
+            // A directory symlink is removed with rmdir() on Windows, unlink() everywhere else.
+            PHP_OS_FAMILY === 'Windows' && is_dir($path) ? rmdir($path) : unlink($path);
+        } elseif ($item->isDir()) {
+            rmdir($path);
+        } else {
+            unlink($path);
+        }
     }
     rmdir($dir);
 }
