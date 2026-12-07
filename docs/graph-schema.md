@@ -31,6 +31,7 @@ reasoning behind the main choices is in
 | `scanned_at` | string | ISO-8601 UTC. The only non-deterministic field. |
 | `extractors` | string[] | Extractors that ran, sorted. |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
+| `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `evidence` (`file:line` strings). |
 
 Metadata never contains absolute paths (they would leak the user's home folder).
 

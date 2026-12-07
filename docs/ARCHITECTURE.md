@@ -23,7 +23,8 @@ when its content hash changes.
 
 | Path | Role |
 |---|---|
-| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--open]`) |
+| `src/Scanner.php` | The pipeline: detect → files → extractors → resolver |
+| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=]`) |
 | `src/Graph/` | Graph value objects, no I/O |
 | `src/Detect/` | Stack detection (`StackDetector`, `Stack`, `FrontendTool`) |
 | `src/Support/` | Shared plumbing for extractors: `ProjectFiles`, `PhpParserFactory`, `ParsedFile` |
@@ -157,3 +158,16 @@ merge rules are specified in [graph-schema.md](graph-schema.md)
   code paths. Reading `route:list --json` is the one allowed exception.
   See [ADR 0001](decisions/0001-static-analysis-first.md).
 - Supports PHP 8.3+, Laravel 11–13.
+
+## Resolver, scanner and command (`src/Resolve`, `src/Scanner.php`)
+
+See [ADR 0011](decisions/0011-resolver-and-scanner.md).
+
+| Class | Role |
+|---|---|
+| `Scanner` | Detects the stack, runs the extractors that support it (Route, Controller, FormRequest, Model, Migration, in that order), then the resolver. Returns the graph and metadata; writes nothing. `forApplication()` reads the booted router, `staticOnly()` reads files only. |
+| `Resolve\Resolver` | Builds a new graph. Rewrites `route:?:` placeholders by route name, else by GET URI; locates `page` nodes in `resources/views`; moves a class reference to the node that defines the class; removes edges with a missing endpoint. What it cannot link goes to `metadata.unresolved`. |
+| `Commands\ScanCommand` | Writes `storage/mapit/graph.json` (or `--output`) and prints nodes per type, edges per type with certain/inferred counts, and the time taken. `--json` prints the stats as JSON instead. |
+
+`tests/EndToEnd/ShopAccuracyTest.php` scores a whole scan of `shop` against `EXPECTED.md`
+and keeps [accuracy.md](accuracy.md) current.
