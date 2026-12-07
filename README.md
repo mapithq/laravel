@@ -10,7 +10,7 @@ line). The result is a graph JSON and a self-contained interactive HTML viewer.
 No config, no annotations, no changes to your code. Mapit never boots HTTP or
 touches your database, and writes only to `storage/mapit/`.
 
-> Status: early development — `mapit:scan` is a stub.
+> Status: early development.
 
 ## Requirements
 
@@ -25,10 +25,15 @@ composer require --dev abdullahdheir/mapit
 ## Usage
 
 ```bash
-php artisan mapit:scan          # graph JSON + HTML viewer in storage/mapit/
-php artisan mapit:scan --json   # JSON only
+php artisan mapit:scan          # graph.json + index.html in storage/mapit/
+php artisan mapit:scan --json   # print the stats as JSON instead of tables
 php artisan mapit:scan --open   # open the viewer when done
 ```
+
+`index.html` is the viewer: one file that works offline. "Open in editor" links
+use VS Code; add `?editor=phpstorm` or `?editor=cursor` to the address to change
+that, and `?dir=rtl` to mirror the layout. The file contains your app's absolute
+path (for those links), so remove it before sharing the file.
 
 ## Development
 

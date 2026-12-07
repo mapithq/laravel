@@ -1,0 +1,50 @@
+<?php
+
+use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Output\HtmlWriter;
+use AbdullahDheir\Mapit\Output\JsonWriter;
+
+function viewerScript(string $html, string $id): array
+{
+    expect(preg_match('#<script type="application/json" id="'.$id.'">(.*?)</script>#s', $html, $m))->toBe(1);
+
+    return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
+}
+
+function hostileJson(): string
+{
+    $graph = new Graph;
+    $graph->addNode(makeNode('page:x', NodeType::Page, 'resources/views/x.blade.php', 1, '</script><b>@@APP@@ <!-- $1 \\1'));
+
+    return (new JsonWriter)->encode($graph);
+}
+
+it('embeds the graph and the app root without letting labels break out', function () {
+    $json = hostileJson();
+    $html = (new HtmlWriter)->render($json, '/home/dev/shop');
+
+    expect(viewerScript($html, 'mapit-graph'))->toBe(json_decode($json, true))
+        ->and(viewerScript($html, 'mapit-context'))->toBe(['root' => '/home/dev/shop'])
+        ->and($html)->not->toContain('</script><b>')
+        ->and($json)->not->toContain('/home/dev/shop');
+});
+
+it('is self-contained: assets inlined, nothing loaded from elsewhere', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toStartWith('<!DOCTYPE html>')
+        ->toContain('The Cytoscape Consortium')
+        ->not->toContain('/*@@')
+        ->not->toMatch('#<script[^>]+src=#i')
+        ->not->toMatch('#<link\b[^>]+href=#i')
+        ->not->toMatch('#@import#i');
+});
+
+it('writes the file, creating directories', function () {
+    $path = sys_get_temp_dir().'/mapit-'.bin2hex(random_bytes(6)).'/nested/index.html';
+
+    (new HtmlWriter)->write('{}', $path, '/app');
+
+    expect(is_file($path))->toBeTrue();
+});

@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- Interactive viewer (ADR 0013): `mapit:scan` writes a self-contained `index.html` next to `graph.json` (tree, neighborhood graph, details with editor links, search, filters, trace), with Cytoscape.js 3.35.0 inlined; `--open` opens it.
 - `metadata.scan_mode` and `metadata.fallback_reason`; `mapit:scan` warns when routes were read statically.
 - Full URLs on the app's own host (`APP_URL`) are matched to routes like paths.
 - `BladeExtractor` (ADR 0012): a `page` per view, links, forms and buttons as `ui_element`s with labels and exact lines, `includes`, `@can` / `@auth` guards and Livewire actions; new `blade` and `components` fixtures. Class components are followed through `render()`.
