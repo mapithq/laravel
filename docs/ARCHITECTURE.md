@@ -24,7 +24,7 @@ when its content hash changes.
 | Path | Role |
 |---|---|
 | `src/Scanner.php` | The pipeline: detect → files → extractors → resolver |
-| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=]`) |
+| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`) |
 | `src/Graph/` | Graph value objects, no I/O |
 | `src/Detect/` | Stack detection (`StackDetector`, `Stack`, `FrontendTool`) |
 | `src/Support/` | Shared plumbing for extractors: `ProjectFiles`, `PhpParserFactory`, `ParsedFile` |
@@ -32,7 +32,7 @@ when its content hash changes.
 | `src/Resolve/` | Cross-extractor name resolution |
 | `src/Cache/` | Per-file content-hash cache |
 | `src/Output/` | JSON + HTML writers |
-| `resources/viewer/` | Viewer source (vanilla JS + inlined Cytoscape.js), built into one HTML template |
+| `resources/viewer/` | Viewer source (`template.html`, `viewer.css`, `viewer.js`, vendored Cytoscape.js), inlined into one HTML file |
 | `tests/Fixtures/apps/` | Small fake Laravel apps used as extractor input |
 | `tests/Fixtures/stacks/` | Manifest-only folders (`composer.json` / `composer.lock` / `package.json`) for stack detection tests |
 
@@ -190,3 +190,14 @@ See [ADR 0011](decisions/0011-resolver-and-scanner.md).
 
 `tests/EndToEnd/ShopAccuracyTest.php` scores a whole scan of `shop` against `EXPECTED.md`
 and keeps [accuracy.md](accuracy.md) current.
+
+## Viewer (`src/Output/HtmlWriter.php`, `resources/viewer`)
+
+See [ADR 0013](decisions/0013-html-viewer.md). There is no build step: at scan
+time `HtmlWriter` inlines the style, Cytoscape, the script and the graph JSON
+into `template.html` and writes `index.html` next to `graph.json`
+(`Output\AtomicFile`). `--open` hands it to `Support\BrowserOpener`.
+
+`viewer.js` has one trace engine, following [graph-schema.md](graph-schema.md)
+section 9, used by both the tree and the Trace button. The centre graph shows the
+plain neighborhood of the selection (depth 1–4), or the traced chain.

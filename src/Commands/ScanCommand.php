@@ -4,8 +4,11 @@ namespace AbdullahDheir\Mapit\Commands;
 
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Output\AtomicFile;
+use AbdullahDheir\Mapit\Output\HtmlWriter;
 use AbdullahDheir\Mapit\Output\JsonWriter;
 use AbdullahDheir\Mapit\Scanner;
+use AbdullahDheir\Mapit\Support\BrowserOpener;
 use Illuminate\Console\Command;
 
 class ScanCommand extends Command
@@ -13,19 +16,29 @@ class ScanCommand extends Command
     /** @var string */
     protected $signature = 'mapit:scan
         {--json : Print the stats as JSON instead of tables}
-        {--output= : Where to write the graph (default: storage/mapit/graph.json)}';
+        {--output= : Where to write the graph (default: storage/mapit/graph.json); index.html goes next to it}
+        {--open : Open the viewer in the browser after scanning}';
 
     /** @var string */
     protected $description = 'Statically analyze this Laravel app and build its living map';
 
-    public function handle(Scanner $scanner, JsonWriter $writer): int
+    public function handle(Scanner $scanner, JsonWriter $writer, HtmlWriter $html, BrowserOpener $opener): int
     {
+        $path = $this->outputPath();
+        $viewer = dirname($path).'/index.html';
+        if (basename($path) === 'index.html') {
+            $this->components->error('--output cannot be named index.html: the viewer is written there.');
+
+            return self::FAILURE;
+        }
+
         $started = hrtime(true);
         $name = config('app.name');
         $result = $scanner->scan($this->laravel->basePath(), is_string($name) ? $name : null);
 
-        $path = $this->outputPath();
-        $writer->write($result->graph, $path, $result->metadata);
+        $json = $writer->encode($result->graph, $result->metadata);
+        AtomicFile::write($path, $json);
+        $html->write($json, $viewer, $this->laravel->basePath());
         $milliseconds = intdiv(hrtime(true) - $started, 1_000_000);
 
         $stats = [...$result->metadata['stats'], ...$result->graph->stats()];
@@ -38,8 +51,13 @@ class ScanCommand extends Command
                 'certain_edges' => $certain,
                 'unresolved' => $unresolved,
                 'output' => $this->display($path),
+                'viewer' => $this->display($viewer),
                 ...array_intersect_key($result->metadata, ['scan_mode' => true, 'fallback_reason' => true]),
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+            if ($this->option('open')) {
+                $opener->open($viewer);
+            }
 
             return self::SUCCESS;
         }
@@ -62,6 +80,12 @@ class ScanCommand extends Command
             $this->components->warn("{$unresolved} reference(s) could not be resolved (see metadata.unresolved).");
         }
         $this->components->info("Scanned {$stats['files_scanned']} files in {$milliseconds} ms → {$this->display($path)}");
+
+        $this->line("  Viewer: {$this->display($viewer)}");
+
+        if ($this->option('open') && ! $opener->open($viewer)) {
+            $this->components->warn('Could not open a browser; open the viewer file yourself.');
+        }
 
         return self::SUCCESS;
     }

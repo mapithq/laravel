@@ -16,7 +16,7 @@ final class JsonWriter
      */
     public function write(Graph $graph, string $path, array $metadata = []): void
     {
-        $this->writeFile($path, $this->encode($graph, $metadata));
+        AtomicFile::write($path, $this->encode($graph, $metadata));
     }
 
     /** @param  array<string, mixed>  $metadata */
@@ -70,20 +70,5 @@ final class JsonWriter
         }
 
         return $value;
-    }
-
-    private function writeFile(string $path, string $contents): void
-    {
-        $dir = dirname($path);
-        if (! is_dir($dir) && ! mkdir($dir, 0755, true) && ! is_dir($dir)) {
-            throw new \RuntimeException("Cannot create directory {$dir}.");
-        }
-
-        // Write next to the target, then rename: readers never see a half-written file.
-        $tmp = $dir.'/.'.basename($path).'.'.bin2hex(random_bytes(4)).'.tmp';
-        if (file_put_contents($tmp, $contents) === false || ! rename($tmp, $path)) {
-            @unlink($tmp);
-            throw new \RuntimeException("Cannot write {$path}.");
-        }
     }
 }
