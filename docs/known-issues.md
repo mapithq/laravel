@@ -30,8 +30,9 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 
 | # | Issue | Example (lnk-paper) | Target |
 |---|---|---|---|
-| U2 | Livewire actions (`wire:click`, `wire:submit`) are elements with no edge to the component method. | — | Livewire adapter |
-| U3 | Class components are not linked to their views, and URIs with parameters written literally (`/posts/1`) match no route. | — | P12 |
+| U2 | Livewire is not linked: `wire:click` / `wire:submit` are elements with no edge to the component method, and `<livewire:…>` / `@livewire` do not include the component view. | `ui_element:…:livewire:POST:save` | Livewire adapter |
+| U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
+| U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 
 ## True findings in the scanned app (not Mapit bugs)
 

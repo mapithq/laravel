@@ -24,13 +24,19 @@ output loses the source line numbers evidence needs.
   and the edge is `inferred`. A gate ability without a subject has no edge.
 - Elements stay with the view that writes them. A page reaches a partial's elements
   through `includes` then `contains`; no copied `contains` edges.
-- `<x-…>` links to `components.<name>` only when that view exists, because a class
-  component's view is not named by its tag.
+- `<x-name>` resolves as Laravel does: the class `App\View\Components\Name` first,
+  else the anonymous view `components.<name>`. For a class, `render()` is read, never
+  run: a literal `view()` / `View::make()` / `$this->view()` name, or an inline
+  template (`Blade::render()`, heredoc or string), which becomes the page
+  `component::<name>` located in the class file. Several results are all linked as
+  `inferred`; a computed one gives no edge. The edge cites the tag and the `render()`
+  line, so a layout's elements reach every page that uses it.
 - Livewire actions are recorded on the element; linking them is a later adapter.
 
 ## Consequences
 
-- Not seen: elements built in PHP or JavaScript, class component views, component
+- Not seen: elements built in PHP or JavaScript, components registered with
+  `Blade::component()` or outside `App\View\Components`, component
   `href`s composed inside the component, Alpine handlers, buttons tied to a form with
   `form="id"`.
 - A literal URI matches a route only when it equals the route URI (`/posts/1` does

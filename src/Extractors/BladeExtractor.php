@@ -3,6 +3,7 @@
 namespace AbdullahDheir\Mapit\Extractors;
 
 use AbdullahDheir\Mapit\Blade\BladeSource;
+use AbdullahDheir\Mapit\Blade\ClassComponents;
 use AbdullahDheir\Mapit\Blade\Target;
 use AbdullahDheir\Mapit\Blade\ViewElement;
 use AbdullahDheir\Mapit\Blade\ViewScanner;
@@ -37,6 +38,11 @@ final class BladeExtractor implements Extractor
 
     private ClassKinds $kinds;
 
+    private ClassComponents $components;
+
+    /** @var array<string, true> inline component templates already scanned */
+    private array $inline = [];
+
     /** @var array<string, string> dotted view name => file */
     private array $views = [];
 
@@ -52,29 +58,33 @@ final class BladeExtractor implements Extractor
         $this->locator = new ClassLocator($files);
         $this->kinds = new ClassKinds($this->locator, $files);
 
+        $this->components = new ClassComponents($this->locator);
+        $this->inline = [];
+
         $this->views = [];
         foreach ($files->views() as $file) {
             $this->views[str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen('.blade.php')))] = $file;
         }
 
         foreach ($this->views as $view => $file) {
-            $this->view((string) $view, $file);
+            $this->page((string) $view, $file, new BladeSource($this->files->read($file)));
         }
     }
 
-    private function view(string $view, string $file): void
+    /** @param  int  $start  the line the template begins on: 1 unless it is inline in a class */
+    private function page(string $view, string $file, BladeSource $source, int $start = 1): void
     {
-        $scan = new ViewScanner(new BladeSource($this->files->read($file)));
+        $scan = new ViewScanner($source);
         $page = "page:{$view}";
 
         $this->graph->addNode(new Node(
-            $page, NodeType::Page, $view, $file, 1,
+            $page, NodeType::Page, $view, $file, $start,
             array_filter([
                 'layout' => $scan->layout,
                 'sections' => array_values(array_unique($scan->sections)),
                 'livewire' => array_values(array_unique($scan->livewire)),
             ]),
-            Confidence::Certain, [$this->evidence($scan->source, $file, 1)],
+            Confidence::Certain, [$this->evidence($scan->source, $file, $start)],
         ));
 
         foreach ($scan->includes as $include) {
@@ -100,7 +110,12 @@ final class BladeExtractor implements Extractor
     {
         $view = $include['view'];
         if ($include['directive'] === 'x' && ! str_contains($view, '::')) {
-            // Anonymous components only: a class component's view is not named by its tag.
+            $class = $this->components->classOf($view);
+            if ($class !== null) {
+                $this->classComponent($page, $file, $source, $include, $class);
+
+                return;
+            }
             $view = isset($this->views["components.{$view}"]) ? "components.{$view}" : "components.{$view}.index";
             if (! isset($this->views[$view])) {
                 return;
@@ -110,17 +125,53 @@ final class BladeExtractor implements Extractor
             return;
         }
 
-        $evidence = $this->evidence($source, $file, $include['line']);
+        $this->link($page, $view, [$this->evidence($source, $file, $include['line'])], $include);
+    }
+
+    /**
+     * Includes what `render()` returns; with several results, which one runs is unknown.
+     *
+     * @param  array{view: string, directive: string, line: int, guards: list<array<string, mixed>>, optional: bool, inferred: bool}  $include
+     */
+    private function classComponent(string $page, string $file, BladeSource $source, array $include, string $class): void
+    {
+        $renders = $this->components->renders($class);
+        $include['inferred'] = count($renders) > 1;
+
+        foreach ($renders as $render) {
+            $view = $render['view'] ?? "component::{$include['view']}";
+            $template = $render['template'] === null ? null
+                : new BladeSource(str_repeat("\n", $render['line'] - 1).$render['template']);
+
+            if ($template !== null && ! isset($this->inline[$view])) {
+                $this->inline[$view] = true;
+                $this->page($view, $render['file'], $template, $render['line']);
+            }
+
+            $this->link($page, $view, [
+                $this->evidence($source, $file, $include['line']),
+                $this->evidence($template ?? new BladeSource($this->files->read($render['file'])), $render['file'], $render['line']),
+            ], $include, $class);
+        }
+    }
+
+    /**
+     * @param  non-empty-list<Evidence>  $evidence
+     * @param  array{view: string, directive: string, line: int, guards: list<array<string, mixed>>, optional: bool, inferred: bool}  $include
+     */
+    private function link(string $page, string $view, array $evidence, array $include, ?string $component = null): void
+    {
         $confidence = $include['inferred'] ? Confidence::Inferred : Confidence::Certain;
 
         // A view defined here gets its location from its own pass; a missing one is the resolver's to report.
-        $this->graph->addNode(new Node("page:{$view}", NodeType::Page, $view, null, null, [], $confidence, [$evidence]));
+        $this->graph->addNode(new Node("page:{$view}", NodeType::Page, $view, null, null, [], $confidence, $evidence));
         $this->graph->addEdge(new Edge(
-            $page, "page:{$view}", EdgeType::Includes, $confidence, [$evidence],
+            $page, "page:{$view}", EdgeType::Includes, $confidence, $evidence,
             array_filter([
                 'directive' => $include['directive'],
                 'conditional' => in_array($include['directive'], ['includeWhen', 'includeUnless'], true),
                 'guards' => $include['guards'],
+                'component' => $component,
             ]),
         ));
     }

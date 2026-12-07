@@ -174,6 +174,7 @@ Reads views as text; nothing is compiled or rendered. See
 | `Blade\BladeSource` | Blanks comments and PHP in place; offset to line. |
 | `Blade\BladeTokenizer` | Tags with attributes and directives with balanced arguments. |
 | `Blade\ViewScanner` | Tracks the open form, guard blocks and sections; collects elements and includes. |
+| `Blade\ClassComponents` | `<x-name>` to its class and what `render()` returns. |
 | `Blade\TargetParser`, `LabelResolver` | What an `href` / `action` points at; what a person calls the element. |
 | `Extractors\BladeExtractor` | Assigns ids and writes the graph. |
 
