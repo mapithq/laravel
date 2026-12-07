@@ -30,6 +30,8 @@ All notable changes to `mapit` will be documented in this file.
 - `ControllerExtractor` (ADR 0007): validation, service calls (3 levels deep), Eloquent reads and writes, views, redirects, policies, events, jobs and external HTTP calls; new `controllers` fixture.
 - `FormRequestExtractor` (ADR 0008): fields, validation rules and the `authorize()` outcome in `form_request` node meta; new `requests` fixture.
 - `ModelExtractor` (ADR 0009): model tables, `fillable` / `guarded` / `casts`, `maps_to_table` and `relates_to` edges; new `models` fixture. `relates_to` edge ids now end in `#<relation name>`.
+- `MigrationExtractor` (ADR 0010): tables, columns and foreign keys replayed in filename order; new `migrations` fixture.
+- Edge type `references` (table → table), additive, no schema bump.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.
