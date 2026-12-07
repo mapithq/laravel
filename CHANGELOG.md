@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+- `storage/mapit/` was not ignored by git: `mapit:scan` now writes a `.gitignore` there (Laravel does not). Files already tracked stay tracked.
+
 ### Added
 - Interactive viewer (ADR 0013): `mapit:scan` writes a self-contained `index.html` next to `graph.json` (tree, neighborhood graph, details with editor links, search, filters, trace), with Cytoscape.js 3.35.0 inlined; `--open` opens it.
 - `metadata.scan_mode` and `metadata.fallback_reason`; `mapit:scan` warns when routes were read statically.

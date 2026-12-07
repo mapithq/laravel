@@ -8,7 +8,8 @@ events, jobs, policies and external calls. Every link carries evidence (file and
 line). The result is a graph JSON and a self-contained interactive HTML viewer.
 
 No config, no annotations, no changes to your code. Mapit never boots HTTP or
-touches your database, and writes only to `storage/mapit/`.
+touches your database, and writes only to `storage/mapit/`, which it keeps out of
+git with its own `.gitignore`.
 
 > Status: early development.
 
