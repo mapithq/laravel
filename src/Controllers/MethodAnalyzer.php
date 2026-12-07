@@ -144,6 +144,11 @@ final class MethodAnalyzer
 
             return;
         }
+        // `$action(...)` on an injected invokable class runs its `__invoke`.
+        if ($node instanceof Expr\FuncCall && $node->name instanceof Expr\Variable
+            && ($type = $this->typeOf($node->name)) !== null) {
+            $this->instanceChain($type, [['name' => '__invoke', 'args' => [], 'line' => $node->getStartLine(), 'function' => false]]);
+        }
         if ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall
             || $node instanceof Expr\StaticCall || $node instanceof Expr\FuncCall) {
             [$root, $calls] = $this->flatten($node);

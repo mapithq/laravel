@@ -11,3 +11,4 @@ Route::get('/dynamic', [PostController::class, 'dynamic']);
 Route::get('/sync', function () {
     event(new \App\Events\PostPublished);
 });
+Route::post('/posts/{post}/archive', [PostController::class, 'archive']);

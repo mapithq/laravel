@@ -2,7 +2,7 @@
 
 Hand-written from the source. Covers what `shop` does not: constructor and property
 injection, static / `new` / container calls, an interface dependency, the depth limit
-and a cycle, instance writes, an unknown model method, policies registered with
+and a cycle, instance writes, an injected invokable called as `$archiver(...)`, an unknown model method, policies registered with
 `Gate::policy`, a private helper, a closure route and the dynamic code that must be
 skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 (schema section 7).
@@ -14,6 +14,7 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 | id | defined at |
 |---|---|
 | `service:App\Services\Alpha` | `app/Services/Alpha.php:5` |
+| `service:App\Services\Archiver` | `app/Services/Archiver.php:5` |
 | `service:App\Services\Beta` | `app/Services/Beta.php:5` |
 | `service:App\Services\Delta` | `app/Services/Delta.php:7` |
 | `service:App\Services\Gamma` | `app/Services/Gamma.php:5` |
@@ -52,6 +53,7 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 | id | confidence | evidence |
 |---|---|---|
 | `controller_action:App\Http\Controllers\PostController@index\|calls\|service:App\Services\Alpha#index>run` | certain | `app/Http/Controllers/PostController.php:32` |
+| `controller_action:App\Http\Controllers\PostController@archive\|calls\|service:App\Services\Archiver#archive>__invoke` | certain | `app/Http/Controllers/PostController.php:85` |
 | `controller_action:App\Http\Controllers\PostController@store\|calls\|service:App\Services\Slugger#store>make` | certain | `app/Http/Controllers/PostController.php:42` |
 | `controller_action:App\Http\Controllers\PostController@store\|calls\|service:App\Services\Publisher#store>publish` | certain | `app/Http/Controllers/PostController.php:43` |
 | `controller_action:App\Http\Controllers\PostController@update\|calls\|service:App\Services\Ping#update>send` | certain | `app/Http/Controllers/PostController.php:54` |

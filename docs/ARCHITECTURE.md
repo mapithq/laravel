@@ -94,7 +94,7 @@ missing/extra diff; `shop` and `routing` fixtures are scored with it.
 ## Controller extractor (`src/Extractors/ControllerExtractor.php`, `src/Controllers`)
 
 Reads each routed action's body and follows the services it calls, up to
-`MAX_DEPTH = 3`. See [ADR 0007](decisions/0007-controller-extractor.md).
+`MAX_DEPTH = 3`. An injected invokable called as `$action(...)` is a call to its `__invoke`. See [ADR 0007](decisions/0007-controller-extractor.md).
 
 | Class | Role |
 |---|---|
@@ -112,13 +112,18 @@ rules and the `authorize()` outcome in `meta`, no edges. See
 ## Model extractor (`src/Extractors/ModelExtractor.php`)
 
 Defines the `model` nodes: table, `fillable` / `guarded` / `casts` in `meta`, a
-`maps_to_table` edge and one `relates_to` edge per relation method. See
+`maps_to_table` edge and one `relates_to` edge per relation method. A subclass of
+`DatabaseNotification` is a model on table `notifications`. See
 [ADR 0009](decisions/0009-model-extractor.md).
 
 ## Migration extractor (`src/Extractors/MigrationExtractor.php`)
 
 Replays migrations in filename order into `table` nodes (columns, foreign keys) and
 `references` edges. See [ADR 0010](decisions/0010-migration-extractor.md).
+
+## Known issues
+
+Gaps found by running on real apps, kept for P12 / v0.2: [known-issues.md](known-issues.md).
 
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 

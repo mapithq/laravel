@@ -210,11 +210,28 @@ final class ModelExtractor implements Extractor
             return $property instanceof Scalar\String_ ? [$prefix.$property->value, 'property'] : [null, ''];
         }
 
+        // The framework parent declares `$table = 'notifications'`.
+        if ($this->extendsDatabaseNotification($lineage)) {
+            return [$prefix.'notifications', 'property'];
+        }
+
         $table = $this->isPivot($lineage)
             ? Str::snake(Str::singular(class_basename($class)))
             : Str::snake(Str::pluralStudly(class_basename($class)));
 
         return [$prefix.$table, 'convention'];
+    }
+
+    /** @param  list<array{node: Stmt\ClassLike, file: string}>  $lineage */
+    private function extendsDatabaseNotification(array $lineage): bool
+    {
+        foreach ($lineage as ['node' => $node]) {
+            if ($node instanceof Stmt\Class_ && $node->extends?->toString() === 'Illuminate\Notifications\DatabaseNotification') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param  list<array{node: Stmt\ClassLike, file: string}>  $lineage */

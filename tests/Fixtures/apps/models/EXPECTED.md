@@ -1,6 +1,6 @@
 # `models` fixture: expected model layer (ground truth)
 
-Hand-written. Covers what `shop` does not: `$table`, `$connection`, `getTable()`, pivots, inherited and
+Hand-written. Covers what `shop` does not: `$table`, a `DatabaseNotification` subclass (table `notifications` from the framework parent), `$connection`, `getTable()`, pivots, inherited and
 trait relations, two relations to the same model, polymorphic and through relations, `self::class`,
 non-literal targets and properties. The abstract `BaseModel`, the enum and `PriceFormatter` are not nodes.
 Only `ModelExtractor` output is listed. `Label` overrides `getTable()`, so it maps to no table.
@@ -12,6 +12,7 @@ Only `ModelExtractor` output is listed. `Label` overrides `getTable()`, so it ma
 | id | defined at |
 |---|---|
 | `model:App\Billing\Country` | `app/Billing/Country.php:9` |
+| `model:App\Models\Alert` | `app/Models/Alert.php:7` |
 | `model:App\Models\Comment` | `app/Models/Comment.php:7` |
 | `model:App\Models\Label` | `app/Models/Label.php:7` |
 | `model:App\Models\Post` | `app/Models/Post.php:7` |
@@ -29,6 +30,7 @@ Referenced only (no `file`); `MigrationExtractor` defines them.
 | `table:comments` | — |
 | `table:content.tags` | — |
 | `table:countries` | — |
+| `table:notifications` | — |
 | `table:post_tag` | — |
 | `table:posts` | — |
 | `table:user_profiles` | — |
@@ -41,6 +43,7 @@ Referenced only (no `file`); `MigrationExtractor` defines them.
 | from | to |
 |---|---|
 | `model:App\Billing\Country` | `table:countries` |
+| `model:App\Models\Alert` | `table:notifications` |
 | `model:App\Models\Comment` | `table:comments` |
 | `model:App\Models\Post` | `table:posts` |
 | `model:App\Models\PostTag` | `table:post_tag` |

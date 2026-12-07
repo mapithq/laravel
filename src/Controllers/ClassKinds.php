@@ -88,7 +88,8 @@ final class ClassKinds
         if ($external === 'Illuminate\Foundation\Http\FormRequest') {
             return self::FORM_REQUEST;
         }
-        if (in_array($short, ['Model', 'Pivot', 'MorphPivot', 'Authenticatable'], true) || $external === 'Illuminate\Foundation\Auth\User') {
+        if (in_array($short, ['Model', 'Pivot', 'MorphPivot', 'Authenticatable'], true)
+            || in_array($external, ['Illuminate\Foundation\Auth\User', 'Illuminate\Notifications\DatabaseNotification'], true)) {
             return self::MODEL;
         }
         if (preg_match('/\\\\(Listeners|Mail|Notifications|Policies|Http|Exceptions)\\\\/', "\\{$class}") || str_ends_with($class, 'Policy')) {
