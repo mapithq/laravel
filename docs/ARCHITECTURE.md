@@ -90,6 +90,18 @@ Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
 `tests/Support/ExpectedGraph.php` parses a fixture's `EXPECTED.md` and prints a
 missing/extra diff; `shop` and `routing` fixtures are scored with it.
 
+## Controller extractor (`src/Extractors/ControllerExtractor.php`, `src/Controllers`)
+
+Reads each routed action's body and follows the services it calls, up to
+`MAX_DEPTH = 3`. See [ADR 0007](decisions/0007-controller-extractor.md).
+
+| Class | Role |
+|---|---|
+| `Extractors\ControllerExtractor` | Gets actions from `Routes\RouteSource`, walks services level by level and writes the graph. |
+| `Controllers\MethodAnalyzer` | One method or closure body in, `Finding`s out. |
+| `Controllers\ClassKinds` | What a class is, and which policy a model has. |
+| `Controllers\EloquentMethods` | Read and write method names. |
+
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 
 Each fixture is a small fake Laravel app (plain files, no `vendor/`) used only as
@@ -101,6 +113,8 @@ extractor tests compare their output to it by id and confidence. See
 | Fixture | Covers |
 |---|---|
 | `shop` | Every node and edge type of schema v1, all `certain`: named/grouped/resource/invokable/closure/api routes, FormRequest, service with event + job + HTTP call, policy via `authorize()` and `@can`, model relations, migrations with foreign keys, Blade `@extends`/`@include`/links/forms. |
+
+| `controllers` | Controller layer: injection styles, depth limit and cycle, instance writes, registered policy, dynamic code that must be skipped, `inferred` edges. |
 
 Guards: `pint.json` excludes `tests/Fixtures` (formatting would shift lines),
 `composer.json` keeps the fixtures out of the classmap, and
