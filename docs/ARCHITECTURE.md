@@ -108,6 +108,12 @@ Defines the `form_request` nodes the controller extractor only references: field
 rules and the `authorize()` outcome in `meta`, no edges. See
 [ADR 0008](decisions/0008-form-request-extractor.md).
 
+## Model extractor (`src/Extractors/ModelExtractor.php`)
+
+Defines the `model` nodes: table, `fillable` / `guarded` / `casts` in `meta`, a
+`maps_to_table` edge and one `relates_to` edge per relation method. See
+[ADR 0009](decisions/0009-model-extractor.md).
+
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 
 Each fixture is a small fake Laravel app (plain files, no `vendor/`) used only as
@@ -121,6 +127,7 @@ extractor tests compare their output to it by id and confidence. See
 | `shop` | Every node and edge type of schema v1, all `certain`: named/grouped/resource/invokable/closure/api routes, FormRequest, service with event + job + HTTP call, policy via `authorize()` and `@can`, model relations, migrations with foreign keys, Blade `@extends`/`@include`/links/forms. |
 | `controllers` | Controller layer: injection styles, depth limit and cycle, instance writes, registered policy, dynamic code that must be skipped, `inferred` edges. |
 | `requests` | Form requests: rule formats, partial rules, every `authorize()` outcome, an abstract base class. |
+| `models` | Table naming, pivots, inherited and trait relations, twin relations, polymorphic and through relations, non-literal values. |
 
 Guards: `pint.json` excludes `tests/Fixtures` (formatting would shift lines),
 `composer.json` keeps the fixtures out of the classmap, and

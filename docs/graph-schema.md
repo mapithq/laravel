@@ -64,6 +64,14 @@ recorded on the edge (see [section 9](#9-tracing-method-aware)).
 | `rules_partial` | `true`, present only when some rules could not be read. |
 | `authorize` | `result`: `true`, `false`, `policy`, `default` or `unknown`. With `policy`: `ability`, and `subject` (FQCN, `route:<param>` or `?`) when one is passed. |
 
+**`model` meta:**
+
+| Key | Notes |
+|---|---|
+| `table`, `table_resolved_by` | Table name and `property` or `convention`. Absent when the app computes it. |
+| `fillable`, `guarded`, `casts` | Present when declared. `<key>_partial: true` when not fully literal. |
+| `morph_to` | Names of `morphTo` relations (they have no single target, so no edge). |
+
 ## 4. Edge and evidence
 
 | Field | Type | Notes |
@@ -123,6 +131,9 @@ Rules for all IDs:
 <from>|<type>|<to>#<from_method>><method>      (when either is set)
 ```
 
+`relates_to` instead ends in `#<meta.name>`, the relation method, because two
+relations may join the same two models.
+
 An absent side is empty (`#create>`). The ID is unique by construction, so two
 calls between the same classes through different methods are two edges:
 `OrderService::create → Order::create` and `OrderService::cancel → Order::update`.
@@ -145,7 +156,7 @@ Use `from`, `to` and `type`.
 | `authorized_by` | controller_action, route, ui_element | policy | `authorize()`, `can:`, `@can`. `meta.ability`. |
 | `calls` | controller_action, service, listener, job | service | |
 | `reads`, `writes` | controller_action, service, listener, job | model, table | |
-| `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.foreign_key`. |
+| `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.name`, `meta.foreign_key` (`via: convention` when not written in code), `meta.through`, `meta.pivot_table`. |
 | `maps_to_table` | model | table | |
 | `dispatches` | controller_action, service, listener, job, model | event, job | |
 | `listens` | listener | event | `meta.method` is the handler. |
