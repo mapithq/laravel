@@ -5,6 +5,9 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Fixed
+- A `href` / `action` written as a ternary, such as create-or-update forms, had no edge: the routes named in its branches are now linked as `inferred`.
+
+### Fixed
 - `storage/mapit/` was not ignored by git: `mapit:scan` now writes a `.gitignore` there (Laravel does not). Files already tracked stay tracked.
 
 ### Added

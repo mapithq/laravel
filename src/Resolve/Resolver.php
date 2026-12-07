@@ -76,7 +76,8 @@ final class Resolver
             $confidence = $edge->confidence;
             $meta = $edge->meta;
             if (isset($byName[$from]) || isset($byName[$to])) {
-                $confidence = Confidence::Certain;
+                // Finding the route does not settle which ternary branch runs.
+                $confidence = ($meta['via'] ?? null) === 'ternary' ? $confidence : Confidence::Certain;
                 $meta['resolved_by'] = 'name';
             }
             if (isset($unlinked[$from]) || isset($unlinked[$to])) {

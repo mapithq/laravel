@@ -20,7 +20,9 @@ output loses the source line numbers evidence needs.
   A full URL on the app's own host and base path is a path in the app. The base URL is
   `APP_URL` from `.env` (nothing else is read from it), else the default in
   `config/app.php`, so such links depend on the machine's environment.
-- A target that is not written out literally is `?` and gets no edge.
+- A target that is not written out literally is `?` and gets no edge. The exception is
+  a ternary: each route or path written in a branch gets an `inferred` edge
+  (`meta.via: ternary`), which stays `inferred` after the resolver matches it.
 - `@auth` / `@guest` become `protected_by` from the element to `middleware:auth`,
   so `ui_element` is now a valid source of that edge (additive, no schema bump).
 - `@can('x', $post)` names no class, so the model is guessed from the variable name

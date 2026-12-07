@@ -13,9 +13,11 @@ final readonly class Target
 
     public const DYNAMIC = 'dynamic';
 
+    /** @param  list<self>  $choices  for a dynamic target: the targets its ternary branches name */
     public function __construct(
         public string $kind,
         public ?string $value = null,
         public ?string $params = null,
+        public array $choices = [],
     ) {}
 }
