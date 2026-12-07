@@ -19,6 +19,7 @@ enum EdgeType: string
     case Writes = 'writes';
     case RelatesTo = 'relates_to';
     case MapsToTable = 'maps_to_table';
+    case References = 'references';
     case Dispatches = 'dispatches';
     case Listens = 'listens';
     case RequestsExternal = 'requests_external';
@@ -40,6 +41,7 @@ enum EdgeType: string
             self::RelatesTo, self::MapsToTable => [NodeType::Model],
             self::Dispatches => [...$actors, NodeType::Model],
             self::Listens => [NodeType::Listener],
+            self::References => [NodeType::Table],
         };
     }
 
@@ -57,7 +59,7 @@ enum EdgeType: string
             self::Calls => [NodeType::Service],
             self::Reads, self::Writes => [NodeType::Model, NodeType::Table],
             self::RelatesTo => [NodeType::Model],
-            self::MapsToTable => [NodeType::Table],
+            self::MapsToTable, self::References => [NodeType::Table],
             self::Dispatches => [NodeType::Event, NodeType::Job],
             self::Listens => [NodeType::Event],
             self::RequestsExternal => [NodeType::ExternalApi],

@@ -72,6 +72,14 @@ recorded on the edge (see [section 9](#9-tracing-method-aware)).
 | `fillable`, `guarded`, `casts` | Present when declared. `<key>_partial: true` when not fully literal. |
 | `morph_to` | Names of `morphTo` relations (they have no single target, so no edge). |
 
+**`table` meta:**
+
+| Key | Notes |
+|---|---|
+| `columns` | Ordered list of `name`, `type` (the Blueprint method), `nullable`, and `default`, `unique`, `primary` when set. A computed default is `?`. |
+| `columns_partial` | `true`, present only when a column name could not be read. |
+| `foreign_keys` | List of `column`, `references` (`table.column`), `on_delete` when set. |
+
 ## 4. Edge and evidence
 
 | Field | Type | Notes |
@@ -132,7 +140,8 @@ Rules for all IDs:
 ```
 
 `relates_to` instead ends in `#<meta.name>`, the relation method, because two
-relations may join the same two models.
+relations may join the same two models. `references` ends in `#<meta.column>` for
+the same reason.
 
 An absent side is empty (`#create>`). The ID is unique by construction, so two
 calls between the same classes through different methods are two edges:
@@ -158,6 +167,7 @@ Use `from`, `to` and `type`.
 | `reads`, `writes` | controller_action, service, listener, job | model, table | |
 | `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.name`, `meta.foreign_key` (`via: convention` when not written in code), `meta.through`, `meta.pivot_table`. |
 | `maps_to_table` | model | table | |
+| `references` | table | table | A foreign key. `meta.column`, `meta.references`, `meta.on_delete`; `via: convention` for a bare `constrained()`. |
 | `dispatches` | controller_action, service, listener, job, model | event, job | |
 | `listens` | listener | event | `meta.method` is the handler. |
 | `requests_external` | controller_action, service, listener, job | external_api | |

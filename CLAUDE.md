@@ -55,7 +55,8 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 
 ## Edge types
 `navigates_to`, `submits_to`, `handled_by`, `validated_by`, `calls`, `reads`,
-`writes`, `relates_to`, `maps_to_table`, `dispatches`, `listens`, `authorized_by`,
+`writes`, `relates_to` (model → model), `maps_to_table`,
+`references` (table → table, one per foreign key), `dispatches`, `listens`, `authorized_by`,
 `protected_by`, `requests_external`, `contains` (page → ui_element),
 `renders` (controller_action → page), `includes` (page → page)
 
