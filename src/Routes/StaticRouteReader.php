@@ -29,6 +29,8 @@ final class StaticRouteReader
 {
     private const REGISTER = ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match'];
 
+    private const OTHER_TERMINALS = ['resource', 'apiResource', 'resources', 'apiResources', 'singleton', 'apiSingleton', 'view', 'redirect', 'permanentRedirect', 'group'];
+
     private const ANY_VERBS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
     /** verb => [http methods, uri suffix] */
@@ -42,7 +44,20 @@ final class StaticRouteReader
         'destroy' => [['DELETE'], '/{p}'],
     ];
 
+    /** verb => [http methods, uri suffix] (no wildcard: a singleton has one instance) */
+    private const SINGLETON_VERBS = [
+        'show' => [['GET'], ''],
+        'create' => [['GET'], '/create'],
+        'store' => [['POST'], ''],
+        'edit' => [['GET'], '/edit'],
+        'update' => [['PUT', 'PATCH'], ''],
+        'destroy' => [['DELETE'], ''],
+    ];
+
     private ProjectFiles $files;
+
+    /** @var list<string>|null */
+    private ?array $resolvedAnyVerbs = null;
 
     /** @var list<RouteDefinition> */
     private array $routes = [];
@@ -53,10 +68,17 @@ final class StaticRouteReader
     /** @var list<string> files being walked, to stop `require` cycles */
     private array $visiting = [];
 
+    /**
+     * @param  list<string>|null  $anyVerbs  the verbs `Route::any()` and `Route::redirect()` register,
+     *                                       when the caller knows them (the booted router does)
+     */
+    public function __construct(private readonly ?array $anyVerbs = null) {}
+
     /** @return list<RouteDefinition> */
     public function read(ProjectFiles $files): array
     {
         $this->files = $files;
+        $this->resolvedAnyVerbs = null;
         $this->routes = [];
         $this->lines = [];
         $this->visiting = [];
@@ -204,7 +226,7 @@ final class StaticRouteReader
 
         $terminal = null;
         foreach ($calls as $i => $call) {
-            if (in_array($call['name'], [...self::REGISTER, 'resource', 'apiResource', 'group'], true)) {
+            if (in_array($call['name'], [...self::REGISTER, ...self::OTHER_TERMINALS], true)) {
                 $terminal = $i;
                 break;
             }
@@ -227,6 +249,12 @@ final class StaticRouteReader
             $call['name'] === 'group' => $this->group($call['args'], $file, $ctx),
             $call['name'] === 'resource' => $this->resource($call, $calls, $terminal, $file, $ctx, false),
             $call['name'] === 'apiResource' => $this->resource($call, $calls, $terminal, $file, $ctx, true),
+            $call['name'] === 'resources' => $this->resources($call, $calls, $terminal, $file, $ctx, false),
+            $call['name'] === 'apiResources' => $this->resources($call, $calls, $terminal, $file, $ctx, true),
+            $call['name'] === 'singleton' => $this->singleton($call, $calls, $terminal, $file, $ctx, false),
+            $call['name'] === 'apiSingleton' => $this->singleton($call, $calls, $terminal, $file, $ctx, true),
+            $call['name'] === 'view' => $this->view($call, $file, $ctx),
+            in_array($call['name'], ['redirect', 'permanentRedirect'], true) => $this->redirect($call, $file, $ctx),
             default => $this->register($call, $file, $ctx),
         };
     }
@@ -360,7 +388,7 @@ final class StaticRouteReader
             $verbs = $this->literalList($args[0]->value ?? null);
             [$uriArg, $actionArg] = [$args[1] ?? null, $args[2] ?? null];
         } else {
-            $verbs = $name === 'any' ? self::ANY_VERBS : [strtoupper($name)];
+            $verbs = $name === 'any' ? $this->anyVerbs() : [strtoupper($name)];
             [$uriArg, $actionArg] = [$args[0] ?? null, $args[1] ?? null];
         }
 
@@ -370,7 +398,41 @@ final class StaticRouteReader
         }
 
         $action = $this->action($actionArg?->value, $ctx, $file);
-        $this->routes[] = $this->definition($verbs, $this->join($ctx['prefix'], $uri), ($ctx['ownName'] ?? false) ? $ctx['name'] : null, $ctx, $action, $file, $call['line']);
+        $this->routes[] = $this->definition($verbs, $this->join($ctx['prefix'], $uri), $this->ownName($ctx), $ctx, $action, $file, $call['line']);
+    }
+
+    /** `Route::view($uri, $view, $data = [])`: a GET route that renders a view, no controller. */
+    private function view(array $call, string $file, array $ctx): void
+    {
+        $uri = $this->literal($call['args'][0]->value ?? null);
+        if ($uri === null) {
+            return;
+        }
+        $view = $this->literal($call['args'][1]->value ?? null);
+        $action = $view === null ? RouteAction::unresolved() : RouteAction::view($view);
+
+        $this->routes[] = $this->definition(['GET'], $this->join($ctx['prefix'], $uri), $this->ownName($ctx), $ctx, $action, $file, $call['line']);
+    }
+
+    /** `Route::redirect($uri, $destination, $status = 302)` and `permanentRedirect` (301): registered for every verb. */
+    private function redirect(array $call, string $file, array $ctx): void
+    {
+        $uri = $this->literal($call['args'][0]->value ?? null);
+        if ($uri === null) {
+            return;
+        }
+        $destination = $this->literal($call['args'][1]->value ?? null);
+        $statusArg = $call['args'][2]->value ?? null;
+        $status = $statusArg instanceof Node\Scalar\Int_ ? $statusArg->value : ($call['name'] === 'permanentRedirect' ? 301 : 302);
+        $action = $destination === null ? RouteAction::unresolved() : RouteAction::redirect($destination, $status);
+
+        $this->routes[] = $this->definition($this->anyVerbs(), $this->join($ctx['prefix'], $uri), $this->ownName($ctx), $ctx, $action, $file, $call['line']);
+    }
+
+    /** A route is only named when its own chain names it; a bare group prefix (`admin.`) is not a name. */
+    private function ownName(array $ctx): ?string
+    {
+        return ($ctx['ownName'] ?? false) ? $ctx['name'] : null;
     }
 
     /** @param  array<string, mixed>  $ctx */
@@ -430,6 +492,68 @@ final class StaticRouteReader
     // -------------------------------------------------------------- resources
 
     /**
+     * Options from the chained calls (`->only()`, `->names()`, `->creatable()` ...) and,
+     * for `resources()` / `apiResources()`, from the optional second array argument.
+     *
+     * @param  list<array{name: string, args: list<Arg>, line: int}>  $calls
+     * @return array{only: ?list<string>, except: ?list<string>, names: array<string, string>|string|null, parameters: array<string, string>, creatable: bool, destroyable: bool}
+     */
+    private function options(array $calls, int $terminal, ?Expr $extra = null): array
+    {
+        $options = ['only' => null, 'except' => null, 'names' => null, 'parameters' => [], 'creatable' => false, 'destroyable' => false];
+
+        if ($extra instanceof Expr\Array_) {
+            foreach ($extra->items as $item) {
+                $this->setOption($options, $this->literal($item->key), $item->value, [new Arg($item->value)]);
+            }
+        }
+        foreach ($calls as $i => $other) {
+            if ($i !== $terminal) {
+                $this->setOption($options, $other['name'], $other['args'][0]->value ?? null, $other['args']);
+            }
+        }
+
+        return $options;
+    }
+
+    /** @param  array<string, mixed>  $options @param  list<Arg>  $args */
+    private function setOption(array &$options, ?string $name, ?Expr $value, array $args): void
+    {
+        switch ($name) {
+            case 'only':
+            case 'except':
+                $options[$name] = $this->literalList($value, $args);
+                break;
+            case 'names':
+                $options['names'] = $value instanceof Expr\Array_ ? $this->literalMap($value) : $this->literal($value);
+                break;
+            case 'parameters':
+                if ($value instanceof Expr\Array_) {
+                    $options['parameters'] = $this->literalMap($value) + $options['parameters'];
+                }
+                break;
+            case 'parameter':
+                $from = $this->literal($value);
+                $to = $this->literal($args[1]->value ?? null);
+                if ($from !== null && $to !== null) {
+                    $options['parameters'][$from] = $to;
+                }
+                break;
+            case 'creatable':
+            case 'destroyable':
+                $options[$name] = true;
+                break;
+        }
+    }
+
+    private function controllerName(?Expr $expr): ?string
+    {
+        return $expr instanceof Expr\ClassConstFetch && $expr->class instanceof Node\Name
+            ? $expr->class->toString()
+            : $this->literal($expr);
+    }
+
+    /**
      * @param  array{name: string, args: list<Arg>, line: int}  $call
      * @param  list<array{name: string, args: list<Arg>, line: int}>  $calls
      * @param  array<string, mixed>  $ctx
@@ -437,30 +561,104 @@ final class StaticRouteReader
     private function resource(array $call, array $calls, int $terminal, string $file, array $ctx, bool $api): void
     {
         $resource = $this->literal($call['args'][0]->value ?? null);
-        $controllerExpr = $call['args'][1]->value ?? null;
-        $controller = $controllerExpr instanceof Expr\ClassConstFetch && $controllerExpr->class instanceof Node\Name
-            ? $controllerExpr->class->toString()
-            : $this->literal($controllerExpr);
+        $controller = $this->controllerName($call['args'][1]->value ?? null);
+        if ($resource !== null && $controller !== null) {
+            $this->expandResource($resource, $controller, $this->options($calls, $terminal), $api, $file, $call['line'], $ctx);
+        }
+    }
+
+    /** `Route::resources([...])` / `apiResources([...])`: every entry is a resource, all defined on the call line. */
+    private function resources(array $call, array $calls, int $terminal, string $file, array $ctx, bool $api): void
+    {
+        $map = $call['args'][0]->value ?? null;
+        if (! $map instanceof Expr\Array_) {
+            return;
+        }
+        $options = $this->options($calls, $terminal, $call['args'][1]->value ?? null);
+
+        foreach ($map->items as $item) {
+            $resource = $this->literal($item->key);
+            $controller = $this->controllerName($item->value);
+            if ($resource !== null && $controller !== null) {
+                $this->expandResource($resource, $controller, $options, $api, $file, $call['line'], $ctx);
+            }
+        }
+    }
+
+    /** `Route::singleton()` / `apiSingleton()`: one instance, no wildcard; `->creatable()` / `->destroyable()` add verbs. */
+    private function singleton(array $call, array $calls, int $terminal, string $file, array $ctx, bool $api): void
+    {
+        $resource = $this->literal($call['args'][0]->value ?? null);
+        $controller = $this->controllerName($call['args'][1]->value ?? null);
         if ($resource === null || $controller === null) {
             return;
         }
+        $options = $this->options($calls, $terminal);
 
-        $only = $except = $names = $parameters = null;
-        foreach ($calls as $i => $other) {
-            if ($i === $terminal) {
-                continue;
-            }
-            $value = $other['args'][0]->value ?? null;
-            match ($other['name']) {
-                'only' => $only = $this->literalList($value, $other['args']),
-                'except' => $except = $this->literalList($value, $other['args']),
-                'names' => $names = $value instanceof Expr\Array_ ? $this->literalMap($value) : $this->literal($value),
-                'parameters' => $parameters = $value instanceof Expr\Array_ ? $this->literalMap($value) : null,
-                'parameter' => $parameters[$this->literal($value) ?? ''] = $this->literal($other['args'][1]->value ?? null) ?? '',
-                default => null,
-            };
+        $active = $api ? ['show', 'update'] : ['show', 'edit', 'update'];
+        if ($options['creatable']) {
+            array_push($active, ...($api ? ['store', 'destroy'] : ['create', 'store', 'destroy']));
+        }
+        if ($options['destroyable']) {
+            $active[] = 'destroy';
         }
 
+        [$base] = $this->resourceBase($resource, $options['parameters']);
+        foreach (self::SINGLETON_VERBS as $verb => [$methods, $suffix]) {
+            if (! in_array($verb, $active, true) || ! $this->wanted($verb, $options)) {
+                continue;
+            }
+            $this->routes[] = $this->definition(
+                $methods, $this->join($ctx['prefix'], $base.$suffix), $ctx['name'].$this->resourceName($resource, $verb, $options),
+                $ctx, RouteAction::controller($controller, $verb), $file, $call['line'],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string, mixed>  $ctx
+     */
+    private function expandResource(string $resource, string $controller, array $options, bool $api, string $file, int $line, array $ctx): void
+    {
+        [$base, $wildcard] = $this->resourceBase($resource, $options['parameters']);
+
+        foreach (self::RESOURCE_VERBS as $verb => [$methods, $suffix]) {
+            if (($api && in_array($verb, ['create', 'edit'], true)) || ! $this->wanted($verb, $options)) {
+                continue;
+            }
+            $this->routes[] = $this->definition(
+                $methods, $this->join($ctx['prefix'], $base.str_replace('{p}', $wildcard, $suffix)),
+                $ctx['name'].$this->resourceName($resource, $verb, $options),
+                $ctx, RouteAction::controller($controller, $verb), $file, $line,
+            );
+        }
+    }
+
+    /** @param  array<string, mixed>  $options */
+    private function wanted(string $verb, array $options): bool
+    {
+        return ($options['only'] === null || in_array($verb, $options['only'], true))
+            && ($options['except'] === null || ! in_array($verb, $options['except'], true));
+    }
+
+    /** @param  array<string, mixed>  $options */
+    private function resourceName(string $resource, string $verb, array $options): string
+    {
+        $names = $options['names'];
+
+        return (is_array($names) ? ($names[$verb] ?? null) : null)
+            ?? (is_string($names) ? $names : $resource).'.'.$verb;
+    }
+
+    /**
+     * `photos.comments` => `photos/{photo}/comments`, plus the wildcard of the last segment.
+     *
+     * @param  array<string, string>  $parameters
+     * @return array{0: string, 1: string}
+     */
+    private function resourceBase(string $resource, array $parameters): array
+    {
         $segments = explode('.', trim($resource, '/'));
         $base = '';
         foreach ($segments as $i => $segment) {
@@ -469,32 +667,8 @@ final class StaticRouteReader
                 $base .= '/{'.$this->wildcard($segment, $parameters).'}';
             }
         }
-        $wildcard = '{'.$this->wildcard(end($segments), $parameters).'}';
 
-        foreach (self::RESOURCE_VERBS as $verb => [$methods, $suffix]) {
-            if ($api && in_array($verb, ['create', 'edit'], true)) {
-                continue;
-            }
-            if ($only !== null && ! in_array($verb, $only, true)) {
-                continue;
-            }
-            if ($except !== null && in_array($verb, $except, true)) {
-                continue;
-            }
-
-            $name = is_array($names) ? ($names[$verb] ?? null) : null;
-            $name ??= (is_string($names) ? $names : $resource).'.'.$verb;
-
-            $this->routes[] = $this->definition(
-                $methods,
-                $this->join($ctx['prefix'], $base.str_replace('{p}', $wildcard, $suffix)),
-                $ctx['name'].$name,
-                $ctx,
-                RouteAction::controller($controller, $verb, inferred: false),
-                $file,
-                $call['line'],
-            );
-        }
+        return [$base, '{'.$this->wildcard(end($segments), $parameters).'}'];
     }
 
     /** @param  array<string, string>|null  $parameters */
@@ -504,6 +678,41 @@ final class StaticRouteReader
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Which verbs `Route::any()` registers depends on the Laravel version (newer releases add
+     * `QUERY`), and it is part of the route id. Taken from the caller, else from the installed
+     * framework's `Router::$verbs` (parsed, never loaded), else the classic seven.
+     *
+     * @return list<string>
+     */
+    private function anyVerbs(): array
+    {
+        if ($this->anyVerbs !== null) {
+            return $this->anyVerbs;
+        }
+        if ($this->resolvedAnyVerbs !== null) {
+            return $this->resolvedAnyVerbs;
+        }
+
+        $verbs = [];
+        $router = 'vendor/laravel/framework/src/Illuminate/Routing/Router.php';
+        if (is_file($this->files->path($router))) {
+            $property = (new NodeFinder)->findFirst(
+                PhpParserFactory::parse($this->files->read($router))->stmts,
+                static fn (Node $n): bool => $n instanceof Node\PropertyItem && $n->name->toString() === 'verbs' && $n->default instanceof Expr\Array_,
+            );
+            if ($property instanceof Node\PropertyItem) {
+                foreach ($property->default->items as $item) {
+                    if ($item->value instanceof String_) {
+                        $verbs[] = $item->value->value;
+                    }
+                }
+            }
+        }
+
+        return $this->resolvedAnyVerbs = $verbs !== [] ? $verbs : self::ANY_VERBS;
+    }
 
     /**
      * @param  list<string>  $methods

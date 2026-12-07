@@ -16,6 +16,9 @@ final readonly class RouteAction
         public ?string $file = null,
         public ?int $line = null,
         public bool $inferred = false,
+        /** The view name (`view`) or the destination (`redirect`). */
+        public ?string $target = null,
+        public ?int $status = null,
     ) {}
 
     public static function controller(string $class, string $method, ?string $file = null, ?int $line = null, bool $inferred = false): self
@@ -28,6 +31,18 @@ final readonly class RouteAction
         return new self('closure', file: $file, line: $line);
     }
 
+    /** `Route::view()`: renders a view, no controller. */
+    public static function view(string $name): self
+    {
+        return new self('view', target: $name);
+    }
+
+    /** `Route::redirect()` / `Route::permanentRedirect()`: sends the visitor to `$destination`. */
+    public static function redirect(string $destination, int $status = 302): self
+    {
+        return new self('redirect', target: $destination, status: $status);
+    }
+
     public static function unresolved(): self
     {
         return new self('unresolved');
@@ -36,6 +51,16 @@ final readonly class RouteAction
     public function isResolved(): bool
     {
         return $this->kind !== 'unresolved';
+    }
+
+    public function isView(): bool
+    {
+        return $this->kind === 'view';
+    }
+
+    public function isRedirect(): bool
+    {
+        return $this->kind === 'redirect';
     }
 
     public function isClosure(): bool
@@ -55,6 +80,6 @@ final readonly class RouteAction
 
     public function withLocation(?string $file, ?int $line): self
     {
-        return new self($this->kind, $this->class, $this->method, $file, $line, $this->inferred);
+        return new self($this->kind, $this->class, $this->method, $file, $line, $this->inferred, $this->target, $this->status);
     }
 }

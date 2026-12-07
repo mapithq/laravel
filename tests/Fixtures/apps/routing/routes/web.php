@@ -3,7 +3,10 @@
 use App\Http\Controllers\Admin\CommentController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PostController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::match(['get', 'post'], '/contact', [PageController::class, 'contact'])->name('contact');
@@ -33,3 +36,16 @@ Route::domain('{account}.example.com')->group(function () {
 });
 
 Route::middleware('guest')->group(base_path('routes/auth.php'));
+
+Route::view('/welcome', 'welcome')->name('welcome');
+Route::view('/docs/start', 'docs.start', ['section' => 'start']);
+Route::redirect('/home', '/about');
+Route::permanentRedirect('/old-contact', '/contact');
+Route::redirect('/go-away', 'https://example.com/away', 301);
+Route::redirect('/legacy', '/not-registered');
+
+Route::singleton('profile', ProfileController::class)->creatable();
+Route::apiResources([
+    'posts' => PostController::class,
+    'tags' => TagController::class,
+], ['only' => ['index', 'show']]);

@@ -25,13 +25,49 @@ it('emits exactly the expected nodes', function (string $type) {
     $report = ExpectedGraph::diff($type, routingExpected()->nodeIds($type), ExpectedGraph::actualNodeIds(scanRouting(), $type));
 
     expect($report)->toBe('', "\n".$report);
-})->with(['route', 'controller_action', 'middleware']);
+})->with(['route', 'controller_action', 'middleware', 'page']);
 
 it('emits exactly the expected edges', function (string $type) {
     $report = ExpectedGraph::diff($type, routingExpected()->edgeIds($type), ExpectedGraph::actualEdgeIds(scanRouting(), $type));
 
     expect($report)->toBe('', "\n".$report);
-})->with(['handled_by', 'protected_by']);
+})->with(['handled_by', 'protected_by', 'renders', 'navigates_to']);
+
+it('defines routes, actions and pages where EXPECTED.md says', function (string $type) {
+    $report = routingExpected()->locationReport(scanRouting(), $type);
+
+    expect($report)->toBe('', "\n".$report);
+})->with(['route', 'controller_action', 'page']);
+
+it('names routes as EXPECTED.md says', function () {
+    $graph = scanRouting();
+    $report = '';
+    foreach (routingExpected()->rows('route') as [$id, $name]) {
+        if (str_starts_with($id, 'route:?:')) {
+            continue;
+        }
+        $got = $graph->node($id)?->meta['name'] ?? '—';
+        if ($got !== $name) {
+            $report .= "  {$id}: expected name {$name}, got {$got}\n";
+        }
+    }
+
+    expect($report)->toBe('', "\n".$report);
+});
+
+it('gives each protected_by edge its position and evidence', function () {
+    $graph = scanRouting();
+    $report = '';
+    foreach (routingExpected()->rows('protected_by') as [$from, $to, $position, $evidence]) {
+        $edge = collect($graph->edges())->first(fn ($e) => $e->type->value === 'protected_by' && $e->from === $from && $e->to === $to);
+        $got = $edge === null ? 'missing' : $edge->evidence[0]->file.':'.$edge->evidence[0]->line;
+        if ($edge === null || (string) $edge->meta['position'] !== $position || $got !== $evidence) {
+            $report .= "  {$from} -> {$to}: expected position {$position} at {$evidence}, got ".json_encode($edge?->meta)." at {$got}\n";
+        }
+    }
+
+    expect($report)->toBe('', "\n".$report);
+});
 
 it('puts middleware in order with parameters', function () {
     $edges = collect(scanRouting()->edges())->where('type.value', 'protected_by')->where('from', 'route:GET:/reports')->sortBy('meta.position')->values();
@@ -51,12 +87,30 @@ it('only names a route when the route itself is named', function () {
         ->and($graph->node('route:GET|POST:/contact')->meta['name'])->toBe('contact');
 });
 
-it('marks a guessed controller namespace inferred and everything else certain', function () {
-    $inferred = collect(scanRouting()->edges())->filter(fn ($e) => $e->confidence === Confidence::Inferred);
+it('marks a guessed namespace and an unresolved redirect inferred, everything else certain', function () {
+    $graph = scanRouting();
+    $inferred = collect($graph->edges())->filter(fn ($e) => $e->confidence === Confidence::Inferred);
 
     expect($inferred->map->id()->values()->all())->toBe([
+        'route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/legacy|navigates_to|route:?:/not-registered',
         'route:GET:/about|handled_by|controller_action:App\Http\Controllers\PageController@about',
     ]);
+    expect($graph->node('route:?:/not-registered')->meta['unresolved'])->toBeTrue()
+        ->and($graph->node('route:?:/not-registered')->confidence)->toBe(Confidence::Inferred);
+});
+
+it('keeps view and redirect details on the route and gives them no controller action', function () {
+    $graph = scanRouting();
+
+    expect($graph->node('route:GET:/welcome')->meta['view'])->toBe('welcome')
+        ->and($graph->node('route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-contact')->meta['redirect'])->toBe('/contact')
+        ->and($graph->node('route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-contact')->meta['status'])->toBe(301)
+        ->and($graph->node('route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/home')->meta['status'])->toBe(302)
+        ->and($graph->node('route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/go-away')->meta['redirect'])->toBe('https://example.com/away');
+    foreach (['/welcome', '/home', '/go-away'] as $uri) {
+        $id = collect($graph->nodes())->first(fn ($n) => $n->type->value === 'route' && str_ends_with($n->id, ":{$uri}"))->id;
+        expect(collect($graph->edges())->where('from', $id)->where('type.value', 'handled_by'))->toBeEmpty();
+    }
 });
 
 it('finds an inherited method in the parent class file', function () {
@@ -68,7 +122,7 @@ it('finds an inherited method in the parent class file', function () {
 it('uses the closure line as its id and skips dynamic URIs', function () {
     $graph = scanRouting();
 
-    expect($graph->node('controller_action:closure@routes/web.php:10')?->label)->toBe('closure');
+    expect($graph->node('controller_action:closure@routes/web.php:13')?->label)->toBe('closure');
     foreach ($graph->nodes() as $node) {
         expect($node->id)->not->toContain('dynamic');
     }

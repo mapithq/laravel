@@ -46,7 +46,7 @@ final class RouteExtractor implements Extractor
 
     public function extract(ProjectFiles $files, Graph $graph): void
     {
-        $definitions = (new StaticRouteReader)->read($files);
+        $definitions = (new StaticRouteReader($this->runtime?->anyVerbs()))->read($files);
 
         if ($this->runtime !== null) {
             try {
@@ -57,25 +57,47 @@ final class RouteExtractor implements Extractor
         }
 
         $locator = new ClassLocator($files);
+        $redirects = [];
+        $byUri = [];
         foreach ($definitions as $definition) {
-            $this->add($definition, $locator, $files, $graph);
+            $evidence = $this->add($definition, $locator, $files, $graph);
+            if ($evidence === null) {
+                continue;
+            }
+            if ($definition->action->isRedirect()) {
+                $redirects[] = [$definition, $evidence];
+            }
+            if ($definition->domain === null && in_array('GET', $definition->methods, true)) {
+                $byUri[$definition->uri][] = $definition->id();
+            }
+        }
+
+        // Redirect targets are resolved once every route is known.
+        foreach ($redirects as [$definition, $evidence]) {
+            $this->addRedirect($definition, $evidence, $byUri, $graph);
         }
     }
 
-    private function add(RouteDefinition $route, ClassLocator $locator, ProjectFiles $files, Graph $graph): void
+    /** @return Evidence|null the route's evidence, or null when the route had nothing to cite and was skipped */
+    private function add(RouteDefinition $route, ClassLocator $locator, ProjectFiles $files, Graph $graph): ?Evidence
     {
         $evidence = $this->evidence($route->file, $route->line, $route->snippet);
-        $actionEvidence = $this->actionEvidence($route);
-        $routeEvidence = $evidence ?? $actionEvidence;
+        $routeEvidence = $evidence ?? $this->actionEvidence($route);
         if ($routeEvidence === null) {
-            return;
+            return null;
         }
 
+        $action = $route->action;
         $meta = array_filter([
             'methods' => $route->methods,
             'uri' => $route->uri,
             'name' => $route->name,
             'domain' => $route->domain,
+            'view' => $action->isView() ? $action->target : null,
+            'redirect' => $action->isRedirect() ? $action->target : null,
+            'status' => $action->isRedirect() ? $action->status : null,
+            'vendor' => $route->vendor ? true : null,
+            'package' => $route->package,
         ], static fn ($v): bool => $v !== null);
 
         $graph->addNode(new Node(
@@ -84,10 +106,61 @@ final class RouteExtractor implements Extractor
             $meta, Confidence::Certain, [$routeEvidence],
         ));
 
-        $this->addAction($route, $routeEvidence, $locator, $files, $graph);
+        if ($action->isView()) {
+            $this->addView($route, $routeEvidence, $graph);
+        } else {
+            $this->addAction($route, $routeEvidence, $locator, $files, $graph);
+        }
 
         foreach ($route->middleware as $position => $use) {
             $this->addMiddleware($route, $use, $position, $graph);
+        }
+
+        return $routeEvidence;
+    }
+
+    /** `Route::view()`: the route renders a page. No controller_action; the page node is a reference until BladeExtractor defines it. */
+    private function addView(RouteDefinition $route, Evidence $evidence, Graph $graph): void
+    {
+        $page = 'page:'.$route->action->target;
+
+        $graph->addNode(new Node($page, NodeType::Page, $route->action->target, null, null, [], Confidence::Certain, [$evidence]));
+        $graph->addEdge(new Edge($route->id(), $page, EdgeType::Renders, Confidence::Certain, [$evidence], ['via' => 'Route::view']));
+    }
+
+    /**
+     * `Route::redirect()`: navigates_to the route that serves the destination path. A full URL
+     * has no route to point at (meta only). A path nothing serves becomes an unresolved
+     * placeholder (`route:?:<path>`) and the edge is `inferred`; several matches are all linked, `inferred`.
+     *
+     * @param  array<string, list<string>>  $byUri
+     */
+    private function addRedirect(RouteDefinition $route, Evidence $evidence, array $byUri, Graph $graph): void
+    {
+        $destination = $route->action->target;
+        if (preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', $destination)) {
+            return;
+        }
+
+        $uri = RouteDefinition::normalizeUri((string) (parse_url($destination, PHP_URL_PATH) ?? '/'));
+        $targets = array_values(array_unique($byUri[$uri] ?? []));
+        sort($targets, SORT_STRING);
+
+        $confidence = count($targets) === 1 ? Confidence::Certain : Confidence::Inferred;
+        if ($targets === []) {
+            $placeholder = "route:?:{$uri}";
+            $graph->addNode(new Node($placeholder, NodeType::Route, $uri, null, null, ['unresolved' => true, 'uri' => $uri], Confidence::Inferred, [$evidence]));
+            $targets = [$placeholder];
+        }
+
+        foreach ($targets as $target) {
+            if ($target === $route->id()) {
+                continue;
+            }
+            $graph->addEdge(new Edge(
+                $route->id(), $target, EdgeType::NavigatesTo, $confidence, [$evidence],
+                ['via' => 'redirect', 'status' => $route->action->status],
+            ));
         }
     }
 
@@ -97,6 +170,19 @@ final class RouteExtractor implements Extractor
         $id = $action->nodeId();
         if ($id === null) {
             return; // not resolvable statically: no node, no edge
+        }
+
+        if ($route->vendor) {
+            // A package's controller: a node so the edge is valid, nothing deeper. Its file is not the app's to analyse.
+            $short = $action->isClosure() ? 'closure' : substr(strrchr('\\'.$action->class, '\\'), 1)."@{$action->method}";
+            $graph->addNode(new Node(
+                $id, NodeType::ControllerAction, $short, null, null,
+                array_filter(['class' => $action->class, 'method' => $action->method, 'closure' => $action->isClosure() ? true : null, 'vendor' => true, 'package' => $route->package], static fn ($v): bool => $v !== null),
+                Confidence::Certain, [$routeEvidence],
+            ));
+            $graph->addEdge(new Edge($route->id(), $id, EdgeType::HandledBy, Confidence::Certain, [$routeEvidence]));
+
+            return;
         }
 
         if ($action->isClosure()) {

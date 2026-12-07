@@ -67,6 +67,26 @@ final class ExpectedGraph
         return $this->sorted(array_map(static fn (array $r): string => "{$r[0]}|{$type}|{$r[1]}", $this->rows($type)));
     }
 
+    /**
+     * Compares each row's last cell (`file:line`, or `—` for "no definition") with the node's location.
+     *
+     * @return string missing/wrong report, empty when every row matches
+     */
+    public function locationReport(Graph $graph, string $type): string
+    {
+        $report = '';
+        foreach ($this->rows($type) as $row) {
+            $want = $row[count($row) - 1];
+            $node = $graph->node($row[0]);
+            $got = $node === null ? 'missing node' : ($node->file === null ? '—' : "{$node->file}:{$node->line}");
+            if ($got !== $want) {
+                $report .= "  {$row[0]}: expected {$want}, got {$got}\n";
+            }
+        }
+
+        return $report === '' ? '' : "{$type} locations:\n{$report}";
+    }
+
     /** @return list<string> */
     public static function actualNodeIds(Graph $graph, string $type): array
     {

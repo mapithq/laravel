@@ -31,3 +31,7 @@ All notable changes to `mapit` will be documented in this file.
 - PHPStan / Larastan tooling, config, baseline and CI workflow.
 - Skeleton config file, migration stub, model factory, facade, views and example command (not needed by a zero-config, static-only tool).
 - `RouteExtractor` (ADR 0006): routes, controller actions (closures included) and middleware from the booted router, with a static AST fallback (groups, resources, `match`/`any`, `Controller@method`, `require`d route files); scored against `shop` and the new `routing` fixture.
+- `RouteExtractor`: `Route::view` (route `renders` a `page:` reference, no controller), `Route::redirect` / `permanentRedirect` (route `navigates_to` its target route, `inferred` placeholder when unresolved), `Route::singleton` / `apiSingleton`, `resources` / `apiResources`, in both modes.
+- `RouteExtractor`: package and framework routes are kept as `route` nodes with `meta.vendor` and `meta.package` instead of being dropped.
+- `navigates_to` now also accepts a `route` source (additive, no schema bump).
+- `RouteExtractor`: the verbs of `Route::any` come from the installed Laravel (`Router::$verbs`), so static and runtime route ids match on versions that add `QUERY`.
