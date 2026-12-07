@@ -267,15 +267,16 @@ The policy is found from `Order::class` by Laravel's policy naming convention.
 
 ### `relates_to` (5) — model → model
 
-Foreign keys follow Laravel's naming convention (`via: convention`).
+No key is written in code, so each follows Laravel's naming convention (`via: convention`).
+The relation name is part of the edge id.
 
-| from | to | meta | evidence |
-|---|---|---|---|
-| `model:App\Models\User` | `model:App\Models\Order` | `relation: hasMany`, `name: orders`, `foreign_key: user_id` | `app/Models/User.php:16` |
-| `model:App\Models\Order` | `model:App\Models\User` | `relation: belongsTo`, `name: user`, `foreign_key: user_id` | `app/Models/Order.php:15` |
-| `model:App\Models\Order` | `model:App\Models\OrderItem` | `relation: hasMany`, `name: items`, `foreign_key: order_id` | `app/Models/Order.php:20` |
-| `model:App\Models\OrderItem` | `model:App\Models\Order` | `relation: belongsTo`, `name: order`, `foreign_key: order_id` | `app/Models/OrderItem.php:14` |
-| `model:App\Models\OrderItem` | `model:App\Models\Product` | `relation: belongsTo`, `name: product`, `foreign_key: product_id` | `app/Models/OrderItem.php:19` |
+| id | meta | evidence |
+|---|---|---|
+| `model:App\Models\User\|relates_to\|model:App\Models\Order#orders` | `relation: hasMany`, `name: orders`, `foreign_key: user_id`, `via: convention` | `app/Models/User.php:16` |
+| `model:App\Models\Order\|relates_to\|model:App\Models\User#user` | `relation: belongsTo`, `name: user`, `foreign_key: user_id`, `via: convention` | `app/Models/Order.php:15` |
+| `model:App\Models\Order\|relates_to\|model:App\Models\OrderItem#items` | `relation: hasMany`, `name: items`, `foreign_key: order_id`, `via: convention` | `app/Models/Order.php:20` |
+| `model:App\Models\OrderItem\|relates_to\|model:App\Models\Order#order` | `relation: belongsTo`, `name: order`, `foreign_key: order_id`, `via: convention` | `app/Models/OrderItem.php:14` |
+| `model:App\Models\OrderItem\|relates_to\|model:App\Models\Product#product` | `relation: belongsTo`, `name: product`, `foreign_key: product_id`, `via: convention` | `app/Models/OrderItem.php:19` |
 
 ### `maps_to_table` (4) — model → table
 
