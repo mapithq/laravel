@@ -27,19 +27,11 @@ final class ClassLocator
     /** @return array{file: string, line: int}|null location of `$method` (or null when not declared in the app) */
     public function method(string $class, string $method, int $depth = 0): ?array
     {
-        $class = ltrim($class, '\\');
-        $file = $this->fileOf($class);
-        if ($file === null || $depth > 5) {
+        $found = $depth > 5 ? null : $this->declaration($class);
+        if ($found === null) {
             return null;
         }
-
-        $declaration = (new NodeFinder)->findFirst(
-            $this->stmts($file),
-            static fn (Node $n): bool => $n instanceof ClassLike && ($n->namespacedName?->toString() ?? '') === $class,
-        );
-        if (! $declaration instanceof ClassLike) {
-            return null;
-        }
+        ['file' => $file, 'node' => $declaration] = $found;
 
         foreach ($declaration->stmts as $stmt) {
             if ($stmt instanceof ClassMethod && strcasecmp($stmt->name->toString(), $method) === 0) {
@@ -50,6 +42,24 @@ final class ClassLocator
         $parent = $declaration instanceof Node\Stmt\Class_ ? $declaration->extends : null;
 
         return $parent === null ? null : $this->method($parent->toString(), $method, $depth + 1);
+    }
+
+    /** @return array{file: string, node: ClassLike}|null the app's declaration of `$class` */
+    public function declaration(string $class): ?array
+    {
+        $class = ltrim($class, '\\');
+        $file = $this->fileOf($class);
+        if ($file === null) {
+            return null;
+        }
+
+        $node = (new NodeFinder)->findFirst(
+            $this->stmts($file),
+            static fn (Node $n): bool => $n instanceof ClassLike
+                && strcasecmp($n->namespacedName?->toString() ?? '', $class) === 0,
+        );
+
+        return $node instanceof ClassLike ? ['file' => $file, 'node' => $node] : null;
     }
 
     private function fileOf(string $class): ?string
@@ -93,7 +103,7 @@ final class ClassLocator
     }
 
     /** @return list<Node\Stmt> */
-    private function stmts(string $file): array
+    public function stmts(string $file): array
     {
         return $this->parsed[$file] ??= PhpParserFactory::parse($this->files->read($file))->stmts;
     }

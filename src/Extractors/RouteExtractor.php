@@ -13,8 +13,8 @@ use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
 use AbdullahDheir\Mapit\Routes\MiddlewareUse;
 use AbdullahDheir\Mapit\Routes\RouteDefinition;
+use AbdullahDheir\Mapit\Routes\RouteSource;
 use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
-use AbdullahDheir\Mapit\Routes\StaticRouteReader;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Contracts\Foundation\Application;
 use Throwable;
@@ -46,15 +46,7 @@ final class RouteExtractor implements Extractor
 
     public function extract(ProjectFiles $files, Graph $graph): void
     {
-        $definitions = (new StaticRouteReader($this->runtime?->anyVerbs()))->read($files);
-
-        if ($this->runtime !== null) {
-            try {
-                $definitions = $this->runtime->read($definitions);
-            } catch (Throwable) {
-                // The app could not boot or the router is unreadable: keep the static result.
-            }
-        }
+        $definitions = RouteSource::definitions($files, $this->runtime);
 
         $locator = new ClassLocator($files);
         $redirects = [];
