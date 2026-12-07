@@ -40,7 +40,9 @@ it('keeps docs/accuracy.md current', function () {
         file_put_contents(ACCURACY_DOC, $markdown);
     }
 
-    expect(is_file(ACCURACY_DOC) ? file_get_contents(ACCURACY_DOC) : '')->toBe(
+    $currentMarkdown = is_file(ACCURACY_DOC) ? file_get_contents(ACCURACY_DOC) : '';
+
+    expect(str_replace(["\r\n", "\r"], "\n", $currentMarkdown))->toBe(
         $markdown,
         'Accuracy changed: run MAPIT_UPDATE_ACCURACY=1 vendor/bin/pest tests/EndToEnd and review the diff.',
     );
