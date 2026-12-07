@@ -33,9 +33,10 @@ Unless a row says otherwise, `confidence` is `certain`.
 | | | | `dispatches` | 2 |
 | | | | `listens` | 1 |
 | | | | `requests_external` | 1 |
-| **Total** | **44** | | **Total** | **58** |
+| | | | `references` | 3 |
+| **Total** | **44** | | **Total** | **61** |
 
-All 58 edges are `certain`. This fixture has no dynamic code on purpose; inferred
+All 61 edges are `certain`. This fixture has no dynamic code on purpose; inferred
 edges get their own fixture.
 
 ---
@@ -117,7 +118,7 @@ Defined by the `Schema::create` line of each migration.
 | `table:orders` | `database/migrations/2026_01_01_000002_create_orders_table.php:11` | `id`, `user_id`, `shipping_address`, `status`, `created_at`, `updated_at` | `user_id` → `users.id` (cascade on delete) |
 | `table:order_items` | `database/migrations/2026_01_01_000003_create_order_items_table.php:11` | `id`, `order_id`, `product_id`, `quantity`, `unit_price`, `created_at`, `updated_at` | `order_id` → `orders.id` (cascade on delete), `product_id` → `products.id` |
 
-Foreign keys live in `meta` only: schema v1 has no table → table edge.
+Foreign keys are in `meta` and are also `references` edges.
 
 ### `external_api` (1)
 
@@ -289,6 +290,14 @@ All by convention (`via: convention`, no `$table` property in any model).
 | `model:App\Models\OrderItem` | `table:order_items` | `app/Models/OrderItem.php:8` |
 | `model:App\Models\Product` | `table:products` | `app/Models/Product.php:7` |
 
+### `references` (3) — table → table
+
+| id | meta | evidence |
+|---|---|---|
+| `table:orders\|references\|table:users#user_id` | `column: user_id`, `references: users.id`, `on_delete: cascade`, `via: convention` | `database/migrations/2026_01_01_000002_create_orders_table.php:13` |
+| `table:order_items\|references\|table:orders#order_id` | `column: order_id`, `references: orders.id`, `on_delete: cascade`, `via: convention` | `database/migrations/2026_01_01_000003_create_order_items_table.php:13` |
+| `table:order_items\|references\|table:products#product_id` | `column: product_id`, `references: products.id`, `via: convention` | `database/migrations/2026_01_01_000003_create_order_items_table.php:14` |
+
 ### `dispatches` (2) — service → event / job
 
 | id | meta | evidence |
@@ -334,6 +343,6 @@ A scan that emits any of these loses precision.
   (`Log::info` is not an external API).
 - **No `requests_external`** for `response()->json(...)` in the `/health` closure,
   and no `renders` from it (it returns JSON, not a view).
-- **No table → table edge** for foreign keys (they are table `meta`).
+- **No `relates_to` between tables.** Foreign keys are `references` edges.
 - **No `writes` to `OrderItem`** — nothing in the code creates order items.
 - **No `inferred` edges at all.** Everything in this app is statically explicit.
