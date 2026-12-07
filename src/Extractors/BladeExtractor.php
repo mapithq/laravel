@@ -2,9 +2,11 @@
 
 namespace AbdullahDheir\Mapit\Extractors;
 
+use AbdullahDheir\Mapit\Blade\AppUrl;
 use AbdullahDheir\Mapit\Blade\BladeSource;
 use AbdullahDheir\Mapit\Blade\ClassComponents;
 use AbdullahDheir\Mapit\Blade\Target;
+use AbdullahDheir\Mapit\Blade\TargetParser;
 use AbdullahDheir\Mapit\Blade\ViewElement;
 use AbdullahDheir\Mapit\Blade\ViewScanner;
 use AbdullahDheir\Mapit\Controllers\ClassKinds;
@@ -40,6 +42,8 @@ final class BladeExtractor implements Extractor
 
     private ClassComponents $components;
 
+    private TargetParser $targets;
+
     /** @var array<string, true> inline component templates already scanned */
     private array $inline = [];
 
@@ -60,6 +64,7 @@ final class BladeExtractor implements Extractor
 
         $this->components = new ClassComponents($this->locator);
         $this->inline = [];
+        $this->targets = new TargetParser(AppUrl::of($files));
 
         $this->views = [];
         foreach ($files->views() as $file) {
@@ -74,7 +79,7 @@ final class BladeExtractor implements Extractor
     /** @param  int  $start  the line the template begins on: 1 unless it is inline in a class */
     private function page(string $view, string $file, BladeSource $source, int $start = 1): void
     {
-        $scan = new ViewScanner($source);
+        $scan = new ViewScanner($source, $this->targets);
         $page = "page:{$view}";
 
         $this->graph->addNode(new Node(

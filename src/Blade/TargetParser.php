@@ -12,6 +12,8 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final class TargetParser
 {
+    public function __construct(private readonly ?string $appUrl = null) {}
+
     /**
      * @param  bool  $bound  `:href="..."`: the whole value is PHP
      * @return Target|null null when it leaves the app or goes nowhere (no element)
@@ -36,6 +38,7 @@ final class TargetParser
 
     private function literal(string $value): ?Target
     {
+        $value = $this->local($value);
         if ($value === '' || $value[0] === '#' || str_starts_with($value, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $value)) {
             return null;
         }
@@ -45,6 +48,27 @@ final class TargetParser
         }
 
         return new Target(Target::URI, "/{$path}");
+    }
+
+    /** A full URL on the app's own host and base path, as the path it means; anything else unchanged. */
+    private function local(string $value): string
+    {
+        if ($this->appUrl === null || ! preg_match('#^(https?:)?//#i', $value)) {
+            return $value;
+        }
+        $app = parse_url($this->appUrl);
+        $url = parse_url($value);
+        if (strcasecmp($app['host'] ?? '', $url['host'] ?? '') !== 0 || ($app['port'] ?? null) !== ($url['port'] ?? null)) {
+            return $value;
+        }
+
+        $base = rtrim($app['path'] ?? '', '/');
+        $path = $url['path'] ?? '';
+        if ($base !== '' && $path !== $base && ! str_starts_with($path, "{$base}/")) {
+            return $value;
+        }
+
+        return '/'.ltrim(substr($path, strlen($base)), '/');
     }
 
     private function expression(string $code): ?Target

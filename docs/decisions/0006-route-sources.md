@@ -102,3 +102,8 @@ also has to work on fixture apps that cannot boot, and when a real app fails to 
   comes from the static match, or the route's definition line when there is none.
 - Vendor routes are only visible in runtime mode, and `meta.package` is derived from the path, not read from `composer.json`.
 - `RouteExtractor` is not wired into `ScanCommand` yet (still a stub).
+
+## Update
+
+The fallback is not silent: the graph records `metadata.scan_mode` and
+`metadata.fallback_reason`, and `mapit:scan` warns in static mode.

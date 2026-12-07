@@ -5,6 +5,8 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- `metadata.scan_mode` and `metadata.fallback_reason`; `mapit:scan` warns when routes were read statically.
+- Full URLs on the app's own host (`APP_URL`) are matched to routes like paths.
 - `BladeExtractor` (ADR 0012): a `page` per view, links, forms and buttons as `ui_element`s with labels and exact lines, `includes`, `@can` / `@auth` guards and Livewire actions; new `blade` and `components` fixtures. Class components are followed through `render()`.
 - `protected_by` now also accepts a `ui_element` source (additive, no schema bump).
 - The resolver matches URI placeholders by HTTP method and `action()` targets by handler.

@@ -17,6 +17,9 @@ output loses the source line numbers evidence needs.
   lines are unchanged. Directive arguments and echoes are read with php-parser.
 - A form is represented by its submit buttons, or by itself when it has none.
 - A link that leaves the app (`https:`, `mailto:`, `#…`, `asset()`) is not an element.
+  A full URL on the app's own host and base path is a path in the app. The base URL is
+  `APP_URL` from `.env` (nothing else is read from it), else the default in
+  `config/app.php`, so such links depend on the machine's environment.
 - A target that is not written out literally is `?` and gets no edge.
 - `@auth` / `@guest` become `protected_by` from the element to `middleware:auth`,
   so `ui_element` is now a valid source of that edge (additive, no schema bump).

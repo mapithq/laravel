@@ -38,6 +38,7 @@ class ScanCommand extends Command
                 'certain_edges' => $certain,
                 'unresolved' => $unresolved,
                 'output' => $this->display($path),
+                ...array_intersect_key($result->metadata, ['scan_mode' => true, 'fallback_reason' => true]),
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
             return self::SUCCESS;
@@ -53,6 +54,10 @@ class ScanCommand extends Command
             ['Total', $stats['edges'], $certain, $stats['inferred_edges']],
         ]);
 
+        if (($result->metadata['scan_mode'] ?? null) === 'static') {
+            $this->components->warn('Routes were read in static mode, not from the router: package routes are missing and others may be too.');
+            $this->line("  Reason: {$result->metadata['fallback_reason']}");
+        }
         if ($unresolved > 0) {
             $this->components->warn("{$unresolved} reference(s) could not be resolved (see metadata.unresolved).");
         }
