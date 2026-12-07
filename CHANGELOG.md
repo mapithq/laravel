@@ -28,6 +28,7 @@ All notable changes to `mapit` will be documented in this file.
 - `navigates_to` now also accepts a `route` source (additive, no schema bump).
 - `RouteExtractor`: the verbs of `Route::any` come from the installed Laravel (`Router::$verbs`), so static and runtime route ids match on versions that add `QUERY`.
 - `ControllerExtractor` (ADR 0007): validation, service calls (3 levels deep), Eloquent reads and writes, views, redirects, policies, events, jobs and external HTTP calls; new `controllers` fixture.
+- `FormRequestExtractor` (ADR 0008): fields, validation rules and the `authorize()` outcome in `form_request` node meta; new `requests` fixture.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.

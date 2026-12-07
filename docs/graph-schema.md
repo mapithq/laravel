@@ -55,6 +55,15 @@ Node types: `page`, `ui_element`, `route`, `controller_action`, `form_request`,
 recorded on the edge (see [section 9](#9-tracing-method-aware)).
 `controller_action` nodes are method-level (`Class@method`).
 
+**`form_request` meta** (from the class declaration):
+
+| Key | Notes |
+|---|---|
+| `fields` | Field names in source order. |
+| `rules` | Field to list of rule strings; `?` is a rule that cannot be read statically. |
+| `rules_partial` | `true`, present only when some rules could not be read. |
+| `authorize` | `result`: `true`, `false`, `policy`, `default` or `unknown`. With `policy`: `ability`, and `subject` (FQCN, `route:<param>` or `?`) when one is passed. |
+
 ## 4. Edge and evidence
 
 | Field | Type | Notes |

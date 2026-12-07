@@ -102,6 +102,12 @@ Reads each routed action's body and follows the services it calls, up to
 | `Controllers\ClassKinds` | What a class is, and which policy a model has. |
 | `Controllers\EloquentMethods` | Read and write method names. |
 
+## FormRequest extractor (`src/Extractors/FormRequestExtractor.php`)
+
+Defines the `form_request` nodes the controller extractor only references: fields,
+rules and the `authorize()` outcome in `meta`, no edges. See
+[ADR 0008](decisions/0008-form-request-extractor.md).
+
 ## Fixtures and ground truth (`tests/Fixtures/apps/`)
 
 Each fixture is a small fake Laravel app (plain files, no `vendor/`) used only as
@@ -113,8 +119,8 @@ extractor tests compare their output to it by id and confidence. See
 | Fixture | Covers |
 |---|---|
 | `shop` | Every node and edge type of schema v1, all `certain`: named/grouped/resource/invokable/closure/api routes, FormRequest, service with event + job + HTTP call, policy via `authorize()` and `@can`, model relations, migrations with foreign keys, Blade `@extends`/`@include`/links/forms. |
-
 | `controllers` | Controller layer: injection styles, depth limit and cycle, instance writes, registered policy, dynamic code that must be skipped, `inferred` edges. |
+| `requests` | Form requests: rule formats, partial rules, every `authorize()` outcome, an abstract base class. |
 
 Guards: `pint.json` excludes `tests/Fixtures` (formatting would shift lines),
 `composer.json` keeps the fixtures out of the classmap, and
