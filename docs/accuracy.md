@@ -9,32 +9,32 @@ MAPIT_UPDATE_ACCURACY=1 vendor/bin/pest tests/EndToEnd
 
 Precision is the share of emitted items that are expected; recall is the share of
 expected items that were emitted; `—` means there was nothing to divide by. The
-Blade, event/listener and service extractors do not exist yet, so what only they
-can find counts against recall.
+event/listener extractor does not exist yet, so what only it can find counts
+against recall.
 
 ## Edges
 
 | Type | Expected | Emitted | Correct | Wrong | Missed | Inferred | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| `authorized_by` | 2 | 1 | 1 | 0 | 1 | 0 | 100.0% | 50.0% |
+| `authorized_by` | 2 | 2 | 2 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `calls` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `contains` | 5 | 0 | 0 | 0 | 5 | 0 | — | 0.0% |
+| `contains` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `dispatches` | 2 | 2 | 2 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `handled_by` | 8 | 8 | 8 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `includes` | 4 | 0 | 0 | 0 | 4 | 0 | — | 0.0% |
+| `includes` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `listens` | 1 | 0 | 0 | 0 | 1 | 0 | — | 0.0% |
 | `maps_to_table` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `navigates_to` | 6 | 2 | 2 | 0 | 4 | 0 | 100.0% | 33.3% |
+| `navigates_to` | 6 | 6 | 6 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `protected_by` | 10 | 10 | 10 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `reads` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `references` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `relates_to` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `renders` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `requests_external` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `submits_to` | 1 | 0 | 0 | 0 | 1 | 0 | — | 0.0% |
+| `submits_to` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `validated_by` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `writes` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
-| **Total** | 61 | 45 | 45 | 0 | 16 | 0 | 100.0% | 73.8% |
+| **Total** | 61 | 60 | 60 | 0 | 1 | 0 | 100.0% | 98.4% |
 
 ## Nodes
 
@@ -48,13 +48,13 @@ can find counts against recall.
 | `listener` | 1 | 0 | 0 | 0 | 1 | 0 | — | 0.0% |
 | `middleware` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `model` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `page` | 5 | 3 | 3 | 0 | 2 | 0 | 100.0% | 60.0% |
+| `page` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `policy` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `route` | 8 | 8 | 8 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `service` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `table` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `ui_element` | 5 | 0 | 0 | 0 | 5 | 0 | — | 0.0% |
-| **Total** | 44 | 36 | 36 | 0 | 8 | 0 | 100.0% | 81.8% |
+| `ui_element` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
+| **Total** | 44 | 43 | 43 | 0 | 1 | 0 | 100.0% | 97.7% |
 
 ## Wrong edges
 

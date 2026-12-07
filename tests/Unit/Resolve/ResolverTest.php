@@ -1,10 +1,14 @@
 <?php
 
 use AbdullahDheir\Mapit\Graph\Confidence;
+use AbdullahDheir\Mapit\Graph\Edge;
 use AbdullahDheir\Mapit\Graph\EdgeType;
+use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Resolve\Resolver;
+use AbdullahDheir\Mapit\Scanner;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 
 const RESOLVER_SHOP = __DIR__.'/../../Fixtures/apps/shop';
@@ -132,4 +136,39 @@ it('removes dangling edges and logs them', function () {
             'missing' => 'service:App\Services\Gone',
             'evidence' => ['app/A.php:7'],
         ]);
+});
+
+it('matches uri placeholders by method and action placeholders by handler', function () {
+    $graph = Scanner::staticOnly()->scan(__DIR__.'/../../Fixtures/apps/shop')->graph;
+    $evidence = [new Evidence('resources/views/x.blade.php', 1, 'BladeExtractor', 'x')];
+    $targets = [
+        'route:?:POST:/shop/orders' => ['uri' => '/shop/orders', 'method' => 'POST'],
+        'route:?:action:App\Http\Controllers\CheckoutController@show' => ['action' => 'App\Http\Controllers\CheckoutController@show'],
+        'route:?:DELETE:/shop/orders' => ['uri' => '/shop/orders', 'method' => 'DELETE'],
+    ];
+    foreach ($targets as $id => $meta) {
+        $element = 'ui_element:x:link:GET:'.md5($id);
+        $graph->addNode(new Node($element, NodeType::UiElement, 'x', null, null, [], Confidence::Certain, $evidence));
+        $graph->addNode(new Node($id, NodeType::Route, $id, null, null, $meta, Confidence::Certain, $evidence));
+        $graph->addEdge(new Edge($element, $id, EdgeType::NavigatesTo, Confidence::Certain, $evidence));
+    }
+
+    $to = array_map(fn (Edge $e) => $e->to, (new Resolver)->resolve($graph, ProjectFiles::for(__DIR__.'/../../Fixtures/apps/shop'))->graph->edges());
+
+    expect($to)->toContain('route:POST:/shop/orders', 'route:GET:/shop/checkout', 'route:?:DELETE:/shop/orders');
+});
+
+it('picks between routes sharing a name by the form method', function () {
+    $graph = new Graph;
+    $evidence = [new Evidence('resources/views/x.blade.php', 1, 'BladeExtractor', 'x')];
+    foreach (['PUT', 'PATCH'] as $method) {
+        $graph->addNode(makeNode("route:{$method}:/a/{a}", NodeType::Route, 'routes/web.php', 3, meta: ['name' => 'a.update', 'methods' => [$method], 'uri' => '/a/{a}']));
+    }
+    $graph->addNode(new Node('ui_element:x:button:PUT:a.update', NodeType::UiElement, 'x', null, null, [], Confidence::Certain, $evidence));
+    $graph->addNode(new Node('route:?:PUT:a.update', NodeType::Route, 'a.update', null, null, ['name' => 'a.update', 'method' => 'PUT'], Confidence::Certain, $evidence));
+    $graph->addEdge(new Edge('ui_element:x:button:PUT:a.update', 'route:?:PUT:a.update', EdgeType::SubmitsTo, Confidence::Certain, $evidence));
+
+    $edge = resolveGraph($graph)->graph->edges()[0];
+
+    expect($edge->to)->toBe('route:PUT:/a/{a}')->and($edge->confidence)->toBe(Confidence::Certain);
 });

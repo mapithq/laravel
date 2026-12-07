@@ -30,6 +30,8 @@ reasoning behind the main choices is in
 | `mapit_version` | string | Version of this package. Not the same as `schema_version`. |
 | `scanned_at` | string | ISO-8601 UTC. The only non-deterministic field. |
 | `extractors` | string[] | Extractors that ran, sorted. |
+| `scan_mode` | string | Where routes came from: `runtime` (the booted router) or `static` (`routes/*.php` only, so package routes are missing). |
+| `fallback_reason` | string | Only when `scan_mode` is `static`: why the router was not used. |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
 | `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `evidence` (`file:line` strings). |
 
@@ -116,7 +118,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 
 | Type | Key | Example |
 |---|---|---|
-| `page` | Dotted view name. Package views keep `::`. | `page:checkout`, `page:mail::invoice` |
+| `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
 | `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
@@ -131,7 +133,17 @@ Rules for all IDs:
 2. A ui_element's key is built from the **view name**, not the file path, so moving a file keeps the ID.
 3. FQCNs keep the casing of their declaration. They are compared case-insensitively (as PHP does), and the declared casing wins when merging.
 4. If a ui_element's target cannot be read statically (a dynamic `{{ $url }}`), the target is `?` (`ui_element:checkout:link:GET:?`) and no navigation edge is emitted. Never invent a target.
-5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging).
+5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging). A name submitted with `PUT`, `PATCH` or `DELETE` is `route:?:<METHOD>:<name>`, so routes sharing a name can be told apart. A literal URI is `route:?:<uri>` (`route:?:<METHOD>:<uri>` when not GET) and `action()` is `route:?:action:<FQCN>@<method>`.
+6. A `livewire` ui_element's method is `POST` and its target is the component method (`ui_element:posts:livewire:POST:save`).
+
+### Inline component pages
+
+A class component whose `render()` returns a template instead of a view name
+(`Blade::render()`, a heredoc or a string with markup) has no view file. Its
+template is still a page: id `page:component::<name>`, where `<name>` is the tag
+without `x-` (`<x-forms.search>` gives `forms.search`). `file` is the class file
+and `line` is where the template starts, not 1. Elements and includes inside it
+work as in any view. `component` is a reserved view namespace here.
 
 ## 7. Edge IDs
 
@@ -161,7 +173,7 @@ Use `from`, `to` and `type`.
 | `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
 | `submits_to` | ui_element | route | Form action. |
 | `handled_by` | route | controller_action | |
-| `protected_by` | route | middleware | `meta.position` keeps the order. |
+| `protected_by` | route, ui_element | middleware | From a route, `meta.position` keeps the order. From an element, `@auth` / `@guest`: `meta.via`, `meta.guard`, `meta.negated`. |
 | `validated_by` | controller_action | form_request | |
 | `authorized_by` | controller_action, route, ui_element | policy | `authorize()`, `can:`, `@can`. `meta.ability`. |
 | `calls` | controller_action, service, listener, job | service | |

@@ -164,6 +164,20 @@ merge rules are specified in [graph-schema.md](graph-schema.md)
   See [ADR 0001](decisions/0001-static-analysis-first.md).
 - Supports PHP 8.3+, Laravel 11–13.
 
+## Blade extractor (`src/Extractors/BladeExtractor.php`, `src/Blade`)
+
+Reads views as text; nothing is compiled or rendered. See
+[ADR 0012](decisions/0012-blade-extractor.md).
+
+| Class | Job |
+|---|---|
+| `Blade\BladeSource` | Blanks comments and PHP in place; offset to line. |
+| `Blade\BladeTokenizer` | Tags with attributes and directives with balanced arguments. |
+| `Blade\ViewScanner` | Tracks the open form, guard blocks and sections; collects elements and includes. |
+| `Blade\ClassComponents` | `<x-name>` to its class and what `render()` returns. |
+| `Blade\TargetParser`, `LabelResolver` | What an `href` / `action` points at; what a person calls the element. |
+| `Extractors\BladeExtractor` | Assigns ids and writes the graph. |
+
 ## Resolver, scanner and command (`src/Resolve`, `src/Scanner.php`)
 
 See [ADR 0011](decisions/0011-resolver-and-scanner.md).

@@ -30,13 +30,18 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 
 | # | Issue | Example (lnk-paper) | Target |
 |---|---|---|---|
-| U1 | `BladeExtractor` is not built yet, so pages have no `ui_element` children and no `navigates_to` / `submits_to` edges from the UI. Pages only appear as `renders` targets. | All 30 pages | Next step (BladeExtractor) |
+| U2 | Livewire is not linked: `wire:click` / `wire:submit` are elements with no edge to the component method, and `<livewire:…>` / `@livewire` do not include the component view. | `ui_element:…:livewire:POST:save` | Livewire adapter |
+| U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
+| U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 
 ## True findings in the scanned app (not Mapit bugs)
 
+- Views link to `route('categories.create')`, `route('tag.archive')` and the literal
+  path `/login`, which no route defines (found by `BladeExtractor`; 4 unresolved
+  references in total with the one below).
 - `ArticleController@destroy` redirects to `route('articles.index')`, which no route
   defines. Mapit lists it in `metadata.unresolved` as a `placeholder` with an `inferred`
-  edge. This is the only unresolved reference, and it is correct.
+  edge.
 - `POST comments/{comment}/like` is named `like` (no `comments.` prefix), and the routes
   in C5 point to methods that do not exist.
 

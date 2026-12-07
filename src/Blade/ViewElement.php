@@ -1,0 +1,23 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Blade;
+
+/** An element found in a view, before it gets its id. */
+final readonly class ViewElement
+{
+    /**
+     * @param  non-empty-list<int>  $lines  evidence lines; the first one is where the element is
+     * @param  list<array<string, mixed>>  $guards  enclosing `@can` / `@auth` blocks
+     * @param  array<string, mixed>  $meta
+     */
+    public function __construct(
+        public int $offset,
+        public array $lines,
+        public string $kind,
+        public string $method,
+        public ?Target $target,
+        public ?string $label,
+        public array $guards,
+        public array $meta = [],
+    ) {}
+}

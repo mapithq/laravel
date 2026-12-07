@@ -32,7 +32,15 @@ final class RouteExtractor implements Extractor
 {
     private const NAME = 'RouteExtractor';
 
+    private ?string $fallbackReason = null;
+
     public function __construct(private readonly ?RuntimeRouteReader $runtime = null) {}
+
+    /** Why the last `extract()` read route files instead of the router; null when it used the router. */
+    public function fallbackReason(): ?string
+    {
+        return $this->fallbackReason;
+    }
 
     public static function forApplication(Application $app): self
     {
@@ -46,7 +54,7 @@ final class RouteExtractor implements Extractor
 
     public function extract(ProjectFiles $files, Graph $graph): void
     {
-        $definitions = RouteSource::definitions($files, $this->runtime);
+        $definitions = RouteSource::definitions($files, $this->runtime, $this->fallbackReason);
 
         $locator = new ClassLocator($files);
         $redirects = [];

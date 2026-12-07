@@ -3,6 +3,7 @@
 namespace AbdullahDheir\Mapit;
 
 use AbdullahDheir\Mapit\Detect\StackDetector;
+use AbdullahDheir\Mapit\Extractors\BladeExtractor;
 use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
 use AbdullahDheir\Mapit\Extractors\Extractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
@@ -35,6 +36,7 @@ final class Scanner
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,
+            new BladeExtractor,
         ]);
     }
 
@@ -47,6 +49,7 @@ final class Scanner
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,
+            new BladeExtractor,
         ]);
     }
 
@@ -58,10 +61,15 @@ final class Scanner
 
         $graph = new Graph;
         $ran = [];
+        $mode = [];
         foreach ($this->extractors as $extractor) {
             if ($extractor->supports($stack)) {
                 $extractor->extract($files, $graph);
                 $ran[] = class_basename($extractor);
+            }
+            if ($extractor instanceof RouteExtractor) {
+                $reason = $extractor->fallbackReason();
+                $mode = $reason === null ? ['scan_mode' => 'runtime'] : ['scan_mode' => 'static', 'fallback_reason' => $reason];
             }
         }
         $resolved = $this->resolver->resolve($graph, $files);
@@ -74,6 +82,7 @@ final class Scanner
             'mapit_version' => $this->version(),
             'scanned_at' => gmdate('Y-m-d\TH:i:s\Z'),
             'extractors' => $ran,
+            ...$mode,
             'stats' => [
                 'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
                 'files_from_cache' => 0,
