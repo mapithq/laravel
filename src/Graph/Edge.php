@@ -30,7 +30,8 @@ final readonly class Edge
     }
 
     /**
-     * `<from>|<type>|<to>`, plus `#<from_method>><method>` when either is set.
+     * `<from>|<type>|<to>`, plus `#<from_method>><method>` when either is set,
+     * or `#<name>` for `relates_to` (two relations may join the same models).
      * Derived, never stored. Never split it: node ids may contain `|`.
      */
     public function id(): string
@@ -84,7 +85,9 @@ final readonly class Edge
         $fromMethod = $this->meta['from_method'] ?? null;
         $method = $this->meta['method'] ?? null;
 
-        if ($fromMethod !== null || $method !== null) {
+        if ($this->type === EdgeType::RelatesTo && isset($this->meta['name'])) {
+            $id .= '#'.$this->meta['name'];
+        } elseif ($fromMethod !== null || $method !== null) {
             $id .= '#'.$fromMethod.'>'.$method;
         }
 
