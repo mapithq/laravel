@@ -1,0 +1,429 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Blade;
+
+use PhpParser\Node\Expr;
+
+/**
+ * Walks one view's tokens, keeping track of the open form, guard blocks and
+ * sections, and collects its elements and the views it pulls in.
+ */
+final class ViewScanner
+{
+    private const NEUTRAL_OPEN = ['if', 'unless', 'isset', 'env', 'production', 'hassection', 'sectionmissing', 'error', 'feature'];
+
+    private const NEUTRAL_CLOSE = ['endif', 'endunless', 'endisset', 'endempty', 'endenv', 'endproduction', 'enderror', 'endfeature'];
+
+    /** @var list<ViewElement> */
+    public array $elements = [];
+
+    /** @var list<array{view: string, directive: string, line: int, guards: list<array<string, mixed>>, optional: bool, inferred: bool}> */
+    public array $includes = [];
+
+    /** @var list<string> */
+    public array $sections = [];
+
+    /** @var list<string> */
+    public array $livewire = [];
+
+    public ?string $layout = null;
+
+    /** @var list<Token> */
+    private array $tokens = [];
+
+    /** @var list<array<string, mixed>|null> one frame per open block; null is a block that guards nothing */
+    private array $blocks = [];
+
+    /** @var list<string> */
+    private array $openSections = [];
+
+    /** @var array<string, mixed>|null the open `<form>` */
+    private ?array $form = null;
+
+    public function __construct(
+        public readonly BladeSource $source,
+        private readonly TargetParser $targets = new TargetParser,
+        private readonly LabelResolver $labels = new LabelResolver,
+    ) {
+        $this->tokens = (new BladeTokenizer)->tokenize($source->code);
+        foreach ($this->tokens as $index => $token) {
+            match ($token->type) {
+                Token::DIRECTIVE => $this->directive($token),
+                Token::OPEN => $this->open($token, $index),
+                Token::CLOSE => $token->name === 'form' ? $this->closeForm() : null,
+            };
+        }
+        $this->closeForm();
+        usort($this->elements, static fn (ViewElement $a, ViewElement $b): int => $a->offset <=> $b->offset);
+    }
+
+    private function directive(Token $token): void
+    {
+        $name = strtolower($token->name);
+        $args = Expressions::arguments($token->arguments);
+
+        match (true) {
+            in_array($name, ['can', 'cannot', 'canany'], true) => $this->blocks[] = $this->ability($token, $name, $args),
+            in_array($name, ['elsecan', 'elsecannot', 'elsecanany'], true) => $this->replaceBlock($this->ability($token, substr($name, 4), $args)),
+            in_array($name, ['auth', 'guest'], true) => $this->blocks[] = $this->authentication($token, $name, $args),
+            in_array($name, ['elseauth', 'elseguest'], true) => $this->replaceBlock($this->authentication($token, substr($name, 4), $args)),
+            in_array($name, ['endcan', 'endcannot', 'endcanany', 'endauth', 'endguest'], true) => array_pop($this->blocks),
+            // `@empty` without arguments belongs to `@forelse`.
+            in_array($name, self::NEUTRAL_OPEN, true), $name === 'empty' && $token->arguments !== null => $this->blocks[] = null,
+            in_array($name, self::NEUTRAL_CLOSE, true) => array_pop($this->blocks),
+            $name === 'else' => $this->otherwise(),
+            $name === 'section' => $this->section($args),
+            in_array($name, ['endsection', 'stop', 'show', 'append', 'overwrite'], true) => array_pop($this->openSections),
+            $name === 'method' => $this->spoof(Expressions::string($args[0] ?? null)),
+            $name === 'livewire' => $this->livewireComponent(Expressions::string($args[0] ?? null)),
+            default => $this->inclusion($token, $name, $args),
+        };
+    }
+
+    /**
+     * @param  list<Expr>  $args
+     * @return array<string, mixed>
+     */
+    private function ability(Token $token, string $directive, array $args): array
+    {
+        $first = $args[0] ?? null;
+        $abilities = $first instanceof Expr\Array_
+            ? array_filter(array_map(static fn ($item) => Expressions::string($item->value), $first->items))
+            : array_filter([Expressions::string($first)]);
+
+        $subject = $args[1] ?? null;
+        if ($subject instanceof Expr\Array_) {
+            $subject = $subject->items[0]->value ?? null;
+        }
+
+        return array_filter([
+            'directive' => $directive,
+            'ability' => implode(',', $abilities),
+            'model' => Expressions::className($subject),
+            'variable' => $subject instanceof Expr\Variable && is_string($subject->name) ? $subject->name : null,
+            'negated' => $directive === 'cannot' ? true : null,
+            'line' => $this->source->line($token->offset),
+        ], static fn ($v): bool => $v !== null && $v !== '');
+    }
+
+    /**
+     * @param  list<Expr>  $args
+     * @return array<string, mixed>
+     */
+    private function authentication(Token $token, string $directive, array $args): array
+    {
+        return array_filter([
+            'directive' => $directive,
+            'guard' => Expressions::string($args[0] ?? null),
+            'negated' => $directive === 'guest' ? true : null,
+            'line' => $this->source->line($token->offset),
+        ], static fn ($v): bool => $v !== null);
+    }
+
+    /** @param  array<string, mixed>  $frame */
+    private function replaceBlock(array $frame): void
+    {
+        array_pop($this->blocks);
+        $this->blocks[] = $frame;
+    }
+
+    /** `@else` inside a guard means the opposite of the guard. */
+    private function otherwise(): void
+    {
+        $frame = array_pop($this->blocks);
+        if ($frame !== null) {
+            if ($frame['negated'] ?? false) {
+                unset($frame['negated']);
+            } else {
+                $frame['negated'] = true;
+            }
+        }
+        $this->blocks[] = $frame;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function guards(): array
+    {
+        return array_values(array_filter($this->blocks));
+    }
+
+    /** @param  list<Expr>  $args */
+    private function section(array $args): void
+    {
+        $name = Expressions::string($args[0] ?? null) ?? '';
+        if ($name !== '') {
+            $this->sections[] = $name;
+        }
+        if (count($args) < 2) {
+            $this->openSections[] = $name; // `@section('title', 'x')` has no block
+        }
+    }
+
+    private function livewireComponent(?string $name): void
+    {
+        if ($name !== null) {
+            $this->livewire[] = $name;
+        }
+    }
+
+    /** @param  list<Expr>  $args */
+    private function inclusion(Token $token, string $name, array $args): void
+    {
+        $line = $this->source->line($token->offset);
+        $view = fn (?Expr $expr, string $directive, bool $optional = false, bool $inferred = false) => $this->include(Expressions::string($expr), $directive, $line, $optional, $inferred);
+
+        if ($name === 'extends') {
+            $this->layout ??= Expressions::string($args[0] ?? null);
+        }
+
+        match ($name) {
+            'extends' => $view($args[0] ?? null, 'extends'),
+            'include' => $view($args[0] ?? null, 'include'),
+            'includeif' => $view($args[0] ?? null, 'includeIf', true),
+            'includewhen' => $view($args[1] ?? null, 'includeWhen'),
+            'includeunless' => $view($args[1] ?? null, 'includeUnless'),
+            'component' => $view($args[0] ?? null, 'component'),
+            'each' => [$view($args[0] ?? null, 'each'), $view($args[3] ?? null, 'each')],
+            'includefirst' => ($args[0] ?? null) instanceof Expr\Array_
+                ? array_map(fn ($item) => $view($item->value, 'includeFirst', true, true), $args[0]->items)
+                : null,
+            default => null,
+        };
+    }
+
+    private function include(?string $view, string $directive, int $line, bool $optional = false, bool $inferred = false): void
+    {
+        // `raw|…` is `@each`'s literal-string form, not a view.
+        if ($view === null || $view === '' || str_starts_with($view, 'raw|')) {
+            return;
+        }
+        $this->includes[] = [
+            'view' => str_replace('/', '.', $view),
+            'directive' => $directive,
+            'line' => $line,
+            'guards' => $this->guards(),
+            'optional' => $optional,
+            'inferred' => $inferred,
+        ];
+    }
+
+    private function open(Token $token, int $index): void
+    {
+        $tag = $token->name;
+        $line = $this->source->line($token->offset);
+
+        if (str_starts_with($tag, 'x-')) {
+            $component = substr($tag, 2);
+            if ($component !== 'slot' && $component !== 'dynamic-component' && ! str_starts_with($component, 'slot:')) {
+                $this->include($component, 'x', $line);
+            }
+        } elseif (str_starts_with($tag, 'livewire:')) {
+            $this->livewireComponent(substr($tag, 9));
+        }
+
+        if ($tag === 'form') {
+            $this->openForm($token, $index);
+
+            return;
+        }
+        if ($tag === 'input') {
+            $this->input($token, $line);
+        }
+
+        $this->wire($token, $index, $line);
+
+        $href = $this->targetOf($token, 'href');
+        if (($tag === 'a' || str_starts_with($tag, 'x-')) && $href !== false) {
+            if ($href !== null) {
+                $this->add($token, [$line], 'link', 'GET', $href, $this->labelOf($token, $index));
+            }
+
+            return;
+        }
+
+        $type = strtolower($token->attributes['type'] ?? '');
+        $isButton = ($tag === 'button' && ($type === '' || $type === 'submit'))
+            || (str_starts_with($tag, 'x-') && str_ends_with($tag, 'button') && ($type === '' || $type === 'submit'));
+        if ($isButton) {
+            $this->submitter($token, $line, $this->labelOf($token, $index));
+        }
+    }
+
+    private function openForm(Token $token, int $index): void
+    {
+        $this->closeForm();
+        $this->form = [
+            'token' => $token,
+            'line' => $this->source->line($token->offset),
+            'method' => strtoupper(trim($token->attributes['method'] ?? '')) === 'POST' ? 'POST' : 'GET',
+            'spoof' => null,
+            'wire' => $this->wireAction($token, 'submit'),
+            'buttons' => [],
+            'hint' => null,
+            'guards' => $this->guards(),
+            'section' => $this->openSections === [] ? null : end($this->openSections),
+        ];
+        if ($token->selfClosing) {
+            $this->closeForm();
+        }
+    }
+
+    private function input(Token $token, int $line): void
+    {
+        $type = strtolower($token->attributes['type'] ?? 'text');
+        if (($token->attributes['name'] ?? '') === '_method') {
+            $this->spoof($token->attributes['value'] ?? null);
+        } elseif ($type === 'submit' || $type === 'image') {
+            $this->submitter($token, $line, $this->labels->attribute($token->attributes));
+        } elseif ($type !== 'hidden' && $this->form !== null) {
+            $this->form['hint'] ??= $this->labels->attribute($token->attributes, ['aria-label', 'placeholder']);
+        }
+    }
+
+    private function spoof(?string $method): void
+    {
+        $method = strtoupper(trim((string) $method));
+        if ($this->form !== null && in_array($method, ['PUT', 'PATCH', 'DELETE'], true)) {
+            $this->form['spoof'] = $method;
+        }
+    }
+
+    private function submitter(Token $token, int $line, ?string $label): void
+    {
+        if ($this->form !== null) {
+            $this->form['buttons'][] = [
+                'token' => $token,
+                'line' => $line,
+                'label' => $label,
+                'guards' => $this->guards(),
+                'section' => $this->openSections === [] ? null : end($this->openSections),
+            ];
+        }
+    }
+
+    /** A form is represented by its submit buttons, or by itself when it has none. */
+    private function closeForm(): void
+    {
+        $form = $this->form;
+        if ($form === null) {
+            return;
+        }
+        $this->form = null;
+        $token = $form['token'];
+        $method = $form['spoof'] ?? $form['method'];
+        $spoofed = $form['spoof'] === null ? [] : ['spoofed' => true];
+        $first = $form['buttons'][0] ?? null;
+
+        if ($form['wire'] !== null) {
+            $this->elements[] = new ViewElement(
+                $token->offset,
+                $first === null ? [$form['line']] : [$form['line'], $first['line']],
+                'livewire', 'POST', null,
+                $first['label'] ?? $this->labels->attribute($token->attributes) ?? $form['hint'],
+                $form['guards'],
+                ['livewire' => ['event' => 'submit', 'action' => $form['wire']], 'section' => $form['section']],
+            );
+
+            return;
+        }
+
+        $action = $this->targetOf($token, 'action');
+        // No `action` submits to the current URL, which the view does not name.
+        $action = $action === false ? new Target(Target::DYNAMIC) : $action;
+
+        foreach ($form['buttons'] as $button) {
+            $own = $this->targetOf($button['token'], 'formaction');
+            $target = $own === false ? $action : $own;
+            if ($target === null) {
+                continue;
+            }
+            $override = strtoupper($button['token']->attributes['formmethod'] ?? '');
+            $this->elements[] = new ViewElement(
+                $button['token']->offset,
+                [$button['line'], $form['line']],
+                'button',
+                in_array($override, ['GET', 'POST'], true) ? $override : $method,
+                $target, $button['label'], $button['guards'],
+                [...$spoofed, 'section' => $button['section']],
+            );
+        }
+
+        if ($form['buttons'] === [] && $action !== null) {
+            $this->elements[] = new ViewElement(
+                $token->offset, [$form['line']], 'form', $method, $action,
+                $this->labels->attribute($token->attributes, ['aria-label', 'title']) ?? $form['hint'] ?? $this->labels->attribute($token->attributes, ['name']),
+                $form['guards'],
+                [...$spoofed, 'section' => $form['section']],
+            );
+        }
+    }
+
+    private function wire(Token $token, int $index, int $line): void
+    {
+        foreach (['click', 'submit'] as $event) {
+            $action = $this->wireAction($token, $event);
+            if ($action !== null) {
+                $this->add($token, [$line], 'livewire', 'POST', null, $this->labelOf($token, $index), ['livewire' => ['event' => $event, 'action' => $action]]);
+            }
+        }
+    }
+
+    /** The method named by `wire:<event>[.modifiers]="method(...)"`. */
+    private function wireAction(Token $token, string $event): ?string
+    {
+        foreach ($token->attributes as $name => $value) {
+            if (($name === "wire:{$event}" || str_starts_with($name, "wire:{$event}.")) && preg_match('/^\s*(\$?[A-Za-z_][\w.]*)/', $value, $m)) {
+                return $m[1];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return Target|false|null false when the attribute is absent, null when it leaves the app */
+    private function targetOf(Token $token, string $attribute): Target|false|null
+    {
+        if (isset($token->attributes[":{$attribute}"]) && str_starts_with($token->name, 'x-')) {
+            return $this->targets->parse($token->attributes[":{$attribute}"], bound: true);
+        }
+        if (! isset($token->attributes[$attribute])) {
+            return false;
+        }
+
+        return $this->targets->parse($token->attributes[$attribute]);
+    }
+
+    /**
+     * @param  list<int>  $lines
+     * @param  array<string, mixed>  $meta
+     */
+    private function add(Token $token, array $lines, string $kind, string $method, ?Target $target, ?string $label, array $meta = []): void
+    {
+        $this->elements[] = new ViewElement(
+            $token->offset, $lines, $kind, $method, $target, $label, $this->guards(),
+            [...$meta, 'section' => $this->openSections === [] ? null : end($this->openSections)],
+        );
+    }
+
+    private function labelOf(Token $token, int $index): ?string
+    {
+        $text = '';
+        if (! $token->selfClosing) {
+            $depth = 0;
+            for ($i = $index + 1, $count = count($this->tokens); $i < $count; $i++) {
+                $next = $this->tokens[$i];
+                if ($next->name !== $token->name || $next->type === Token::DIRECTIVE) {
+                    continue;
+                }
+                if ($next->type === Token::OPEN) {
+                    $depth += $next->selfClosing ? 0 : 1;
+                } elseif ($depth-- === 0) {
+                    $text = $this->labels->text(substr($this->source->code, $token->end, $next->offset - $token->end));
+                    break;
+                }
+            }
+        }
+
+        return $text !== '' ? $text : $this->labels->attribute($token->attributes);
+    }
+}

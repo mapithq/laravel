@@ -1,0 +1,241 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Extractors;
+
+use AbdullahDheir\Mapit\Blade\BladeSource;
+use AbdullahDheir\Mapit\Blade\Target;
+use AbdullahDheir\Mapit\Blade\ViewElement;
+use AbdullahDheir\Mapit\Blade\ViewScanner;
+use AbdullahDheir\Mapit\Controllers\ClassKinds;
+use AbdullahDheir\Mapit\Detect\Stack;
+use AbdullahDheir\Mapit\Graph\Confidence;
+use AbdullahDheir\Mapit\Graph\Edge;
+use AbdullahDheir\Mapit\Graph\EdgeType;
+use AbdullahDheir\Mapit\Graph\Evidence;
+use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Graph\Node;
+use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Routes\ClassLocator;
+use AbdullahDheir\Mapit\Support\ProjectFiles;
+
+/**
+ * The UI layer, read from Blade source without compiling it (ADR 0012).
+ *
+ * Nodes: `page` (one per view), `ui_element`; `route:?:` placeholders, `policy`
+ * and `middleware` references. Edges: `contains`, `includes`, `navigates_to`,
+ * `submits_to`, `authorized_by`, `protected_by`.
+ */
+final class BladeExtractor implements Extractor
+{
+    private const NAME = 'BladeExtractor';
+
+    private ProjectFiles $files;
+
+    private Graph $graph;
+
+    private ClassLocator $locator;
+
+    private ClassKinds $kinds;
+
+    /** @var array<string, string> dotted view name => file */
+    private array $views = [];
+
+    public function supports(Stack $stack): bool
+    {
+        return true;
+    }
+
+    public function extract(ProjectFiles $files, Graph $graph): void
+    {
+        $this->files = $files;
+        $this->graph = $graph;
+        $this->locator = new ClassLocator($files);
+        $this->kinds = new ClassKinds($this->locator, $files);
+
+        $this->views = [];
+        foreach ($files->views() as $file) {
+            $this->views[str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen('.blade.php')))] = $file;
+        }
+
+        foreach ($this->views as $view => $file) {
+            $this->view((string) $view, $file);
+        }
+    }
+
+    private function view(string $view, string $file): void
+    {
+        $scan = new ViewScanner(new BladeSource($this->files->read($file)));
+        $page = "page:{$view}";
+
+        $this->graph->addNode(new Node(
+            $page, NodeType::Page, $view, $file, 1,
+            array_filter([
+                'layout' => $scan->layout,
+                'sections' => array_values(array_unique($scan->sections)),
+                'livewire' => array_values(array_unique($scan->livewire)),
+            ]),
+            Confidence::Certain, [$this->evidence($scan->source, $file, 1)],
+        ));
+
+        foreach ($scan->includes as $include) {
+            $this->includes($page, $file, $scan->source, $include);
+        }
+
+        $seen = [];
+        foreach ($scan->elements as $element) {
+            $target = match (true) {
+                $element->kind === 'livewire' => $element->meta['livewire']['action'],
+                $element->target?->kind === Target::DYNAMIC => '?',
+                default => $element->target->value,
+            };
+            $key = "ui_element:{$view}:{$element->kind}:{$element->method}:{$target}";
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+
+            $this->element($seen[$key] > 1 ? "{$key}~{$seen[$key]}" : $key, $view, $file, $scan->source, $element, $target);
+        }
+    }
+
+    /** @param  array{view: string, directive: string, line: int, guards: list<array<string, mixed>>, optional: bool, inferred: bool}  $include */
+    private function includes(string $page, string $file, BladeSource $source, array $include): void
+    {
+        $view = $include['view'];
+        if ($include['directive'] === 'x' && ! str_contains($view, '::')) {
+            // Anonymous components only: a class component's view is not named by its tag.
+            $view = isset($this->views["components.{$view}"]) ? "components.{$view}" : "components.{$view}.index";
+            if (! isset($this->views[$view])) {
+                return;
+            }
+        }
+        if ($include['optional'] && ! isset($this->views[$view])) {
+            return;
+        }
+
+        $evidence = $this->evidence($source, $file, $include['line']);
+        $confidence = $include['inferred'] ? Confidence::Inferred : Confidence::Certain;
+
+        // A view defined here gets its location from its own pass; a missing one is the resolver's to report.
+        $this->graph->addNode(new Node("page:{$view}", NodeType::Page, $view, null, null, [], $confidence, [$evidence]));
+        $this->graph->addEdge(new Edge(
+            $page, "page:{$view}", EdgeType::Includes, $confidence, [$evidence],
+            array_filter([
+                'directive' => $include['directive'],
+                'conditional' => in_array($include['directive'], ['includeWhen', 'includeUnless'], true),
+                'guards' => $include['guards'],
+            ]),
+        ));
+    }
+
+    private function element(string $id, string $view, string $file, BladeSource $source, ViewElement $element, string $target): void
+    {
+        $evidence = array_map(fn (int $line): Evidence => $this->evidence($source, $file, $line), $element->lines);
+        $meta = array_filter([
+            ...$element->meta,
+            'page' => $view,
+            'target_kind' => $element->target?->kind,
+            'params' => $element->target?->params,
+            'guards' => $element->guards,
+        ], static fn ($v): bool => $v !== null && $v !== []);
+
+        $this->graph->addNode(new Node(
+            $id, NodeType::UiElement, $element->label ?? "{$element->kind} {$target}",
+            $file, $element->lines[0], $meta, Confidence::Certain, $evidence,
+        ));
+        $this->graph->addEdge(new Edge("page:{$view}", $id, EdgeType::Contains, Confidence::Certain, [$evidence[0]]));
+
+        if ($element->target !== null && $element->target->kind !== Target::DYNAMIC) {
+            // The `<form>` line comes before its button in the file.
+            $ordered = $evidence;
+            usort($ordered, Evidence::compare(...));
+            $this->graph->addEdge(new Edge(
+                $id, $this->route($element, $ordered),
+                $element->kind === 'link' ? EdgeType::NavigatesTo : EdgeType::SubmitsTo,
+                Confidence::Certain, $ordered,
+            ));
+        }
+
+        foreach ($element->guards as $guard) {
+            $at = $this->evidence($source, $file, $guard['line']);
+            in_array($guard['directive'], ['auth', 'guest'], true)
+                ? $this->protectedBy($id, $guard, $at)
+                : $this->authorizedBy($id, $guard, $at);
+        }
+    }
+
+    /**
+     * A placeholder the resolver turns into the real route.
+     *
+     * @param  list<Evidence>  $evidence
+     */
+    private function route(ViewElement $element, array $evidence): string
+    {
+        $value = $element->target->value;
+        [$id, $meta] = match ($element->target->kind) {
+            Target::NAME => in_array($element->method, ['GET', 'POST'], true)
+                ? ["route:?:{$value}", ['name' => $value]]
+                : ["route:?:{$element->method}:{$value}", ['name' => $value, 'method' => $element->method]],
+            Target::ACTION => ["route:?:action:{$value}", ['action' => $value]],
+            default => $element->method === 'GET'
+                ? ["route:?:{$value}", ['uri' => $value]]
+                : ["route:?:{$element->method}:{$value}", ['uri' => $value, 'method' => $element->method]],
+        };
+
+        $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, Confidence::Certain, $evidence));
+
+        return $id;
+    }
+
+    /** @param  array<string, mixed>  $guard */
+    private function protectedBy(string $element, array $guard, Evidence $evidence): void
+    {
+        $this->graph->addNode(new Node('middleware:auth', NodeType::Middleware, 'auth', null, null, [], Confidence::Certain, [$evidence]));
+        $this->graph->addEdge(new Edge(
+            $element, 'middleware:auth', EdgeType::ProtectedBy, Confidence::Certain, [$evidence],
+            array_filter(['via' => '@auth', 'guard' => $guard['guard'] ?? null, 'negated' => $guard['negated'] ?? null]),
+        ));
+    }
+
+    /**
+     * `@can('update', $post)`: the model is guessed from the variable name, so that
+     * edge is `inferred`. A gate ability without a model has no policy to point at.
+     *
+     * @param  array<string, mixed>  $guard
+     */
+    private function authorizedBy(string $element, array $guard, Evidence $evidence): void
+    {
+        $model = $guard['model'] ?? null;
+        $guessed = $model === null;
+        if ($guessed) {
+            $model = isset($guard['variable']) ? 'App\\Models\\'.ucfirst($guard['variable']) : null;
+        } elseif (! str_contains($model, '\\')) {
+            $model = "App\\Models\\{$model}";
+        }
+        $policy = $model === null || $this->locator->declaration($model) === null ? null : $this->kinds->policyFor($model);
+        if ($policy === null) {
+            return;
+        }
+
+        $class = $policy['class'];
+        $declared = $this->locator->declaration($class);
+        $id = "policy:{$class}";
+        $confidence = $guessed ? Confidence::Inferred : Confidence::Certain;
+
+        $this->graph->addNode(new Node(
+            $id, NodeType::Policy, substr(strrchr('\\'.$class, '\\'), 1),
+            $declared['file'] ?? null, $declared === null ? null : $declared['node']->name->getStartLine(),
+            [], $confidence, [$evidence],
+        ));
+        $this->graph->addEdge(new Edge(
+            $element, $id, EdgeType::AuthorizedBy, $confidence, [$evidence],
+            array_filter([
+                'ability' => $guard['ability'] ?? null,
+                'via' => $guessed ? 'variable-name' : $policy['via'],
+                'negated' => $guard['negated'] ?? null,
+            ]),
+        ));
+    }
+
+    private function evidence(BladeSource $source, string $file, int $line): Evidence
+    {
+        return new Evidence($file, $line, self::NAME, $source->text($line));
+    }
+}

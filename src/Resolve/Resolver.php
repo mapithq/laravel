@@ -4,6 +4,7 @@ namespace AbdullahDheir\Mapit\Resolve;
 
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Edge;
+use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
@@ -33,7 +34,7 @@ final class Resolver
         $byName = [];
         $unresolved = [];
 
-        $this->routes($nodes, $renames, $unlinked, $byName, $unresolved);
+        $this->routes($graph, $nodes, $renames, $unlinked, $byName, $unresolved);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
@@ -91,12 +92,17 @@ final class Resolver
     }
 
     /**
-     * `route:?:<name or uri>` placeholders. Exactly one match rewrites it; none or
-     * several leaves the placeholder in place.
+     * `route:?:` placeholders, by route name, handling action, or method and URI.
+     * Exactly one match rewrites it; none or several leaves the placeholder in place.
      */
-    private function routes(array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$unresolved): void
+    private function routes(Graph $graph, array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$unresolved): void
     {
-        $names = $uris = [];
+        $names = $uris = $actions = [];
+        foreach ($graph->edges() as $edge) {
+            if ($edge->type === EdgeType::HandledBy) {
+                $actions[Node::canonicalId($edge->to)][] = $edge->from;
+            }
+        }
         foreach ($nodes as $node) {
             if ($node->type !== NodeType::Route || $this->isPlaceholder($node)) {
                 continue;
@@ -104,8 +110,10 @@ final class Resolver
             if (isset($node->meta['name'])) {
                 $names[$node->meta['name']][] = $node->id;
             }
-            if (isset($node->meta['uri']) && ! isset($node->meta['domain']) && in_array('GET', $node->meta['methods'] ?? [], true)) {
-                $uris[$node->meta['uri']][] = $node->id;
+            if (isset($node->meta['uri']) && ! isset($node->meta['domain'])) {
+                foreach ($node->meta['methods'] ?? [] as $method) {
+                    $uris["{$method} {$node->meta['uri']}"][] = $node->id;
+                }
             }
         }
 
@@ -114,7 +122,18 @@ final class Resolver
                 continue;
             }
             $named = isset($node->meta['name']) ? ($names[$node->meta['name']] ?? []) : [];
-            $matches = $named !== [] ? $named : (isset($node->meta['uri']) ? ($uris[$node->meta['uri']] ?? []) : []);
+            // `PUT` and `PATCH` may be registered apart under one name; the form says which.
+            if (count($named) > 1 && isset($node->meta['method'])) {
+                $named = array_values(array_filter($named, static fn (string $id): bool => in_array(
+                    $node->meta['method'], $nodes[Node::canonicalId($id)]->meta['methods'] ?? [], true,
+                )));
+            }
+            $matches = match (true) {
+                $named !== [] => $named,
+                isset($node->meta['action']) => $actions[Node::canonicalId("controller_action:{$node->meta['action']}")] ?? [],
+                isset($node->meta['uri']) => $uris[($node->meta['method'] ?? 'GET')." {$node->meta['uri']}"] ?? [],
+                default => [],
+            };
 
             if (count($matches) === 1) {
                 $renames[$key] = $matches[0];

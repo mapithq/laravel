@@ -3,6 +3,7 @@
 namespace AbdullahDheir\Mapit;
 
 use AbdullahDheir\Mapit\Detect\StackDetector;
+use AbdullahDheir\Mapit\Extractors\BladeExtractor;
 use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
 use AbdullahDheir\Mapit\Extractors\Extractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
@@ -35,6 +36,7 @@ final class Scanner
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,
+            new BladeExtractor,
         ]);
     }
 
@@ -47,6 +49,7 @@ final class Scanner
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,
+            new BladeExtractor,
         ]);
     }
 

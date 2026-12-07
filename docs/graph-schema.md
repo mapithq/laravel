@@ -131,7 +131,8 @@ Rules for all IDs:
 2. A ui_element's key is built from the **view name**, not the file path, so moving a file keeps the ID.
 3. FQCNs keep the casing of their declaration. They are compared case-insensitively (as PHP does), and the declared casing wins when merging.
 4. If a ui_element's target cannot be read statically (a dynamic `{{ $url }}`), the target is `?` (`ui_element:checkout:link:GET:?`) and no navigation edge is emitted. Never invent a target.
-5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging).
+5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging). A name submitted with `PUT`, `PATCH` or `DELETE` is `route:?:<METHOD>:<name>`, so routes sharing a name can be told apart. A literal URI is `route:?:<uri>` (`route:?:<METHOD>:<uri>` when not GET) and `action()` is `route:?:action:<FQCN>@<method>`.
+6. A `livewire` ui_element's method is `POST` and its target is the component method (`ui_element:posts:livewire:POST:save`).
 
 ## 7. Edge IDs
 
@@ -161,7 +162,7 @@ Use `from`, `to` and `type`.
 | `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
 | `submits_to` | ui_element | route | Form action. |
 | `handled_by` | route | controller_action | |
-| `protected_by` | route | middleware | `meta.position` keeps the order. |
+| `protected_by` | route, ui_element | middleware | From a route, `meta.position` keeps the order. From an element, `@auth` / `@guest`: `meta.via`, `meta.guard`, `meta.negated`. |
 | `validated_by` | controller_action | form_request | |
 | `authorized_by` | controller_action, route, ui_element | policy | `authorize()`, `can:`, `@can`. `meta.ability`. |
 | `calls` | controller_action, service, listener, job | service | |
