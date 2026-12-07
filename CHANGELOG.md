@@ -32,6 +32,9 @@ All notable changes to `mapit` will be documented in this file.
 - `ModelExtractor` (ADR 0009): model tables, `fillable` / `guarded` / `casts`, `maps_to_table` and `relates_to` edges; new `models` fixture. `relates_to` edge ids now end in `#<relation name>`.
 - `MigrationExtractor` (ADR 0010): tables, columns and foreign keys replayed in filename order; new `migrations` fixture.
 - Edge type `references` (table → table), additive, no schema bump.
+- `Resolve\Resolver`: links route names, view names and class names after extraction, removes dangling edges and lists what it could not link in `metadata.unresolved` (ADR 0011).
+- `Scanner` and a working `mapit:scan` (`--json` prints stats, `--output=` sets the graph path). The stub's `--open` is gone until the HTML viewer exists.
+- End-to-end accuracy test against `shop`, with precision and recall per type in `docs/accuracy.md`.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.

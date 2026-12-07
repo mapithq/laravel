@@ -1,0 +1,234 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Resolve;
+
+use AbdullahDheir\Mapit\Graph\Confidence;
+use AbdullahDheir\Mapit\Graph\Edge;
+use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Graph\Node;
+use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Support\ProjectFiles;
+use InvalidArgumentException;
+
+/**
+ * Runs after all extractors and links what they only knew by name (schema section 10,
+ * rules 7-8): route names to route nodes, view names to page nodes, class names to the
+ * node that defines the class. Edges left without an endpoint are removed. Everything
+ * it cannot link is reported, never guessed. The input graph is not changed.
+ */
+final class Resolver
+{
+    public function resolve(Graph $graph, ProjectFiles $files): ResolveResult
+    {
+        $nodes = [];
+        foreach ($graph->nodes() as $node) {
+            $nodes[Node::canonicalId($node->id)] = $node;
+        }
+
+        /** @var array<string, string> $renames canonical old id => new id */
+        $renames = [];
+        /** @var array<string, true> $unlinked canonical ids whose edges become inferred */
+        $unlinked = [];
+        /** @var array<string, true> $byName canonical placeholder ids matched by route name */
+        $byName = [];
+        $unresolved = [];
+
+        $this->routes($nodes, $renames, $unlinked, $byName, $unresolved);
+        $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
+        $this->classes($nodes, $graph, $renames);
+
+        $resolved = new Graph;
+        foreach ($nodes as $key => $node) {
+            if (! isset($renames[$key])) {
+                $resolved->addNode($node);
+            }
+        }
+        // A renamed node hands its evidence to the one it turned out to be.
+        foreach ($renames as $old => $new) {
+            $target = $resolved->node($new);
+            $source = $nodes[$old];
+            $resolved->addNode(new Node(
+                $new,
+                NodeType::fromId($new),
+                $target?->label ?? $source->label,
+                $target?->file,
+                $target?->line,
+                $target?->meta ?? $source->meta,
+                $target?->confidence ?? $source->confidence,
+                $source->evidence,
+            ));
+        }
+
+        foreach ($graph->edges() as $edge) {
+            $from = Node::canonicalId($edge->from);
+            $to = Node::canonicalId($edge->to);
+            $newFrom = $renames[$from] ?? $edge->from;
+            $newTo = $renames[$to] ?? $edge->to;
+
+            $missing = $resolved->node($newFrom) === null ? $newFrom : ($resolved->node($newTo) === null ? $newTo : null);
+            if ($missing !== null) {
+                $unresolved[] = new UnresolvedReference(UnresolvedReference::DANGLING_EDGE, $edge->id(), $edge->evidence, $missing);
+
+                continue;
+            }
+
+            $confidence = $edge->confidence;
+            $meta = $edge->meta;
+            if (isset($byName[$from]) || isset($byName[$to])) {
+                $confidence = Confidence::Certain;
+                $meta['resolved_by'] = 'name';
+            }
+            if (isset($unlinked[$from]) || isset($unlinked[$to])) {
+                $confidence = Confidence::Inferred;
+            }
+
+            $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $edge->evidence, $meta));
+        }
+
+        usort($unresolved, static fn (UnresolvedReference $a, UnresolvedReference $b): int => strcmp($a->kind, $b->kind) ?: strcmp($a->id, $b->id));
+
+        return new ResolveResult($resolved, $unresolved);
+    }
+
+    /**
+     * `route:?:<name or uri>` placeholders. Exactly one match rewrites it; none or
+     * several leaves the placeholder in place.
+     */
+    private function routes(array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$unresolved): void
+    {
+        $names = $uris = [];
+        foreach ($nodes as $node) {
+            if ($node->type !== NodeType::Route || $this->isPlaceholder($node)) {
+                continue;
+            }
+            if (isset($node->meta['name'])) {
+                $names[$node->meta['name']][] = $node->id;
+            }
+            if (isset($node->meta['uri']) && ! isset($node->meta['domain']) && in_array('GET', $node->meta['methods'] ?? [], true)) {
+                $uris[$node->meta['uri']][] = $node->id;
+            }
+        }
+
+        foreach ($nodes as $key => $node) {
+            if ($node->type !== NodeType::Route || ! $this->isPlaceholder($node)) {
+                continue;
+            }
+            $named = isset($node->meta['name']) ? ($names[$node->meta['name']] ?? []) : [];
+            $matches = $named !== [] ? $named : (isset($node->meta['uri']) ? ($uris[$node->meta['uri']] ?? []) : []);
+
+            if (count($matches) === 1) {
+                $renames[$key] = $matches[0];
+                if ($named !== []) {
+                    $byName[$key] = true;
+                }
+
+                continue;
+            }
+
+            $nodes[$key] = $this->placeholder($node);
+            $unlinked[$key] = true;
+            $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence);
+        }
+    }
+
+    /** View names: `a/b` is `a.b`; an app view is located in `resources/views`. */
+    private function pages(array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$unresolved): void
+    {
+        $views = [];
+        foreach ($files->views() as $file) {
+            $name = str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen('.blade.php')));
+            $views[$name] = $file;
+        }
+
+        foreach ($nodes as $key => $node) {
+            if ($node->type !== NodeType::Page || str_contains($node->id, '::')) {
+                continue;
+            }
+            $name = str_replace('/', '.', substr($node->id, strlen('page:')));
+            $id = "page:{$name}";
+            $file = $node->file ?? $views[$name] ?? null;
+
+            $page = new Node(
+                $id,
+                NodeType::Page,
+                $name,
+                $file,
+                $file === null ? null : ($node->line ?? 1),
+                $file === null ? [...$node->meta, 'unresolved' => true] : $node->meta,
+                $file === null ? Confidence::Inferred : $node->confidence,
+                $node->evidence,
+            );
+
+            if ($id !== $node->id) {
+                $renames[$key] = $id;
+                $nodes[$id] = isset($nodes[$id]) ? $nodes[$id]->mergeWith($page) : $page;
+            } else {
+                $nodes[$key] = $page;
+            }
+
+            if ($file === null) {
+                $unlinked[$key] = true;
+                $unresolved[] = new UnresolvedReference(UnresolvedReference::MISSING_VIEW, $id, $node->evidence);
+            }
+        }
+    }
+
+    /**
+     * A reference that guessed the wrong kind of class (`service:X` while `X` is
+     * defined as a model) moves to the defining node, if every edge on it allows that.
+     */
+    private function classes(array $nodes, Graph $graph, array &$renames): void
+    {
+        $defined = [];
+        foreach ($nodes as $node) {
+            if ($node->file !== null && $this->isNamedClass($node->type)) {
+                $defined[$this->className($node->id)][] = $node->id;
+            }
+        }
+
+        foreach ($nodes as $key => $node) {
+            if ($node->file !== null || ! $this->isNamedClass($node->type)) {
+                continue;
+            }
+            $matches = $defined[$this->className($node->id)] ?? [];
+            if (count($matches) === 1 && $this->edgesAllow($graph, $key, $matches[0])) {
+                $renames[$key] = $matches[0];
+            }
+        }
+    }
+
+    private function edgesAllow(Graph $graph, string $old, string $new): bool
+    {
+        foreach ($graph->edges() as $edge) {
+            $from = Node::canonicalId($edge->from) === $old ? $new : $edge->from;
+            $to = Node::canonicalId($edge->to) === $old ? $new : $edge->to;
+            try {
+                $edge->withEndpoints($from, $to);
+            } catch (InvalidArgumentException) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function isNamedClass(NodeType $type): bool
+    {
+        return $type->isClassKeyed() && $type !== NodeType::ControllerAction;
+    }
+
+    private function className(string $id): string
+    {
+        return strtolower(substr($id, strpos($id, ':') + 1));
+    }
+
+    private function isPlaceholder(Node $node): bool
+    {
+        return str_starts_with($node->id, 'route:?:');
+    }
+
+    private function placeholder(Node $node): Node
+    {
+        return new Node($node->id, $node->type, $node->label, null, null, [...$node->meta, 'unresolved' => true], Confidence::Inferred, $node->evidence);
+    }
+}

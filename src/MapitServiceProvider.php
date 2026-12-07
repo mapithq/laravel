@@ -3,6 +3,7 @@
 namespace AbdullahDheir\Mapit;
 
 use AbdullahDheir\Mapit\Commands\ScanCommand;
+use Illuminate\Contracts\Foundation\Application;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -14,5 +15,10 @@ class MapitServiceProvider extends PackageServiceProvider
         $package
             ->name('mapit')
             ->hasCommand(ScanCommand::class);
+    }
+
+    public function packageRegistered(): void
+    {
+        $this->app->bind(Scanner::class, static fn (Application $app): Scanner => Scanner::forApplication($app));
     }
 }
