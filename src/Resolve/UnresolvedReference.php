@@ -1,0 +1,37 @@
+<?php
+
+namespace AbdullahDheir\Mapit\Resolve;
+
+use AbdullahDheir\Mapit\Graph\Evidence;
+
+/** One name the resolver could not link, as listed in `metadata.unresolved`. */
+final readonly class UnresolvedReference
+{
+    public const PLACEHOLDER = 'placeholder';
+
+    public const MISSING_VIEW = 'missing_view';
+
+    public const DANGLING_EDGE = 'dangling_edge';
+
+    /** @param  list<Evidence>  $evidence */
+    public function __construct(
+        public string $kind,
+        public string $id,
+        public array $evidence,
+        public ?string $missing = null,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return array_filter([
+            'kind' => $this->kind,
+            'id' => $this->id,
+            'missing' => $this->missing,
+            'evidence' => array_values(array_unique(array_map(
+                static fn (Evidence $e): string => "{$e->file}:{$e->line}",
+                $this->evidence,
+            ))),
+        ], static fn ($v): bool => $v !== null);
+    }
+}

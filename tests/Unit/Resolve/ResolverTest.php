@@ -1,0 +1,135 @@
+<?php
+
+use AbdullahDheir\Mapit\Graph\Confidence;
+use AbdullahDheir\Mapit\Graph\EdgeType;
+use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Resolve\Resolver;
+use AbdullahDheir\Mapit\Support\ProjectFiles;
+
+const RESOLVER_SHOP = __DIR__.'/../../Fixtures/apps/shop';
+
+const ACTION = 'controller_action:App\Http\Controllers\A@show';
+
+function resolveGraph(Graph $graph)
+{
+    return (new Resolver)->resolve($graph, ProjectFiles::for(RESOLVER_SHOP));
+}
+
+function graphWithAction(): Graph
+{
+    return (new Graph)->addNode(makeNode(ACTION, NodeType::ControllerAction));
+}
+
+function routeNode(string $id, array $meta)
+{
+    return makeNode($id, NodeType::Route, 'routes/web.php', 3, meta: [...$meta, 'methods' => ['GET']]);
+}
+
+function redirectTo(Graph $graph, string $placeholder, array $meta, Confidence $confidence = Confidence::Inferred): Graph
+{
+    return $graph
+        ->addNode(makeNode($placeholder, NodeType::Route, null, null, meta: [...$meta, 'unresolved' => true], confidence: $confidence, evidence: [ev('app/A.php', 9)]))
+        ->addEdge(makeEdge(ACTION, $placeholder, EdgeType::NavigatesTo, confidence: $confidence, evidence: [ev('app/A.php', 9)]));
+}
+
+it('links a route name to its route and makes the edge certain', function () {
+    $graph = redirectTo(graphWithAction()->addNode(routeNode('route:GET:/home', ['name' => 'home', 'uri' => '/home'])), 'route:?:home', ['name' => 'home']);
+
+    $result = resolveGraph($graph);
+    [$edge] = $result->graph->edges();
+
+    expect($edge->to)->toBe('route:GET:/home')
+        ->and($edge->confidence)->toBe(Confidence::Certain)
+        ->and($edge->meta['resolved_by'])->toBe('name')
+        ->and($result->graph->node('route:?:home'))->toBeNull()
+        ->and($result->graph->node('route:GET:/home')->evidence)->toHaveCount(2)
+        ->and($result->unresolved)->toBe([]);
+});
+
+it('links a uri without raising the confidence', function () {
+    $graph = redirectTo(graphWithAction()->addNode(routeNode('route:GET:/home', ['uri' => '/home'])), 'route:?:/home', ['uri' => '/home']);
+
+    [$edge] = resolveGraph($graph)->graph->edges();
+
+    expect($edge->to)->toBe('route:GET:/home')->and($edge->confidence)->toBe(Confidence::Inferred);
+});
+
+it('keeps and logs a placeholder that matches nothing or several routes', function (array $routes) {
+    $graph = graphWithAction();
+    foreach ($routes as $id) {
+        $graph->addNode(routeNode($id, ['name' => 'home']));
+    }
+    redirectTo($graph, 'route:?:home', ['name' => 'home'], Confidence::Certain);
+
+    $result = resolveGraph($graph);
+    [$edge] = $result->graph->edges();
+
+    expect($edge->to)->toBe('route:?:home')
+        ->and($edge->confidence)->toBe(Confidence::Inferred)
+        ->and($result->graph->node('route:?:home')->confidence)->toBe(Confidence::Inferred)
+        ->and($result->unresolved[0]->toArray())->toBe(['kind' => 'placeholder', 'id' => 'route:?:home', 'evidence' => ['app/A.php:9']]);
+})->with([
+    'none' => [[]],
+    'two' => [['route:GET:/a', 'route:GET:/b']],
+]);
+
+it('links view names to their files, with slashes read as dots', function () {
+    $graph = graphWithAction()
+        ->addNode(makeNode('page:products/index', NodeType::Page, null, null))
+        ->addEdge(makeEdge(ACTION, 'page:products/index', EdgeType::Renders));
+
+    $result = resolveGraph($graph);
+
+    expect($result->graph->edges()[0]->to)->toBe('page:products.index')
+        ->and($result->graph->node('page:products.index')->file)->toBe('resources/views/products/index.blade.php')
+        ->and($result->graph->node('page:products/index'))->toBeNull()
+        ->and($result->unresolved)->toBe([]);
+});
+
+it('flags a view that has no file', function () {
+    $graph = graphWithAction()
+        ->addNode(makeNode('page:nope', NodeType::Page, null, null))
+        ->addEdge(makeEdge(ACTION, 'page:nope', EdgeType::Renders));
+
+    $result = resolveGraph($graph);
+
+    expect($result->graph->node('page:nope')->meta['unresolved'])->toBeTrue()
+        ->and($result->graph->edges()[0]->confidence)->toBe(Confidence::Inferred)
+        ->and($result->unresolved[0]->kind)->toBe('missing_view');
+});
+
+it('moves a class reference to the node that defines the class', function () {
+    $graph = (new Graph)
+        ->addNode(makeNode('model:App\Models\Order', NodeType::Model, 'app/Models/Order.php', 9))
+        ->addNode(makeNode('service:App\Models\Order', NodeType::Service, null, null, evidence: [ev('app/A.php', 4)]));
+
+    $result = resolveGraph($graph);
+
+    expect($result->graph->node('service:App\Models\Order'))->toBeNull()
+        ->and($result->graph->node('model:App\Models\Order')->evidence)->toHaveCount(2);
+});
+
+it('keeps a class reference when an edge could not move with it', function () {
+    // `calls` cannot end in a model.
+    $graph = graphWithAction()
+        ->addNode(makeNode('model:App\Models\Order', NodeType::Model, 'app/Models/Order.php', 9))
+        ->addNode(makeNode('service:App\Models\Order', NodeType::Service, null, null))
+        ->addEdge(makeEdge(ACTION, 'service:App\Models\Order', EdgeType::Calls));
+
+    expect(resolveGraph($graph)->graph->edges()[0]->to)->toBe('service:App\Models\Order');
+});
+
+it('removes dangling edges and logs them', function () {
+    $graph = graphWithAction()->addEdge(makeEdge(ACTION, 'service:App\Services\Gone', EdgeType::Calls, evidence: [ev('app/A.php', 7)]));
+
+    $result = resolveGraph($graph);
+
+    expect($result->graph->edges())->toBe([])
+        ->and($result->unresolved[0]->toArray())->toBe([
+            'kind' => 'dangling_edge',
+            'id' => ACTION.'|calls|service:App\Services\Gone',
+            'missing' => 'service:App\Services\Gone',
+            'evidence' => ['app/A.php:7'],
+        ]);
+});
