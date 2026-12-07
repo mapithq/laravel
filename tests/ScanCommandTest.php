@@ -26,7 +26,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-    foreach (['/storage/mapit/graph.json', '/storage/mapit/index.html', '/custom.json', '/index.html'] as $file) {
+    foreach (['/storage/mapit/graph.json', '/storage/mapit/index.html', '/storage/mapit/.gitignore', '/custom.json', '/index.html'] as $file) {
         @unlink($this->out.$file);
     }
     foreach (['/storage/mapit', '/storage', ''] as $dir) {
@@ -74,4 +74,21 @@ it('puts the viewer next to a custom --output and reports it', function () {
 
 it('refuses an --output that the viewer would overwrite', function () {
     expect(Artisan::call('mapit:scan', ['--output' => $this->out.'/index.html']))->toBe(1);
+});
+
+it('keeps its default output out of git without overwriting an existing .gitignore', function () {
+    $ignore = $this->out.'/storage/mapit/.gitignore';
+
+    Artisan::call('mapit:scan');
+    expect(file_get_contents($ignore))->toBe("*\n");
+
+    file_put_contents($ignore, "!graph.json\n");
+    Artisan::call('mapit:scan');
+    expect(file_get_contents($ignore))->toBe("!graph.json\n");
+});
+
+it('adds no .gitignore to a custom --output folder', function () {
+    Artisan::call('mapit:scan', ['--output' => $this->out.'/custom.json']);
+
+    expect(is_file($this->out.'/.gitignore'))->toBeFalse();
 });

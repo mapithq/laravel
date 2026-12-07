@@ -39,6 +39,7 @@ class ScanCommand extends Command
         $json = $writer->encode($result->graph, $result->metadata);
         AtomicFile::write($path, $json);
         $html->write($json, $viewer, $this->laravel->basePath());
+        $this->ignoreOutput(dirname($path));
         $milliseconds = intdiv(hrtime(true) - $started, 1_000_000);
 
         $stats = [...$result->metadata['stats'], ...$result->graph->stats()];
@@ -99,6 +100,18 @@ class ScanCommand extends Command
 
         // Relative paths are relative to the app, not to wherever artisan was run from.
         return preg_match('#^([a-zA-Z]:)?[/\\\\]#', $path) ? $path : $this->laravel->basePath($path);
+    }
+
+    /**
+     * Laravel does not ignore storage/mapit by itself. Only the default folder:
+     * a `*` rule in a folder chosen with --output could hide the user's files.
+     */
+    private function ignoreOutput(string $directory): void
+    {
+        $ignore = $directory.'/.gitignore';
+        if ($directory === dirname($this->laravel->storagePath('mapit/graph.json')) && ! file_exists($ignore)) {
+            AtomicFile::write($ignore, "*\n");
+        }
     }
 
     private function display(string $path): string
