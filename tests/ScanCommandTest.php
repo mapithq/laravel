@@ -62,7 +62,7 @@ it('writes the viewer next to the graph and opens it only with --open', function
         ->and($this->opener->opened)->toBe([]);
 
     expect(Artisan::call('mapit:scan', ['--open' => true]))->toBe(0)
-        ->and($this->opener->opened)->toBe([$this->out.'/storage/mapit/index.html']);
+        ->and($this->opener->opened)->toBe([$this->app->storagePath('mapit/index.html')]);
 });
 
 it('puts the viewer next to a custom --output and reports it', function () {
