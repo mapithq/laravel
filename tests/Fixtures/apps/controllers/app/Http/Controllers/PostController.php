@@ -79,4 +79,9 @@ class PostController
     {
         PostPublished::dispatch();
     }
+
+    public function archive(Post $post, \App\Services\Archiver $archiver)
+    {
+        $archiver($post);
+    }
 }

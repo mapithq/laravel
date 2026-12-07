@@ -10,7 +10,8 @@ relations, read without booting Eloquent.
 ## Decision
 
 - One `model` node per concrete class in `app/` (not just `app/Models`) that descends
-  from `Model`, `Pivot` or `Authenticatable`. Properties and methods are looked up on
+  from `Model`, `Pivot`, `Authenticatable` or `DatabaseNotification` (table
+  `notifications`, the framework parent's `$table`, unless the app sets its own). Properties and methods are looked up on
   the class, its app traits, then its app parents.
 - The table is a literal `$table`, else Laravel's naming rule (pivots: singular). A
   literal `$connection` prefixes it (`content.tags`). A computed `$table` or a

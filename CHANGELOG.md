@@ -36,6 +36,11 @@ All notable changes to `mapit` will be documented in this file.
 - `Scanner` and a working `mapit:scan` (`--json` prints stats, `--output=` sets the graph path). The stub's `--open` is gone until the HTML viewer exists.
 - End-to-end accuracy test against `shop`, with precision and recall per type in `docs/accuracy.md`.
 
+### Fixed
+- `ControllerExtractor`: `$action(...)` on an injected invokable class is now a `calls` edge to its `__invoke` (found on lnk-paper: `CategoryController@store` had no link to `CreateNewCategory`).
+- `ModelExtractor` / `ClassKinds`: models that extend `Illuminate\Notifications\DatabaseNotification` are now `model` nodes mapped to `notifications` (found on lnk-paper: `App\Models\Notification` was missing).
+- `docs/known-issues.md`: gaps from the lnk-paper smoke test, deferred to P12 / v0.2.
+
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.
 - Supported versions: PHP 8.3+, Laravel 11–13.

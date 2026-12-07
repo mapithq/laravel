@@ -43,6 +43,13 @@ including what happens inside the services it calls.
 ## Consequences
 
 Not covered yet: relation queries (`$user->orders()->create()`), service-container
-bindings, `__invoke` through a variable (`$action()`), `Gate::define` abilities,
+bindings, `Gate::define` abilities,
 `redirect(route('x'))`, `Bus::chain`, notifications and mail, and work inside jobs and
 listeners (they are not followed).
+
+## Amendment (2026-12-07, lnk-paper smoke test)
+
+`$action(...)` on a variable whose type is known (method injection, `new`, `app(X::class)`)
+is now a `calls` edge to that service with `method: __invoke`, and the service's
+`__invoke` is followed like any other method. Invokable actions injected into a
+controller method were the controller → service link on a real app.
