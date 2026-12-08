@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Added
+- Middleware aliases and groups are resolved to classes (ADR 0014); `middleware` nodes carry `class`, `via` and group `members`.
+
 ### Changed
 - Viewer: middleware shows as badges on the nodes it protects instead of as graph neighbors; a node with more than 40 direct neighbors is shown as a grouped, searchable list with "Draw anyway".
 

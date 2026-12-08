@@ -91,6 +91,10 @@ Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
 `tests/Support/ExpectedGraph.php` parses a fixture's `EXPECTED.md` and prints a
 missing/extra diff; `shop` and `routing` fixtures are scored with it.
 
+`Middleware\MiddlewareRegistry` (ADR 0014) resolves aliases and groups from
+`bootstrap/app.php` or `app/Http/Kernel.php`; `RouteExtractor` puts the class,
+source and group members on the `middleware` nodes.
+
 ## Controller extractor (`src/Extractors/ControllerExtractor.php`, `src/Controllers`)
 
 Reads each routed action's body and follows the services it calls, up to

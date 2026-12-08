@@ -58,6 +58,16 @@ Node types: `page`, `ui_element`, `route`, `controller_action`, `form_request`,
 recorded on the edge (see [section 9](#9-tracing-method-aware)).
 `controller_action` nodes are method-level (`Class@method`).
 
+**`middleware` meta** (absent when nothing registers the name):
+
+| Key | Notes |
+|---|---|
+| `class` | FQCN behind the alias. `file`/`line` are set when the app declares it. |
+| `via` | `registered` (by the app), `framework` (a Laravel default) or `fqcn` (used by class name). |
+| `group` | The group's name, on group nodes. |
+| `members` | Of a group, in order: `{middleware, parameters}`. |
+| `partial` | `true` when a member was not a literal and is missing. |
+
 **`form_request` meta** (from the class declaration):
 
 | Key | Notes |
