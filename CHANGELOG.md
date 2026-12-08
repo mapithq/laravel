@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- Viewer: "View as role" dims what a role cannot reach, and details show a route's access rules and a policy's abilities (ADR 0017).
 - `PolicyExtractor` (ADR 0016): policies list their abilities and `governs` their model (new edge type).
 - Routes record the roles and abilities their middleware demands (`can:`, spatie `role` / `permission`; ADR 0015), and `can:` links to the model's policy.
 - Middleware aliases and groups are resolved to classes (ADR 0014); `middleware` nodes carry `class`, `via` and group `members`.

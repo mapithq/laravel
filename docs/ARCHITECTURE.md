@@ -205,6 +205,8 @@ and keeps [accuracy.md](accuracy.md) current.
 
 ## Viewer (`src/Output/HtmlWriter.php`, `resources/viewer`)
 
+"View as" (ADR 0017) dims what a role cannot reach, from certain rules and edges only.
+
 See [ADR 0013](decisions/0013-html-viewer.md). There is no build step: at scan
 time `HtmlWriter` inlines the style, Cytoscape, the script and the graph JSON
 into `template.html` and writes `index.html` next to `graph.json`
