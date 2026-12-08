@@ -507,12 +507,11 @@ final class MethodAnalyzer
         if (! in_array($kind, [ClassKinds::SERVICE, ClassKinds::CONTRACT], true)) {
             return;
         }
-        $contract = $kind === ClassKinds::CONTRACT;
         $this->add(
             EdgeType::Calls, 'service', $type['class'], $call['line'],
             ['method' => $call['name'], 'via' => $type['via']],
-            nodeMeta: $contract ? ['interface' => true] : [],
-            follow: $contract ? null : [$type['class'], $call['name']],
+            nodeMeta: $kind === ClassKinds::CONTRACT ? ['interface' => true] : [],
+            follow: [$type['class'], $call['name']],
         );
     }
 
@@ -721,7 +720,7 @@ final class MethodAnalyzer
         return $expr;
     }
 
-    /** @return array{class: string, via: string, base?: Expr|null}|null the HTTP or SDK client a method returns */
+    /** @return array{class: string, via: string, base?: Expr|null}|null the client or interface a method returns */
     private function returned(string $class, string $method): ?array
     {
         $key = strtolower("{$class}@{$method}");
@@ -732,7 +731,7 @@ final class MethodAnalyzer
         if ($type === null) {
             return null;
         }
-        if (SdkRegistry::client($type) !== null) {
+        if (SdkRegistry::client($type) !== null || $this->kinds->of($type) === ClassKinds::CONTRACT) {
             return ['class' => $type, 'via' => 'return-type'];
         }
         if (! SdkRegistry::isGuzzle($type) && ! in_array($type, self::HTTP_CLIENTS, true)) {

@@ -28,7 +28,7 @@ including what happens inside the services it calls.
    from the third service to a fourth is drawn; the fourth is not analysed.
    `$this->helper()` is part of the calling method and costs no depth.
 6. **Interfaces** get a `calls` edge (`meta.interface`) and are not followed: the binding
-   is not read.
+   is not read. (Replaced by [ADR 0022](0022-interface-implementations.md).)
 7. **Redirect names are resolved here**, from the same route definitions. An unknown
    literal name is a `route:?:<name>` placeholder (`inferred`).
 8. **Policies:** `Gate::policy()` / `$policies` first, then the naming convention when the

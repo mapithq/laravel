@@ -28,6 +28,8 @@ final class ChainWalker
 
     public readonly MethodAnalyzer $analyzer;
 
+    private readonly Implementations $implementations;
+
     /** @var array<string, list<string>> */
     private array $lines = [];
 
@@ -41,6 +43,7 @@ final class ChainWalker
         $this->locator = new ClassLocator($files);
         $this->kinds = new ClassKinds($this->locator, $files);
         $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files));
+        $this->implementations = new Implementations($files, $this->locator, $this->kinds);
     }
 
     /**
@@ -97,24 +100,54 @@ final class ChainWalker
                 $meta['from_method'] = $fromMethod;
             }
 
-            $this->node($target, $finding, $confidence, $nodeMeta, $evidence);
+            $this->node($target, $finding->label, $confidence, $nodeMeta, $evidence);
             $this->graph->addEdge(new Edge($from, $target, $finding->type, $confidence, $evidence, $meta));
 
             if ($finding->follow !== null) {
-                $follow[strtolower(implode('@', $finding->follow))] = $finding->follow;
+                foreach ($this->reached(...$finding->follow) as $next) {
+                    $follow[strtolower(implode('@', $next))] = $next;
+                }
             }
         }
 
         return $follow;
     }
 
+    /**
+     * The methods a call runs. A call on an interface first gets an edge from the interface
+     * to each implementation that has the method; the hop does not cost depth.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private function reached(string $class, string $method): array
+    {
+        if ($this->kinds->of($class) !== ClassKinds::CONTRACT) {
+            return [[$class, $method]];
+        }
+
+        $reached = [];
+        foreach ($this->implementations->of($class) as $implementation) {
+            $to = $implementation['class'];
+            if ($this->analyzer->find($to, $method) === null) {
+                continue;
+            }
+            $evidence = [$this->evidence($implementation['file'], $implementation['line'])];
+            $this->node("service:{$to}", substr(strrchr('\\'.$to, '\\'), 1), $implementation['confidence'], [], $evidence);
+            $this->graph->addEdge(new Edge("service:{$class}", "service:{$to}", EdgeType::Calls, $implementation['confidence'], $evidence, [
+                'method' => $method, 'from_method' => $method, 'via' => $implementation['via'], 'implementation' => true,
+            ]));
+            $reached[] = [$to, $method];
+        }
+
+        return $reached;
+    }
+
     /** @param  list<Evidence>  $evidence */
-    private function node(string $id, Finding $finding, Confidence $confidence, array $meta, array $evidence): void
+    private function node(string $id, string $label, Confidence $confidence, array $meta, array $evidence): void
     {
         $type = NodeType::fromId($id);
         // A resolved route is RouteExtractor's node; only an unresolved one needs a placeholder.
         if ($type === NodeType::Route && ! isset($meta['unresolved'])) {
-            $label = $finding->label;
             $meta = ['name' => $label];
         }
 
@@ -128,7 +161,7 @@ final class ChainWalker
             }
         }
 
-        $this->graph->addNode(new Node($id, $type, $finding->label, $file, $line, $meta, $confidence, $evidence));
+        $this->graph->addNode(new Node($id, $type, $label, $file, $line, $meta, $confidence, $evidence));
     }
 
     public function evidence(string $file, int $line): Evidence
