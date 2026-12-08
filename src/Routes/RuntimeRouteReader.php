@@ -4,6 +4,7 @@ namespace AbdullahDheir\Mapit\Routes;
 
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
 use Throwable;
@@ -148,6 +149,9 @@ final class RuntimeRouteReader
 
             if (is_string($uses) && str_contains($uses, '@')) {
                 [$class, $method] = explode('@', $uses, 2);
+                if ($method === '__invoke') {
+                    return $this->classOnly($class);
+                }
                 $reflection = new ReflectionMethod($class, $method);
 
                 return RouteAction::controller($class, $method, $this->relative($reflection->getFileName()), $reflection->getStartLine() ?: null);
@@ -157,6 +161,24 @@ final class RuntimeRouteReader
         }
 
         return RouteAction::unresolved();
+    }
+
+    /**
+     * A route given only a class. `__invoke` may come from a package (Livewire's page
+     * components): the route is still the class's, so it is located there.
+     */
+    private function classOnly(string $class): RouteAction
+    {
+        $method = new ReflectionMethod($class, '__invoke');
+        $declaring = new ReflectionClass($class);
+
+        if (is_subclass_of($class, 'Livewire\\Component')) {
+            return RouteAction::component($class, $this->relative($declaring->getFileName()), $declaring->getStartLine() ?: null);
+        }
+
+        $at = $method->getFileName() === $declaring->getFileName() ? $method : $declaring;
+
+        return RouteAction::controller($class, '__invoke', $this->relative($at->getFileName()), $at->getStartLine() ?: null);
     }
 
     private function relative(string|false $file): ?string

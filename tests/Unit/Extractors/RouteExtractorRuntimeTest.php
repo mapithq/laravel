@@ -5,6 +5,7 @@ use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Routes\RouteDefinition;
 use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
+use AbdullahDheir\Mapit\Tests\Support\Runtime\RuntimeComponent;
 use AbdullahDheir\Mapit\Tests\Support\Runtime\RuntimeController;
 use Illuminate\Routing\Controller;
 use Illuminate\Routing\Router;
@@ -153,4 +154,17 @@ it('takes the verbs of Route::any from the installed framework when the app has 
     foreach (['/vendor/laravel/framework/src/Illuminate/Routing', '/vendor/laravel/framework/src/Illuminate', '/vendor/laravel/framework/src', '/vendor/laravel/framework', '/vendor/laravel', '/vendor'] as $d) {
         rmdir($this->root.$d);
     }
+});
+
+it('places a full-page component at its class, not at the trait that makes it invokable', function () {
+    require_once __DIR__.'/../../Support/Runtime/Livewire/stubs.php';
+    Route::get('/rt/component', RuntimeComponent::class);
+
+    $graph = runtimeScan($this->root);
+
+    $route = $graph->node('route:GET:/rt/component');
+    expect($route->meta)->not->toHaveKey('vendor')
+        ->and($route->evidence[0]->file)->toBe('tests/Support/Runtime/RuntimeComponent.php')
+        ->and($graph->node('page:livewire::'.RuntimeComponent::class))->not->toBeNull()
+        ->and($graph->node('controller_action:'.RuntimeComponent::class.'@__invoke'))->toBeNull();
 });

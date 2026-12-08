@@ -3,7 +3,8 @@
 namespace AbdullahDheir\Mapit\Routes;
 
 /**
- * What a route runs: a controller method, a closure, or something that cannot be
+ * What a route runs: a controller method, a closure, a full-page Livewire
+ * component, or something that cannot be
  * resolved statically (then no `handled_by` edge is emitted, never a guess).
  */
 final readonly class RouteAction
@@ -31,6 +32,12 @@ final readonly class RouteAction
         return new self('closure', file: $file, line: $line);
     }
 
+    /** A full-page Livewire component (Filament pages included): the route renders it. */
+    public static function component(string $class, ?string $file = null, ?int $line = null): self
+    {
+        return new self('component', ltrim($class, '\\'), file: $file, line: $line);
+    }
+
     /** `Route::view()`: renders a view, no controller. */
     public static function view(string $name): self
     {
@@ -51,6 +58,11 @@ final readonly class RouteAction
     public function isResolved(): bool
     {
         return $this->kind !== 'unresolved';
+    }
+
+    public function isComponent(): bool
+    {
+        return $this->kind === 'component';
     }
 
     public function isView(): bool
