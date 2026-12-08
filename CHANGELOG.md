@@ -65,9 +65,9 @@ All notable changes to `mapit` will be documented in this file.
 - End-to-end accuracy test against `shop`, with precision and recall per type in `docs/accuracy.md`.
 
 ### Fixed
-- `ControllerExtractor`: `$action(...)` on an injected invokable class is now a `calls` edge to its `__invoke` (found on lnk-paper: `CategoryController@store` had no link to `CreateNewCategory`).
-- `ModelExtractor` / `ClassKinds`: models that extend `Illuminate\Notifications\DatabaseNotification` are now `model` nodes mapped to `notifications` (found on lnk-paper: `App\Models\Notification` was missing).
-- `docs/known-issues.md`: gaps from the lnk-paper smoke test, deferred to P12 / v0.2.
+- `ControllerExtractor`: `$action(...)` on an injected invokable class is now a `calls` edge to its `__invoke`.
+- `ModelExtractor` / `ClassKinds`: models that extend `Illuminate\Notifications\DatabaseNotification` are now `model` nodes mapped to `notifications`.
+- `docs/known-issues.md`: gaps found on a real app, deferred to P12 / v0.2.
 
 ### Changed
 - Namespace is now `AbdullahDheir\Mapit`.
