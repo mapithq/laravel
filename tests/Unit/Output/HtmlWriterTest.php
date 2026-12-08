@@ -41,6 +41,13 @@ it('is self-contained: assets inlined, nothing loaded from elsewhere', function 
         ->not->toMatch('#@import#i');
 });
 
+it('offers to view as a role and says the result is approximate', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toContain('<select id="role">')
+        ->toContain('Static and approximate');
+});
+
 it('writes the file, creating directories', function () {
     $path = sys_get_temp_dir().'/mapit-'.bin2hex(random_bytes(6)).'/nested/index.html';
 

@@ -36,6 +36,15 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 | U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
 | U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 
+## Permissions
+
+| # | Issue | Example | Target |
+|---|---|---|---|
+| P1 | `Gate::define` abilities, `#[UsePolicy]` and `guessPolicyNamesUsing()` are not read. | `Gate::define('admin', …)` | v0.2 |
+| P2 | `@role` / `@hasrole` Blade directives and `$user->hasRole()` checks give no rule, so "View as" does not dim what they hide. | `@role('admin')` | v0.2 |
+| P3 | Middleware aliases registered by a package provider have no class; `role` is then only `inferred`. | — | v0.2 |
+| P4 | Roles set with `RoleMiddleware::using()`, in controller `middleware()` methods in static scans, or removed with `withoutMiddleware()` from inside a group are not followed. | — | P12 |
+
 ## Viewer and output
 
 | # | Issue | Example (lnk-paper) | Target |

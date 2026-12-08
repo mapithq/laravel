@@ -20,7 +20,9 @@ const out = new Map(), inc = new Map();
 const push = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 for (const e of data.edges) { push(out, e.from, e); push(inc, e.to, e); }
 
-const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, drawAnyway: null };
+const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, drawAnyway: null, role: '' };
+let dimmed = new Set();
+const dim = id => dimmed.has(id) ? 'dimmed ' : '';
 const usable = e => !state.certainOnly || e.confidence === 'certain';
 const shown = id => !state.hidden.has(nodes.get(id).type);
 
@@ -39,7 +41,7 @@ const dot = type => el('span', { class: 'dot', style: 'background:' + (COLORS[ty
 const label = node => el('bdi', { dir: 'auto' }, node.label);
 const nodeLink = (id, extra) => {
   const n = nodes.get(id);
-  return el('button', { type: 'button', class: 'link ' + (n.confidence === 'inferred' ? 'inferred ' : '') + (extra || ''), 'data-id': id, title: n.type + ' · ' + id, onclick: () => select(id) }, label(n));
+  return el('button', { type: 'button', class: 'link ' + dim(id) + (n.confidence === 'inferred' ? 'inferred ' : '') + (extra || ''), 'data-id': id, title: n.type + ' · ' + id, onclick: () => select(id) }, label(n));
 };
 
 /* ---------- trace engine (docs/graph-schema.md section 9) ---------- */
@@ -97,6 +99,50 @@ function reachCount(step) {
     counts.set(key, ids.size);
   }
   return counts.get(key);
+}
+
+/* ---------- view as role (static and approximate) ---------- */
+const GUEST = 'guest';
+const rulesOf = n => (n.meta.access || []).filter(r => r.confidence === 'certain');
+function allowed(route, role) {
+  return rulesOf(route).every(rule => {
+    if (rule.mode === 'guest') return role === GUEST;
+    if (role === GUEST) return !['auth', 'role', 'permission', 'role_or_permission'].includes(rule.mode);
+    // Which permissions a role holds lives in the database, so only role lists can exclude it.
+    return rule.mode !== 'role' || rule.roles.includes(role);
+  });
+}
+
+/* Everything the given routes lead to over certain edges. Another route is never entered: it is judged on its own. */
+function reach(routes) {
+  const certainOnly = state.certainOnly;
+  state.certainOnly = true;
+  const ids = new Set(routes.map(r => r.id)), seen = new Set(), queue = routes.map(r => start(r.id));
+  while (queue.length) {
+    for (const c of rawChildren(queue.pop())) {
+      if (c.edge.type === 'relates_to' || nodes.get(c.id).type === 'route' || seen.has(keyOf(c))) continue;
+      seen.add(keyOf(c));
+      ids.add(c.id);
+      // A rendered view belongs to the chain here, so its contents count.
+      queue.push(c.edge.type === 'renders' ? { ...c, leaf: false } : c);
+    }
+  }
+  state.certainOnly = certainOnly;
+  return ids;
+}
+
+/* Dimmed: reached from some route but from none the role can open. What no route reaches is left alone. */
+function dimmedFor(role) {
+  if (!role) return new Set();
+  const routes = data.nodes.filter(n => n.type === 'route');
+  const open = reach(routes.filter(r => allowed(r, role)));
+  const result = new Set([...reach(routes)].filter(id => !open.has(id)));
+  for (const n of data.nodes) {
+    if (n.type !== 'ui_element') continue;
+    const targets = (out.get(n.id) || []).filter(e => (e.type === 'navigates_to' || e.type === 'submits_to') && e.confidence === 'certain');
+    if (targets.length && targets.every(e => !allowed(nodes.get(e.to), role))) result.add(n.id);
+  }
+  return result;
 }
 
 /* ---------- tree ---------- */
@@ -162,6 +208,7 @@ function graphStyle() {
     { selector: 'node.focus', style: { 'border-width': 4, 'border-color': v('--text') } },
     { selector: 'edge', style: { width: 1.5, 'line-color': v('--border'), 'target-arrow-color': v('--muted'), 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': 8, color: v('--muted'), 'text-rotation': 'autorotate', 'text-background-color': v('--bg'), 'text-background-opacity': 1 } },
     { selector: 'edge.inferred', style: { 'line-style': 'dashed', 'line-color': v('--warn') } },
+    { selector: '.dimmed', style: { opacity: 0.2 } },
   ];
 }
 
@@ -255,8 +302,8 @@ function renderGraph() {
     if (view.truncated) $('graph-note').textContent = `Limited to ${MAX_NODES} nodes; lower the depth.`;
     else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} busy node(s) not expanded; select one to list it.`;
   }
-  cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: [nodes.get(id).label, badges(id)].filter(Boolean).join('\n'), color: COLORS[nodes.get(id).type] || '#888' }, classes: id === state.selected ? 'focus' : '' })));
-  cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: e.confidence })));
+  cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: [nodes.get(id).label, badges(id)].filter(Boolean).join('\n'), color: COLORS[nodes.get(id).type] || '#888' }, classes: dim(id) + (id === state.selected ? 'focus' : '') })));
+  cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: dim(e.from) + dim(e.to) + e.confidence })));
   cy.style(graphStyle());
   cy.resize();
   cy.layout(state.trace
@@ -293,7 +340,7 @@ function renderSteps() {
       const n = nodes.get(s.id);
       return el('li', { style: `padding-inline-start:${s.level * 16}px` },
         s.edge ? el('span', { class: 'edge-type' }, `${s.edge.type}${s.method && n.type !== 'controller_action' ? ' ' + s.method + '()' : ''}${s.edge.confidence === 'inferred' ? ' (inferred)' : ''} → `) : null,
-        dot(n.type), ' ', el('button', { type: 'button', class: 'link', onclick: () => showDetail(s.id) }, label(n)), ' ',
+        dot(n.type), ' ', el('button', { type: 'button', class: 'link ' + dim(s.id), onclick: () => showDetail(s.id) }, label(n)), ' ',
         s.edge ? location_(s.edge.evidence[0]) : location_(n));
     })));
 }
@@ -333,6 +380,12 @@ function metaSections(n) {
     ['nullable', 'unique', 'primary'].filter(f => c[f]).concat('default' in c ? ['default ' + text(c.default)] : []).join(', ')]))));
   const keys = take('foreign_keys');
   if (keys && keys.length) parts.push(...section('Foreign keys', grid(['Column', 'References', 'On delete'], keys.map(k => [k.column, k.references, k.on_delete || '']))));
+  const access = take('access');
+  if (access) parts.push(...section('Access', grid(['Mode', 'Needs one of', 'Confidence'], access.map(r => [r.mode, [...new Set([...r.roles, ...r.abilities])].join(', '), r.confidence]))));
+  if (n.type === 'policy') {
+    const abilities = take('abilities');
+    if (abilities) parts.push(...section('Abilities', el('ul', {}, abilities.map(a => el('li', {}, el('code', {}, a.name), ' ', location_(a))))));
+  }
   const guards = (out.get(n.id) || []).filter(e => e.type === 'protected_by' && usable(e)).sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0));
   if (guards.length) parts.push(...section('Middleware', el('ul', {}, guards.map(e => el('li', {}, nodeLink(e.to), [].concat(e.meta.parameters || []).length ? el('code', {}, ':' + [].concat(e.meta.parameters).join(',')) : null)))));
   const rest = Object.entries(meta);
@@ -355,12 +408,13 @@ function showDetail(id) {
     el('div', { class: 'muted' }, dot(n.type), ` ${n.type} · ${n.confidence}`),
     el('h2', {}, label(n)),
     el('code', {}, n.id),
+    dimmed.has(id) ? el('p', { class: 'edge-type' }, `Not reachable as ${state.role} (static estimate).`) : null,
     el('p', {}, n.file ? [location_(n), ' ', el('a', { href: editorUrl(n.file, n.line) }, 'Open in editor')] : el('span', { class: 'muted' }, 'No source file (vendor, framework or unresolved).')),
     ...metaSections(n),
     ...section('Evidence', n.evidence.map(ev => el('div', {}, location_(ev), el('span', { class: 'edge-type' }, ' ' + ev.extractor), el('pre', {}, el('code', {}, ev.snippet))))),
     ...connections('Outgoing', (out.get(id) || []).filter(usable), 'to'),
     ...connections('Incoming', (inc.get(id) || []).filter(usable), 'from'),
-  ]);
+  ].filter(Boolean));
 }
 
 /* ---------- selection ---------- */
@@ -417,7 +471,7 @@ function search() {
 function renderResults() {
   $('results').hidden = !$('search').value.trim();
   $('results').replaceChildren(...(matches.length ? matches.map((n, i) => el('li', {
-    'aria-selected': String(i === active), onmousedown: e => { e.preventDefault(); pick(n); },
+    class: dim(n.id), 'aria-selected': String(i === active), onmousedown: e => { e.preventDefault(); pick(n); },
   }, dot(n.type), label(n), el('span', { class: 'edge-type' }, n.type))) : [el('li', { class: 'muted' }, 'No matches')]));
   const current = $('results').children[active];
   if (current) current.scrollIntoView({ block: 'nearest' });
@@ -455,6 +509,18 @@ $('depth').addEventListener('input', e => {
   state.trace = null; renderSteps(); renderGraph();
 });
 $('trace').addEventListener('click', () => { state.trace = runTrace(state.selected); renderSteps(); renderGraph(); });
+
+const roles = [...new Set(data.nodes.filter(n => n.type === 'route').flatMap(n => n.meta.roles || []))].sort();
+if (roles.length) {
+  $('role-pick').hidden = false;
+  $('role').append(...[GUEST, ...roles.filter(r => r !== GUEST)].map(r => el('option', { value: r }, r)));
+}
+$('role').addEventListener('change', e => {
+  state.role = e.target.value;
+  $('role-note').hidden = !state.role;
+  dimmed = dimmedFor(state.role);
+  refresh();
+});
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 function setTheme(theme) {
