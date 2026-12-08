@@ -92,3 +92,19 @@ it('adds no .gitignore to a custom --output folder', function () {
 
     expect(is_file($this->out.'/.gitignore'))->toBeFalse();
 });
+
+it('explains that --output must be a file when given a folder', function () {
+    mkdir($this->out, 0755, true);
+
+    expect(Artisan::call('mapit:scan', ['--output' => $this->out]))->toBe(1)
+        ->and(Artisan::output())->toContain('is a directory');
+});
+
+it('reports an --output it cannot write to without a stack trace', function () {
+    mkdir($this->out, 0755, true);
+    file_put_contents($this->out.'/custom.json', '');
+
+    // A file where a folder is needed fails on every platform and for every user.
+    expect(Artisan::call('mapit:scan', ['--output' => $this->out.'/custom.json/graph.json']))->toBe(1)
+        ->and(Artisan::output())->toContain('Cannot create directory');
+});
