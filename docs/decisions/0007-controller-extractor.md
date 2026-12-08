@@ -47,7 +47,7 @@ bindings, `Gate::define` abilities,
 `redirect(route('x'))`, `Bus::chain`, notifications and mail, and work inside jobs and
 listeners (they are not followed).
 
-## Amendment (2026-12-07, lnk-paper smoke test)
+## Amendment (2026-12-07, real-app smoke test)
 
 `$action(...)` on a variable whose type is known (method injection, `new`, `app(X::class)`)
 is now a `calls` edge to that service with `method: __invoke`, and the service's
