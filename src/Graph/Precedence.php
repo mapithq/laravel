@@ -4,12 +4,12 @@ namespace AbdullahDheir\Mapit\Graph;
 
 /**
  * Extractor precedence used when merging (docs/graph-schema.md section 10):
- * Route > Controller > Model > Migration > FormRequest > Blade > Event,
+ * Route > Controller > Model > Migration > FormRequest > Blade > Policy > Event,
  * then every other extractor alphabetically.
  */
 final class Precedence
 {
-    private const ORDER = ['Route', 'Controller', 'Model', 'Migration', 'FormRequest', 'Blade', 'Event'];
+    private const ORDER = ['Route', 'Controller', 'Model', 'Migration', 'FormRequest', 'Blade', 'Policy', 'Event'];
 
     /** Negative when $a outranks $b. */
     public static function compare(string $a, string $b): int

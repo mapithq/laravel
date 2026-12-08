@@ -20,7 +20,7 @@ it('reads every expected edge and node from EXPECTED.md', function () {
     $report = shopAccuracy();
 
     // The totals EXPECTED.md states; a parsing slip would silently inflate the scores.
-    expect(array_sum(array_map(fn (array $g): int => count($g['expected']), $report->edges)))->toBe(61)
+    expect(array_sum(array_map(fn (array $g): int => count($g['expected']), $report->edges)))->toBe(62)
         ->and(array_sum(array_map(fn (array $g): int => count($g['expected']), $report->nodes)))->toBe(44);
 });
 

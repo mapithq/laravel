@@ -2,12 +2,12 @@
 
 namespace AbdullahDheir\Mapit\Controllers;
 
+use AbdullahDheir\Mapit\Policies\PolicyRegistry;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * What a class of the app is, read from its declaration and its ancestry. Classes the
@@ -34,8 +34,7 @@ final class ClassKinds
     /** @var array<string, string|null> */
     private array $kinds = [];
 
-    /** @var array<string, string>|null lower-cased model => policy */
-    private ?array $registered = null;
+    private ?PolicyRegistry $policies = null;
 
     public function __construct(private readonly ClassLocator $locator, private readonly ProjectFiles $files) {}
 
@@ -52,7 +51,8 @@ final class ClassKinds
     /** @return array{class: string, via: string}|null */
     public function policyFor(string $model): ?array
     {
-        $registered = $this->registeredPolicies()[strtolower($model)] ?? null;
+        $this->policies ??= new PolicyRegistry($this->files);
+        $registered = $this->policies->all()[strtolower($model)]['policy'] ?? null;
         if ($registered !== null) {
             return ['class' => $registered, 'via' => 'registered'];
         }
@@ -142,46 +142,6 @@ final class ClassKinds
         }
 
         return [$external, $interfaces, $traits];
-    }
-
-    /**
-     * `Gate::policy(Model::class, Policy::class)` calls and `$policies` arrays in `app/`.
-     *
-     * @return array<string, string>
-     */
-    private function registeredPolicies(): array
-    {
-        if ($this->registered !== null) {
-            return $this->registered;
-        }
-
-        $this->registered = [];
-        foreach ($this->files->app() as $file) {
-            foreach ((new NodeFinder)->find($this->locator->stmts($file), static fn (Node $n): bool => $n instanceof Expr\StaticCall || $n instanceof Stmt\Property) as $node) {
-                if ($node instanceof Stmt\Property) {
-                    $default = $node->props[0]->default;
-                    if ($node->props[0]->name->toString() === 'policies' && $default instanceof Expr\Array_) {
-                        foreach ($default->items as $item) {
-                            $this->register($item->key, $item->value);
-                        }
-                    }
-                } elseif ($node->class instanceof Node\Name && $node->class->toString() === 'Illuminate\Support\Facades\Gate'
-                    && $node->name instanceof Node\Identifier && $node->name->toString() === 'policy' && count($node->getArgs()) === 2) {
-                    $this->register($node->getArgs()[0]->value, $node->getArgs()[1]->value);
-                }
-            }
-        }
-
-        return $this->registered;
-    }
-
-    private function register(?Expr $model, Expr $policy): void
-    {
-        $model = self::classConstant($model);
-        $policy = self::classConstant($policy);
-        if ($model !== null && $policy !== null) {
-            $this->registered[strtolower($model)] = $policy;
-        }
     }
 
     /** `Foo::class` => `Foo`. */

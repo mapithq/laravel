@@ -22,6 +22,7 @@ enum EdgeType: string
     case References = 'references';
     case Dispatches = 'dispatches';
     case Listens = 'listens';
+    case Governs = 'governs';
     case RequestsExternal = 'requests_external';
 
     /** @return list<NodeType> */
@@ -42,6 +43,7 @@ enum EdgeType: string
             self::RelatesTo, self::MapsToTable => [NodeType::Model],
             self::Dispatches => [...$actors, NodeType::Model],
             self::Listens => [NodeType::Listener],
+            self::Governs => [NodeType::Policy],
             self::References => [NodeType::Table],
         };
     }
@@ -59,7 +61,7 @@ enum EdgeType: string
             self::AuthorizedBy => [NodeType::Policy],
             self::Calls => [NodeType::Service],
             self::Reads, self::Writes => [NodeType::Model, NodeType::Table],
-            self::RelatesTo => [NodeType::Model],
+            self::RelatesTo, self::Governs => [NodeType::Model],
             self::MapsToTable, self::References => [NodeType::Table],
             self::Dispatches => [NodeType::Event, NodeType::Job],
             self::Listens => [NodeType::Event],

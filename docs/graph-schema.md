@@ -78,6 +78,9 @@ recorded on the edge (see [section 9](#9-tracing-method-aware)).
 A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 `meta.access_via` for what that middleware demands.
 
+**`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
+when a `before()` method can bypass them.
+
 **`form_request` meta** (from the class declaration):
 
 | Key | Notes |
@@ -200,6 +203,7 @@ Use `from`, `to` and `type`.
 | `reads`, `writes` | controller_action, service, listener, job | model, table | |
 | `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.name`, `meta.foreign_key` (`via: convention` when not written in code), `meta.through`, `meta.pivot_table`. |
 | `maps_to_table` | model | table | |
+| `governs` | policy | model | `meta.via`: `registered` or `convention`. |
 | `references` | table | table | A foreign key. `meta.column`, `meta.references`, `meta.on_delete`; `via: convention` for a bare `constrained()`. |
 | `dispatches` | controller_action, service, listener, job, model | event, job | |
 | `listens` | listener | event | `meta.method` is the handler. |
