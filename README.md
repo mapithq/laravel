@@ -1,6 +1,6 @@
 # Mapit — a zero-config living map of your Laravel app
 
-[![Tests](https://github.com/abdullahdheir/mapit/actions/workflows/run-tests.yml/badge.svg)](https://github.com/abdullahdheir/mapit/actions?query=workflow%3Arun-tests+branch%3Amain)
+[![Tests](https://github.com/mapithq/laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mapithq/laravel/actions?query=workflow%3Arun-tests+branch%3Amain)
 
 Mapit statically analyzes your Laravel app and maps how it fits together:
 UI element → route → controller → FormRequest → service → model → table, plus
@@ -20,7 +20,7 @@ PHP 8.3+, Laravel 11, 12 or 13.
 ## Installation
 
 ```bash
-composer require --dev abdullahdheir/mapit
+composer require --dev mapithq/laravel
 ```
 
 ## Usage
