@@ -20,7 +20,7 @@ const out = new Map(), inc = new Map();
 const push = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 for (const e of data.edges) { push(out, e.from, e); push(inc, e.to, e); }
 
-const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null };
+const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, drawAnyway: null };
 const usable = e => !state.certainOnly || e.confidence === 'certain';
 const shown = id => !state.hidden.has(nodes.get(id).type);
 
@@ -149,6 +149,8 @@ function renderTree() {
 
 /* ---------- graph ---------- */
 const MAX_NODES = 250;
+/* A node with more direct neighbors than this is listed, not drawn. */
+const HUB = 40;
 const cy = cytoscape({ container: $('graph'), wheelSensitivity: 1, minZoom: 0.1, maxZoom: 3 });
 cy.on('tap', 'node', event => select(event.target.id()));
 
@@ -156,35 +158,91 @@ function graphStyle() {
   const css = getComputedStyle(document.documentElement);
   const v = name => css.getPropertyValue(name).trim();
   return [
-    { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', color: v('--text'), 'font-size': 10, 'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'ellipsis', 'text-max-width': 140, width: 22, height: 22 } },
+    { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', color: v('--text'), 'font-size': 10, 'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'wrap', 'text-max-width': 180, width: 22, height: 22 } },
     { selector: 'node.focus', style: { 'border-width': 4, 'border-color': v('--text') } },
     { selector: 'edge', style: { width: 1.5, 'line-color': v('--border'), 'target-arrow-color': v('--muted'), 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': 8, color: v('--muted'), 'text-rotation': 'autorotate', 'text-background-color': v('--bg'), 'text-background-opacity': 1 } },
     { selector: 'edge.inferred', style: { 'line-style': 'dashed', 'line-color': v('--warn') } },
   ];
 }
 
+/* Middleware is a badge on what it protects, and an edge only around a selected middleware. */
+const drawable = (e, focus) => usable(e) && (e.type !== 'protected_by' || e.to === focus);
+
+function neighborsOf(id, focus) {
+  const result = new Map();
+  for (const e of [...(out.get(id) || []), ...(inc.get(id) || [])]) {
+    const other = e.from === id ? e.to : e.from;
+    if (other !== id && drawable(e, focus) && shown(other)) push(result, other, e);
+  }
+  return result;
+}
+
+function badges(id) {
+  const names = (out.get(id) || []).filter(e => e.type === 'protected_by' && usable(e) && shown(e.to))
+    .sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0)).map(e => `[${nodes.get(e.to).label}]`);
+  return [...new Set(names)].join(' ');
+}
+
 function neighborhood(id) {
   const ids = new Set([id]);
-  let frontier = [id], truncated = false;
+  let frontier = [id], truncated = false, collapsed = 0;
   for (let d = 0; d < state.depth; d++) {
     const next = [];
     for (const current of frontier) {
-      for (const e of [...(out.get(current) || []), ...(inc.get(current) || [])]) {
-        const other = e.from === current ? e.to : e.from;
-        if (!usable(e) || ids.has(other) || !shown(other)) continue;
+      const around = neighborsOf(current, id);
+      // Another hub on the way is shown, but not fanned out.
+      if (current !== id && around.size > HUB) { collapsed++; continue; }
+      for (const other of around.keys()) {
+        if (ids.has(other)) continue;
         if (ids.size >= MAX_NODES) { truncated = true; continue; }
         ids.add(other); next.push(other);
       }
     }
     frontier = next;
   }
-  const edges = data.edges.filter(e => usable(e) && ids.has(e.from) && ids.has(e.to));
-  return { ids, edges, truncated };
+  const edges = data.edges.filter(e => drawable(e, id) && ids.has(e.from) && ids.has(e.to));
+  return { ids, edges, truncated, collapsed };
+}
+
+/* ---------- hub list ---------- */
+function groupOf(n) {
+  if (n.type !== 'route') return n.type;
+  const uri = n.meta.uri || n.label.slice(n.label.indexOf(' ') + 1);
+  return 'route /' + (uri.split('/').filter(Boolean)[0] || '');
+}
+
+function renderHub(around) {
+  const box = $('hub');
+  const list = el('div');
+  const fill = query => {
+    const groups = new Map();
+    for (const [id, edges] of around) {
+      const n = nodes.get(id);
+      if (query && !score(query, `${n.label} ${n.type}`)) continue;
+      push(groups, groupOf(n), { n, types: [...new Set(edges.map(e => e.type))].join(', ') });
+    }
+    list.replaceChildren(...[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([name, items]) => el('details', { open: '' },
+      el('summary', {}, `${name} (${items.length})`),
+      el('ul', {}, items.sort((a, b) => a.n.label.localeCompare(b.n.label)).map(({ n, types }) =>
+        el('li', {}, dot(n.type), ' ', nodeLink(n.id), ' ', el('span', { class: 'edge-type' }, types)))))));
+    if (!groups.size) list.append(el('p', { class: 'muted' }, 'No matches'));
+  };
+  box.replaceChildren(
+    el('p', {}, `${around.size} direct neighbors: listed instead of drawn. `,
+      el('button', { type: 'button', onclick: () => { state.drawAnyway = state.selected; renderGraph(); } }, 'Draw anyway')),
+    el('input', { type: 'search', placeholder: 'Filter neighbors…', 'aria-label': 'Filter neighbors', oninput: e => fill(e.target.value.trim().toLowerCase()) }),
+    list);
+  fill('');
 }
 
 function renderGraph() {
   cy.elements().remove();
   $('graph-note').textContent = '';
+  const around = state.selected && !state.trace && state.drawAnyway !== state.selected ? neighborsOf(state.selected, state.selected) : null;
+  const listed = !!around && around.size > HUB;
+  $('hub').hidden = !listed;
+  $('graph').hidden = listed;
+  if (listed) { renderHub(around); return; }
   if (!state.selected) { $('graph-note').textContent = 'Select a node to see its neighborhood.'; return; }
   let view;
   if (state.trace) {
@@ -195,8 +253,9 @@ function renderGraph() {
   } else {
     view = neighborhood(state.selected);
     if (view.truncated) $('graph-note').textContent = `Limited to ${MAX_NODES} nodes; lower the depth.`;
+    else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} busy node(s) not expanded; select one to list it.`;
   }
-  cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: nodes.get(id).label, color: COLORS[nodes.get(id).type] || '#888' }, classes: id === state.selected ? 'focus' : '' })));
+  cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: [nodes.get(id).label, badges(id)].filter(Boolean).join('\n'), color: COLORS[nodes.get(id).type] || '#888' }, classes: id === state.selected ? 'focus' : '' })));
   cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: e.confidence })));
   cy.style(graphStyle());
   cy.resize();
@@ -275,7 +334,7 @@ function metaSections(n) {
   const keys = take('foreign_keys');
   if (keys && keys.length) parts.push(...section('Foreign keys', grid(['Column', 'References', 'On delete'], keys.map(k => [k.column, k.references, k.on_delete || '']))));
   const guards = (out.get(n.id) || []).filter(e => e.type === 'protected_by' && usable(e)).sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0));
-  if (guards.length) parts.push(...section('Middleware', el('ul', {}, guards.map(e => el('li', {}, nodeLink(e.to), e.meta.parameters ? el('code', {}, ':' + [].concat(e.meta.parameters).join(',')) : null)))));
+  if (guards.length) parts.push(...section('Middleware', el('ul', {}, guards.map(e => el('li', {}, nodeLink(e.to), [].concat(e.meta.parameters || []).length ? el('code', {}, ':' + [].concat(e.meta.parameters).join(',')) : null)))));
   const rest = Object.entries(meta);
   if (rest.length) parts.push(...section('Meta', grid(['Key', 'Value'], rest.map(([k, v]) => [k, text(v)]))));
   return parts;
@@ -314,6 +373,7 @@ function select(id) {
 function apply(id) {
   state.selected = nodes.has(id) ? id : null;
   state.trace = null;
+  state.drawAnyway = null;
   for (const link of $('tree').querySelectorAll('.link')) link.classList.toggle('selected', link.dataset.id === state.selected);
   $('trace').disabled = !state.selected || !TRACEABLE.includes(nodes.get(state.selected).type);
   showDetail(state.selected);
