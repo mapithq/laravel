@@ -20,7 +20,8 @@ final class StackDetector
         $php = $this->keys($composer, ['require', 'require-dev']);
         $js = $this->keys($package, ['dependencies', 'devDependencies']);
 
-        [$version, $major] = $this->laravel($composer, $lock);
+        [$version, $major] = $this->version('laravel/framework', $composer, $lock);
+        [, $filament] = $this->version('filament/filament', $composer, $lock);
 
         return new Stack(
             laravelVersion: $version,
@@ -31,21 +32,22 @@ final class StackDetector
             hasVue: isset($js['vue']) || isset($js['@inertiajs/vue3']),
             hasReact: isset($js['react']) || isset($js['@inertiajs/react']),
             frontendTool: $this->frontendTool($js),
+            filamentMajor: $filament,
         );
     }
 
     /** @return array{0: ?string, 1: ?int} */
-    private function laravel(array $composer, array $lock): array
+    private function version(string $name, array $composer, array $lock): array
     {
         foreach ([...($lock['packages'] ?? []), ...($lock['packages-dev'] ?? [])] as $package) {
-            if (is_array($package) && ($package['name'] ?? null) === 'laravel/framework' && is_string($package['version'] ?? null)) {
+            if (is_array($package) && ($package['name'] ?? null) === $name && is_string($package['version'] ?? null)) {
                 $version = ltrim($package['version'], 'vV');
 
                 return [$version, $this->lowestMajor($version)];
             }
         }
 
-        $constraint = $composer['require']['laravel/framework'] ?? null;
+        $constraint = $composer['require'][$name] ?? null;
         if (! is_string($constraint)) {
             return [null, null];
         }

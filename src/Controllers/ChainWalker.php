@@ -46,6 +46,11 @@ final class ChainWalker
         $this->implementations = new Implementations($files, $this->locator, $this->kinds);
     }
 
+    public function graphNode(Node $node): void
+    {
+        $this->graph->addNode($node);
+    }
+
     /**
      * Level by level, so every service method is analysed at its shallowest depth.
      *

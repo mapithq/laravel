@@ -17,6 +17,18 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 | C8 | String and wildcard events (`Event::listen('order.*', …)`) and `Event::subscribe()` give no `listens` edge. | — | v0.2 |
 | C9 | A scheduled command's `handle()` is not analysed, and a mailable's view is not linked. | — | v0.2 |
 
+| C10 | A class whose name ends in `Policy` is never a service, wherever it lives, so calls to it are dropped. | `app(PublishRefundPolicy::class)->handle(...)` | P12 |
+
+## Filament
+
+| # | Issue | Example | Target |
+|---|---|---|---|
+| F1 | Tenancy, clusters, nested resources and relation managers are not read. | `->tenant(Team::class)` | v0.2 |
+| F2 | Actions a page declares as `xAction()` methods (`InteractsWithActions`) are not found; only header, record, bulk and toolbar actions are. | `public function approveAction(): Action` | v0.2 |
+| F3 | The built-in create, edit and delete modals (Manage pages, `DeleteAction`) have no `writes` edge, only their permission. | `DeleteAction::make()` | v0.2 |
+| F4 | Panel auth pages, widgets and an action's `->url()` are not linked. | `->url(fn ($record) => ...)` | v0.2 |
+| F5 | In an overridden save handler `$record` is typed `Model`, so a write through it has no edge. | `$record->update($data)` | v0.2 |
+
 ## Migrations and models
 
 | # | Issue | Example | Target |

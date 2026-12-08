@@ -206,5 +206,34 @@
         "to": [
             "external_api"
         ]
+    },
+    {
+        "type": "registers",
+        "from": [
+            "panel",
+            "resource"
+        ],
+        "to": [
+            "resource",
+            "page"
+        ]
+    },
+    {
+        "type": "manages",
+        "from": [
+            "resource"
+        ],
+        "to": [
+            "model"
+        ]
+    },
+    {
+        "type": "triggers",
+        "from": [
+            "ui_element"
+        ],
+        "to": [
+            "controller_action"
+        ]
     }
 ]
