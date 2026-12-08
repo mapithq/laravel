@@ -1,0 +1,92 @@
+[
+    {
+        "type": "page",
+        "id_prefix": "page:",
+        "class_keyed": false
+    },
+    {
+        "type": "ui_element",
+        "id_prefix": "ui_element:",
+        "class_keyed": false
+    },
+    {
+        "type": "route",
+        "id_prefix": "route:",
+        "class_keyed": false
+    },
+    {
+        "type": "controller_action",
+        "id_prefix": "controller_action:",
+        "class_keyed": true
+    },
+    {
+        "type": "form_request",
+        "id_prefix": "form_request:",
+        "class_keyed": true
+    },
+    {
+        "type": "service",
+        "id_prefix": "service:",
+        "class_keyed": true
+    },
+    {
+        "type": "model",
+        "id_prefix": "model:",
+        "class_keyed": true
+    },
+    {
+        "type": "table",
+        "id_prefix": "table:",
+        "class_keyed": false
+    },
+    {
+        "type": "event",
+        "id_prefix": "event:",
+        "class_keyed": true
+    },
+    {
+        "type": "listener",
+        "id_prefix": "listener:",
+        "class_keyed": true
+    },
+    {
+        "type": "job",
+        "id_prefix": "job:",
+        "class_keyed": true
+    },
+    {
+        "type": "notification",
+        "id_prefix": "notification:",
+        "class_keyed": true
+    },
+    {
+        "type": "mailable",
+        "id_prefix": "mailable:",
+        "class_keyed": true
+    },
+    {
+        "type": "command",
+        "id_prefix": "command:",
+        "class_keyed": false
+    },
+    {
+        "type": "scheduler",
+        "id_prefix": "scheduler:",
+        "class_keyed": false
+    },
+    {
+        "type": "policy",
+        "id_prefix": "policy:",
+        "class_keyed": true
+    },
+    {
+        "type": "middleware",
+        "id_prefix": "middleware:",
+        "class_keyed": false
+    },
+    {
+        "type": "external_api",
+        "id_prefix": "external_api:",
+        "class_keyed": false
+    }
+]

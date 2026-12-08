@@ -51,7 +51,8 @@
         "prepare": "@php vendor/bin/testbench package:discover --ansi",
         "test": "vendor/bin/pest",
         "test-coverage": "vendor/bin/pest --coverage",
-        "format": "vendor/bin/pint"
+        "format": "vendor/bin/pint",
+        "docs:reference": "@php bin/docs-reference.php"
     },
     "config": {
         "sort-packages": true,

@@ -1,0 +1,27 @@
+[
+    {
+        "name": "mapit:scan",
+        "description": "Statically analyze this Laravel app and build its living map",
+        "arguments": [],
+        "options": [
+            {
+                "name": "json",
+                "description": "Print the stats as JSON instead of tables",
+                "takes_value": false,
+                "default": null
+            },
+            {
+                "name": "output",
+                "description": "Where to write the graph (default: storage/mapit/graph.json); index.html goes next to it",
+                "takes_value": true,
+                "default": null
+            },
+            {
+                "name": "open",
+                "description": "Open the viewer in the browser after scanning",
+                "takes_value": false,
+                "default": null
+            }
+        ]
+    }
+]
