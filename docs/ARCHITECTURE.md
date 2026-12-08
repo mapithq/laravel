@@ -128,6 +128,11 @@ Defines the `model` nodes: table, `fillable` / `guarded` / `casts` in `meta`, a
 Replays migrations in filename order into `table` nodes (columns, foreign keys) and
 `references` edges. See [ADR 0010](decisions/0010-migration-extractor.md).
 
+## Policy extractor (`src/Extractors/PolicyExtractor.php`, `src/Policies`)
+
+Policy nodes with their abilities and a `governs` edge to the model (ADR 0016).
+`Policies\PolicyRegistry` holds the explicit registrations, shared with `ClassKinds`.
+
 ## Known issues
 
 Gaps found by running on real apps, kept for P12 / v0.2: [known-issues.md](known-issues.md).

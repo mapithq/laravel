@@ -9,6 +9,7 @@ use AbdullahDheir\Mapit\Extractors\Extractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
 use AbdullahDheir\Mapit\Extractors\MigrationExtractor;
 use AbdullahDheir\Mapit\Extractors\ModelExtractor;
+use AbdullahDheir\Mapit\Extractors\PolicyExtractor;
 use AbdullahDheir\Mapit\Extractors\RouteExtractor;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Resolve\Resolver;
@@ -37,6 +38,7 @@ final class Scanner
             new ModelExtractor,
             new MigrationExtractor,
             new BladeExtractor,
+            new PolicyExtractor,
         ]);
     }
 
@@ -50,6 +52,7 @@ final class Scanner
             new ModelExtractor,
             new MigrationExtractor,
             new BladeExtractor,
+            new PolicyExtractor,
         ]);
     }
 

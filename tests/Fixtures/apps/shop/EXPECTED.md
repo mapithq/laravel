@@ -34,9 +34,10 @@ Unless a row says otherwise, `confidence` is `certain`.
 | | | | `listens` | 1 |
 | | | | `requests_external` | 1 |
 | | | | `references` | 3 |
-| **Total** | **44** | | **Total** | **61** |
+| | | | `governs` | 1 |
+| **Total** | **44** | | **Total** | **62** |
 
-All 61 edges are `certain`. This fixture has no dynamic code on purpose; inferred
+All 62 edges are `certain`. This fixture has no dynamic code on purpose; inferred
 edges get their own fixture.
 
 ---
@@ -278,6 +279,12 @@ The relation name is part of the edge id.
 | `model:App\Models\Order\|relates_to\|model:App\Models\OrderItem#items` | `relation: hasMany`, `name: items`, `foreign_key: order_id`, `via: convention` | `app/Models/Order.php:20` |
 | `model:App\Models\OrderItem\|relates_to\|model:App\Models\Order#order` | `relation: belongsTo`, `name: order`, `foreign_key: order_id`, `via: convention` | `app/Models/OrderItem.php:14` |
 | `model:App\Models\OrderItem\|relates_to\|model:App\Models\Product#product` | `relation: belongsTo`, `name: product`, `foreign_key: product_id`, `via: convention` | `app/Models/OrderItem.php:19` |
+
+### `governs` (1) — policy → model
+
+| from | to | meta | evidence |
+|---|---|---|---|
+| `policy:App\Policies\OrderPolicy` | `model:App\Models\Order` | `via: convention` | `app/Policies/OrderPolicy.php:7` |
 
 ### `maps_to_table` (4) — model → table
 
