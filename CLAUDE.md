@@ -76,3 +76,21 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 - `composer format` — Pint
 - Try on a real app: in that app's composer.json add a path repository pointing
   here, `composer require --dev <vendor>/mapit:@dev`, then `php artisan mapit:scan --open`
+
+## PHP version
+- Run PHP, Composer scripts and artisan with **PHP 8.4**: the installed dependencies
+  need it, even though the package supports 8.3+. Under Herd the binary is `php84`
+  (`php84 vendor/bin/pest`); elsewhere, any `php` whose `php -v` reports 8.4.
+
+## Before every pull request
+1. `php84 vendor/bin/pest` and `php84 vendor/bin/pint --test` pass.
+2. Scan the `tototl` app (sibling folder `../tototl`, which already requires this
+   package through a path repository): from there, `php84 artisan mapit:scan`.
+   Report errors, node/edge counts and anything newly unresolved. If the scan cannot
+   run, say so; do not open the PR as if it had passed. Do not edit tototl's files.
+3. Check that system commands work on macOS, Linux and Windows.
+
+## Cross-platform commands
+- Any system command the package runs or the docs tell a user to run must work on
+  macOS, Linux and Windows: branch on `PHP_OS_FAMILY` where they differ, build paths
+  without assuming `/`, and avoid shell-only syntax (pipes, `&&`, `sed`, `open`).
