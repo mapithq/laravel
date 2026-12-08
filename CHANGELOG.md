@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- Calls on an interface are followed to its implementations, from the service providers' bindings or the classes that declare it; more than one possible class is `inferred` (ADR 0022).
 - External APIs: Guzzle clients, Stripe, Twilio, AWS SDK clients and S3 disks are detected, base URLs are followed through variables, properties and factory methods, and each node lists who uses it and its `config/services.php` keys (ADR 0021). `env()` values are never read.
 - `composer docs:reference` exports node types, edge types, CLI options and the schema version to `docs/reference/*.json` for the docs site (ADR 0020).
 - Events and listeners, jobs, notifications, mailables and scheduled tasks are mapped (ADR 0019); new node types `notification`, `mailable`, `command`, `scheduler` and edge `schedules`.

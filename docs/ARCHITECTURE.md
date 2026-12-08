@@ -108,6 +108,7 @@ Reads each routed action's body and follows the services it calls, up to
 | `Extractors\ControllerExtractor` | Gets actions from `Routes\RouteSource`, walks services level by level and writes the graph. |
 | `Controllers\MethodAnalyzer` | One method or closure body in, `Finding`s out. |
 | `Controllers\ClassKinds` | What a class is, and which policy a model has. |
+| `Controllers\Implementations` | Which app classes can answer a call on an interface: provider bindings, else `implements` (ADR 0022). |
 | `Controllers\EloquentMethods` | Read and write method names. |
 
 ### External APIs (`src/Externals`, `Controllers\ExternalTargets`, `Resolve\ExternalUsage`)

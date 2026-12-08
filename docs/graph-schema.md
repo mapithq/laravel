@@ -225,7 +225,7 @@ Use `from`, `to` and `type`.
 | `protected_by` | route, ui_element | middleware | From a route, `meta.position` keeps the order. From an element, `@auth` / `@guest`: `meta.via`, `meta.guard`, `meta.negated`. |
 | `validated_by` | controller_action | form_request | |
 | `authorized_by` | controller_action, route, ui_element | policy | `authorize()`, `can:`, `@can`. `meta.ability`. |
-| `calls` | controller_action, service, listener, job | service | |
+| `calls` | controller_action, service, listener, job | service | From an interface to a class that implements it: `meta.implementation: true`, `meta.via`: `binding`, `contextual-binding` or `implements` (ADR 0022). |
 | `reads`, `writes` | controller_action, service, listener, job | model, table | |
 | `relates_to` | model | model | `meta.relation` (`hasMany`, …), `meta.name`, `meta.foreign_key` (`via: convention` when not written in code), `meta.through`, `meta.pivot_table`. |
 | `maps_to_table` | model | table | |
