@@ -22,4 +22,4 @@
 ## Not covered
 
 `Http::macro()` clients, Cashier's billable model methods, `UploadedFile::store()` to a disk,
-SDKs outside the list, a default disk set by `env()`, and clients built behind an interface.
+SDKs outside the list, a default disk set by `env()`, and clients returned through an interface-typed factory.
