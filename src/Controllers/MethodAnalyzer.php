@@ -29,6 +29,10 @@ final class MethodAnalyzer
 
     private const DISPATCHES = ['dispatch', 'dispatchsync', 'dispatchafterresponse', 'dispatchif', 'dispatchunless'];
 
+    private const NOTIFIES = ['notify', 'notifynow'];
+
+    private const MAILS = ['send', 'sendnow', 'queue', 'later'];
+
     private const GATE_CHECKS = ['authorize', 'allows', 'denies', 'check', 'inspect'];
 
     /** @var list<Finding> */
@@ -216,6 +220,16 @@ final class MethodAnalyzer
         if ($calls === [] || $calls[0]['name'] === null) {
             return;
         }
+        // `->notify()` is recognised by what is sent, so the receiver's type does not matter.
+        if (! ($root instanceof Name && in_array($root->toString(), [self::FACADES.'Notification', 'Notification'], true))) {
+            foreach ($calls as $position => $call) {
+                if ($position > 0 || ! $call['function']) {
+                    if (in_array(strtolower((string) $call['name']), self::NOTIFIES, true)) {
+                        $this->sends($call['args'][0]->value ?? null, ClassKinds::NOTIFICATION, $call['line'], 'notify');
+                    }
+                }
+            }
+        }
         if ($root === null) {
             $this->functionChain($calls);
         } elseif ($root instanceof Name) {
@@ -302,6 +316,21 @@ final class MethodAnalyzer
                 }
 
                 return;
+            case 'Notification':
+                $this->notifications($calls);
+
+                return;
+            case 'Mail':
+                // Mail::to($u)->cc($x)->send(new M), Mail::mailer('x')->to($u)->queue(new M)
+                foreach ($calls as $call) {
+                    $name = strtolower((string) $call['name']);
+                    if (in_array($name, self::MAILS, true)) {
+                        // `later($delay, new M)` takes the mailable second.
+                        $this->sends($call['args'][$name === 'later' ? 1 : 0]->value ?? null, ClassKinds::MAILABLE, $call['line'], 'mail-facade');
+                    }
+                }
+
+                return;
             case 'Bus':
                 if (in_array($method, self::DISPATCHES, true)) {
                     $this->dispatchesArgument($first, EdgeType::Dispatches, 'job');
@@ -318,6 +347,43 @@ final class MethodAnalyzer
         } else {
             $this->call(['class' => $class, 'via' => 'static'], $first);
         }
+    }
+
+    /** `Notification::send($users, new X)` and `Notification::route(...)->notify(new X)`. */
+    private function notifications(array $calls): void
+    {
+        foreach ($calls as $call) {
+            $name = strtolower((string) $call['name']);
+            if (in_array($name, ['send', 'sendnow'], true)) {
+                $this->sends($call['args'][1]->value ?? null, ClassKinds::NOTIFICATION, $call['line'], 'notification-facade');
+            } elseif (in_array($name, self::NOTIFIES, true)) {
+                $this->sends($call['args'][0]->value ?? null, ClassKinds::NOTIFICATION, $call['line'], 'on-demand');
+            }
+        }
+    }
+
+    /** Only a class the app declares as that kind: anything else is not guessed. */
+    private function sends(?Expr $argument, string $kind, int $line, string $via): void
+    {
+        while ($argument instanceof Expr\MethodCall) {
+            $argument = $argument->var; // (new X)->locale('ar')
+        }
+        $class = $argument === null ? null : ($this->typeOf($argument)['class'] ?? $this->factoryClass($argument));
+        if ($class !== null && $this->kinds->of($class) === $kind) {
+            $this->add(EdgeType::Dispatches, $kind, $class, $line, ['via' => $via]);
+        }
+    }
+
+    /** `X::paid($order)`, a named constructor: only when its return type says it gives an `X`. */
+    private function factoryClass(Expr $expr): ?string
+    {
+        if (! $expr instanceof Expr\StaticCall || ! $expr->class instanceof Name || ! $expr->name instanceof Identifier) {
+            return null;
+        }
+        $class = $expr->class->toString();
+        $type = $this->find($class, $expr->name->toString())['node']->returnType ?? null;
+
+        return $type instanceof Name && in_array(strtolower($type->toString()), ['self', 'static', strtolower($class)], true) ? $class : null;
     }
 
     private function instanceChain(array $type, array $calls): void

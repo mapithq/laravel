@@ -24,11 +24,15 @@ final class ClassKinds
 
     public const EVENT = 'event';
 
+    public const NOTIFICATION = 'notification';
+
+    public const MAILABLE = 'mailable';
+
     public const SERVICE = 'service';
 
     public const CONTRACT = 'interface';
 
-    /** Mailables, resources, listeners, controllers, policies, enums, ...: never a service. */
+    /** Resources, listeners, controllers, policies, enums, ...: never a service. */
     public const OTHER = 'other';
 
     /** @var array<string, string|null> */
@@ -46,6 +50,15 @@ final class ClassKinds
         }
 
         return $this->kinds[$key];
+    }
+
+    /** Whether the class, or a parent in the app, implements `$interface`. */
+    public function implements(string $class, string ...$interfaces): bool
+    {
+        $found = $this->locator->declaration($class);
+
+        return $found !== null && $found['node'] instanceof Stmt\Class_
+            && array_intersect($interfaces, $this->lineage($found['node'])[1]) !== [];
     }
 
     /** @return array{class: string, via: string}|null */
@@ -91,6 +104,12 @@ final class ClassKinds
         if (in_array($short, ['Model', 'Pivot', 'MorphPivot', 'Authenticatable'], true)
             || in_array($external, ['Illuminate\Foundation\Auth\User', 'Illuminate\Notifications\DatabaseNotification'], true)) {
             return self::MODEL;
+        }
+        if ($external === 'Illuminate\Notifications\Notification') {
+            return self::NOTIFICATION;
+        }
+        if ($external === 'Illuminate\Mail\Mailable') {
+            return self::MAILABLE;
         }
         if (preg_match('/\\\\(Listeners|Mail|Notifications|Policies|Http|Exceptions)\\\\/', "\\{$class}") || str_ends_with($class, 'Policy')) {
             return self::OTHER;

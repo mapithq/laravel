@@ -30,6 +30,8 @@ class OrderService
 
         SendReceiptJob::dispatch($order);
 
+        $user->notify(new \App\Notifications\OrderConfirmed($order));
+
         return $order;
     }
 }

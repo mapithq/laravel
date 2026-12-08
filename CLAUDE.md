@@ -51,11 +51,12 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 
 ## Node types
 `page`, `ui_element`, `route`, `controller_action`, `form_request`, `service`,
-`model`, `table`, `event`, `listener`, `job`, `policy`, `middleware`, `external_api`
+`model`, `table`, `event`, `listener`, `job`, `notification`, `mailable`, `command`,
+`scheduler`, `policy`, `middleware`, `external_api`
 
 ## Edge types
 `navigates_to`, `submits_to`, `handled_by`, `validated_by`, `calls`, `reads`,
-`writes`, `relates_to` (model → model), `maps_to_table`,
+`writes`, `schedules` (scheduler → job/command), `relates_to` (model → model), `maps_to_table`,
 `references` (table → table, one per foreign key), `dispatches`, `listens`, `authorized_by`,
 `protected_by`, `requests_external`, `contains` (page → ui_element),
 `renders` (controller_action → page), `includes` (page → page)

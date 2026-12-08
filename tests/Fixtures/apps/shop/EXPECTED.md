@@ -30,14 +30,16 @@ Unless a row says otherwise, `confidence` is `certain`.
 | `external_api` | 1 | | `writes` | 1 |
 | `page` | 5 | | `relates_to` | 5 |
 | `ui_element` | 5 | | `maps_to_table` | 4 |
-| | | | `dispatches` | 2 |
-| | | | `listens` | 1 |
+| `notification` | 1 | | `dispatches` | 4 |
+| `mailable` | 1 | | `listens` | 1 |
+| `command` | 1 | | `schedules` | 1 |
+| `scheduler` | 1 | | | |
 | | | | `requests_external` | 1 |
 | | | | `references` | 3 |
 | | | | `governs` | 1 |
-| **Total** | **44** | | **Total** | **62** |
+| **Total** | **48** | | **Total** | **65** |
 
-All 62 edges are `certain`. This fixture has no dynamic code on purpose; inferred
+All 65 edges are `certain`. This fixture has no dynamic code on purpose; inferred
 edges get their own fixture.
 
 ---
@@ -98,6 +100,15 @@ Framework middleware: `file` and `line` are `null`. Evidence is where it is appl
 | `listener:App\Listeners\SendInvoiceListener` | `app/Listeners/SendInvoiceListener.php:8` | |
 | `job:App\Jobs\SendReceiptJob` | `app/Jobs/SendReceiptJob.php:10` | queued (`ShouldQueue`) |
 | `policy:App\Policies\OrderPolicy` | `app/Policies/OrderPolicy.php:7` | abilities: `create` |
+
+### `notification`, `mailable`, `command`, `scheduler` (1 each)
+
+| id | defined at | notes |
+|---|---|---|
+| `notification:App\Notifications\OrderConfirmed` | `app/Notifications/OrderConfirmed.php:8` | `channels`: `database`, `mail` |
+| `mailable:App\Mail\OrderReceipt` | `app/Mail/OrderReceipt.php:7` | |
+| `command:orders:prune` | `app/Console/Commands/PruneOrders.php:7` | |
+| `scheduler:schedule` | `routes/console.php:5` | |
 
 ### `model` (4)
 
@@ -305,12 +316,14 @@ All by convention (`via: convention`, no `$table` property in any model).
 | `table:order_items\|references\|table:orders#order_id` | `column: order_id`, `references: orders.id`, `on_delete: cascade`, `via: convention` | `database/migrations/2026_01_01_000003_create_order_items_table.php:13` |
 | `table:order_items\|references\|table:products#product_id` | `column: product_id`, `references: products.id`, `via: convention` | `database/migrations/2026_01_01_000003_create_order_items_table.php:14` |
 
-### `dispatches` (2) — service → event / job
+### `dispatches` (4) — service / job → event, job, notification, mailable
 
 | id | meta | evidence |
 |---|---|---|
 | `service:App\Services\OrderService\|dispatches\|event:App\Events\OrderPlaced#create>` | `from_method: create`, `via: event-helper` | `app/Services/OrderService.php:24` |
 | `service:App\Services\OrderService\|dispatches\|job:App\Jobs\SendReceiptJob#create>handle` | `from_method: create`, `method: handle` | `app/Services/OrderService.php:31` |
+| `service:App\Services\OrderService\|dispatches\|notification:App\Notifications\OrderConfirmed#create>` | `from_method: create`, `via: notify` | `app/Services/OrderService.php:33` |
+| `job:App\Jobs\SendReceiptJob\|dispatches\|mailable:App\Mail\OrderReceipt#handle>` | `from_method: handle`, `via: mail-facade` | `app/Jobs/SendReceiptJob.php:20` |
 
 The job edge carries `method: handle` so a trace continues into the job's
 `handle()` (schema section 9).
@@ -323,6 +336,12 @@ The job edge carries `method: handle` so a trace continues into the job's
 
 Found by event discovery (the `OrderPlaced` type-hint on `handle`); nothing is
 registered by hand.
+
+### `schedules` (1) — scheduler → command
+
+| id | meta | evidence |
+|---|---|---|
+| `scheduler:schedule\|schedules\|command:orders:prune` | `frequency: daily` | `routes/console.php:5` |
 
 ### `requests_external` (1) — service → external_api
 
@@ -346,8 +365,8 @@ A scan that emits any of these loses precision.
   no `create`/`store`/`edit`/`update`/`destroy` product routes (`only()` excludes them).
 - **No ui_element** for `@yield`, `@section`, `@csrf`, the text `<input>`, the
   `<form>` tag on its own, or the `<label>`.
-- **No edge from the listener or the job** to anything: both only log
-  (`Log::info` is not an external API).
+- **No edge from the listener** to anything: it only logs (`Log::info` is not an
+  external API). The job's only edge is the mail it sends.
 - **No `requests_external`** for `response()->json(...)` in the `/health` closure,
   and no `renders` from it (it returns JSON, not a view).
 - **No `relates_to` between tables.** Foreign keys are `references` edges.

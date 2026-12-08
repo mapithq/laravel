@@ -133,6 +133,19 @@ Replays migrations in filename order into `table` nodes (columns, foreign keys) 
 Policy nodes with their abilities and a `governs` edge to the model (ADR 0016).
 `Policies\PolicyRegistry` holds the explicit registrations, shared with `ClassKinds`.
 
+## Background work (`Event`, `Job`, `Notification`, `Schedule` extractors)
+
+See [ADR 0019](decisions/0019-events-jobs-notifications-scheduler.md).
+
+| Class | Role |
+|---|---|
+| `Extractors\EventExtractor` | Events and listeners from `$listen`, `Event::listen()` and type-hint discovery. |
+| `Extractors\JobExtractor` | Jobs and what `handle()` does. |
+| `Extractors\NotificationExtractor` | Notifications with channels, and mailables. |
+| `Extractors\ScheduleExtractor` | The `scheduler` root, `command` nodes and `schedules` edges. |
+| `Controllers\ChainWalker` | Writes an entry point's findings and follows services; shared with `ControllerExtractor`. |
+| `Controllers\QueueMeta` | `queued`, `queue`, `connection`. |
+
 ## Known issues
 
 Gaps found by running on real apps, kept for P12 / v0.2: [known-issues.md](known-issues.md).
@@ -148,6 +161,7 @@ extractor tests compare their output to it by id and confidence. See
 | Fixture | Covers |
 |---|---|
 | `shop` | Every node and edge type of schema v1, all `certain`: named/grouped/resource/invokable/closure/api routes, FormRequest, service with event + job + HTTP call, policy via `authorize()` and `@can`, model relations, migrations with foreign keys, Blade `@extends`/`@include`/links/forms. |
+| `events` | Listener registration styles, queued work, notifications, mail and every schedule location. |
 | `controllers` | Controller layer: injection styles, depth limit and cycle, instance writes, registered policy, dynamic code that must be skipped, `inferred` edges. |
 | `requests` | Form requests: rule formats, partial rules, every `authorize()` outcome, an abstract base class. |
 | `models` | Table naming, pivots, inherited and trait relations, twin relations, polymorphic and through relations, non-literal values. |
@@ -196,7 +210,7 @@ See [ADR 0011](decisions/0011-resolver-and-scanner.md).
 
 | Class | Role |
 |---|---|
-| `Scanner` | Detects the stack, runs the extractors that support it (Route, Controller, FormRequest, Model, Migration, in that order), then the resolver. Returns the graph and metadata; writes nothing. `forApplication()` reads the booted router, `staticOnly()` reads files only. |
+| `Scanner` | Detects the stack, runs the extractors that support it (Route, Controller, FormRequest, Model, Migration, Blade, Policy, Event, Job, Notification, Schedule, in that order), then the resolver. Returns the graph and metadata; writes nothing. `forApplication()` reads the booted router, `staticOnly()` reads files only. |
 | `Resolve\Resolver` | Builds a new graph. Rewrites `route:?:` placeholders by route name, else by GET URI; locates `page` nodes in `resources/views`; moves a class reference to the node that defines the class; removes edges with a missing endpoint. What it cannot link goes to `metadata.unresolved`. |
 | `Commands\ScanCommand` | Writes `storage/mapit/graph.json` (or `--output`), adds a `*` `.gitignore` to the default folder, and prints nodes per type, edges per type with certain/inferred counts, and the time taken. `--json` prints the stats as JSON instead. A directory or unwritable `--output` ends in one error line and a failure exit code. |
 

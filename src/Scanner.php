@@ -5,12 +5,16 @@ namespace AbdullahDheir\Mapit;
 use AbdullahDheir\Mapit\Detect\StackDetector;
 use AbdullahDheir\Mapit\Extractors\BladeExtractor;
 use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
+use AbdullahDheir\Mapit\Extractors\EventExtractor;
 use AbdullahDheir\Mapit\Extractors\Extractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
+use AbdullahDheir\Mapit\Extractors\JobExtractor;
 use AbdullahDheir\Mapit\Extractors\MigrationExtractor;
 use AbdullahDheir\Mapit\Extractors\ModelExtractor;
+use AbdullahDheir\Mapit\Extractors\NotificationExtractor;
 use AbdullahDheir\Mapit\Extractors\PolicyExtractor;
 use AbdullahDheir\Mapit\Extractors\RouteExtractor;
+use AbdullahDheir\Mapit\Extractors\ScheduleExtractor;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Resolve\Resolver;
 use AbdullahDheir\Mapit\Resolve\UnresolvedReference;
@@ -39,6 +43,10 @@ final class Scanner
             new MigrationExtractor,
             new BladeExtractor,
             new PolicyExtractor,
+            new EventExtractor,
+            new JobExtractor,
+            new NotificationExtractor,
+            new ScheduleExtractor,
         ]);
     }
 
@@ -53,6 +61,10 @@ final class Scanner
             new MigrationExtractor,
             new BladeExtractor,
             new PolicyExtractor,
+            new EventExtractor,
+            new JobExtractor,
+            new NotificationExtractor,
+            new ScheduleExtractor,
         ]);
     }
 

@@ -9,11 +9,12 @@ if (params.get('dir') === 'rtl') document.documentElement.dir = 'rtl';
 const COLORS = {
   page: '#0ea5e9', ui_element: '#06b6d4', route: '#8b5cf6', controller_action: '#2563eb', form_request: '#d946ef',
   service: '#14b8a6', model: '#16a34a', table: '#a16207', event: '#f59e0b', listener: '#ea580c', job: '#dc2626',
+  notification: '#db2777', mailable: '#be185d', command: '#475569', scheduler: '#0f766e',
   policy: '#e11d48', middleware: '#64748b', external_api: '#7c3aed',
 };
 /* Edges a chain follows. LEAF edges are shown but not expanded: they lead to another chain. */
 const FOLLOW = ['contains', 'includes', 'navigates_to', 'submits_to', 'handled_by', 'validated_by', 'authorized_by',
-  'calls', 'reads', 'writes', 'dispatches', 'requests_external', 'maps_to_table', 'renders', 'relates_to'];
+  'calls', 'reads', 'writes', 'dispatches', 'schedules', 'requests_external', 'maps_to_table', 'renders', 'relates_to'];
 
 const nodes = new Map(data.nodes.map(n => [n.id, n]));
 const out = new Map(), inc = new Map();
@@ -185,6 +186,7 @@ function renderTree() {
     const step = queue.pop();
     for (const c of rawChildren(step)) if (!seen.has(keyOf(c))) { seen.add(keyOf(c)); reached.add(c.id); queue.push(c); }
   }
+  const schedulers = data.nodes.filter(n => n.type === 'scheduler');
   const orphans = data.nodes.filter(n => n.type === 'route' && !reached.has(n.id)).sort(byLabel);
   const group = (title, list) => {
     // A hidden root type hands its place to its visible children.
@@ -194,7 +196,7 @@ function renderTree() {
     }
     return steps.size ? [el('div', { class: 'group' }, `${title} (${steps.size})`), el('ul', { class: 'tree' }, [...steps.values()].map(s => treeItem(s, new Set())))] : [];
   };
-  $('tree').replaceChildren(...group('Pages', pages), ...group('Routes not reached from a page', orphans));
+  $('tree').replaceChildren(...group('Pages', pages), ...group('Scheduled tasks', schedulers), ...group('Routes not reached from a page', orphans));
   if (!$('tree').children.length) $('tree').append(el('p', { class: 'muted' }, 'Nothing to show with these filters.'));
 }
 

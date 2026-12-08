@@ -81,9 +81,7 @@ final class AccuracyReport
             ."[EXPECTED.md](../tests/Fixtures/apps/shop/EXPECTED.md). Do not edit; regenerate with:\n\n"
             ."```bash\nMAPIT_UPDATE_ACCURACY=1 vendor/bin/pest tests/EndToEnd\n```\n\n"
             ."Precision is the share of emitted items that are expected; recall is the share of\n"
-            ."expected items that were emitted; `—` means there was nothing to divide by. The\n"
-            ."event/listener extractor does not exist yet, so what only it can find counts\n"
-            ."against recall.\n\n"
+            ."expected items that were emitted; `—` means there was nothing to divide by.\n\n"
             ."## Edges\n\n".$this->table($this->edges)
             ."\n## Nodes\n\n".$this->table($this->nodes)
             .$this->differences();
