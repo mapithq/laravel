@@ -7,6 +7,7 @@ use AbdullahDheir\Mapit\Extractors\BladeExtractor;
 use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
 use AbdullahDheir\Mapit\Extractors\EventExtractor;
 use AbdullahDheir\Mapit\Extractors\Extractor;
+use AbdullahDheir\Mapit\Extractors\FilamentExtractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
 use AbdullahDheir\Mapit\Extractors\JobExtractor;
 use AbdullahDheir\Mapit\Extractors\MigrationExtractor;
@@ -44,6 +45,7 @@ final class Scanner
             new MigrationExtractor,
             new BladeExtractor,
             new PolicyExtractor,
+            new FilamentExtractor,
             new EventExtractor,
             new JobExtractor,
             new NotificationExtractor,
@@ -62,6 +64,7 @@ final class Scanner
             new MigrationExtractor,
             new BladeExtractor,
             new PolicyExtractor,
+            new FilamentExtractor,
             new EventExtractor,
             new JobExtractor,
             new NotificationExtractor,

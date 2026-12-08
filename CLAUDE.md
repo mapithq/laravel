@@ -52,14 +52,15 @@ docs/ARCHITECTURE.md, docs/decisions/ (ADRs), docs/graph-schema.md
 ## Node types
 `page`, `ui_element`, `route`, `controller_action`, `form_request`, `service`,
 `model`, `table`, `event`, `listener`, `job`, `notification`, `mailable`, `command`,
-`scheduler`, `policy`, `middleware`, `external_api`
+`scheduler`, `policy`, `middleware`, `external_api`, `panel`, `resource`
 
 ## Edge types
 `navigates_to`, `submits_to`, `handled_by`, `validated_by`, `calls`, `reads`,
 `writes`, `schedules` (scheduler → job/command), `relates_to` (model → model), `maps_to_table`,
 `references` (table → table, one per foreign key), `dispatches`, `listens`, `authorized_by`,
 `protected_by`, `requests_external`, `contains` (page → ui_element),
-`renders` (controller_action → page), `includes` (page → page)
+`renders` (controller_action → page), `includes` (page → page), `registers` (panel/resource →
+resource/page), `manages` (resource → model), `triggers` (ui_element → controller_action)
 
 ## Workflow rules for Claude
 - Work in small steps. One extractor (or one feature) per task, each with tests.

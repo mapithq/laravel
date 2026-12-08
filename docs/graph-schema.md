@@ -52,7 +52,8 @@ Metadata never contains absolute paths (they would leak the user's home folder).
 
 Node types: `page`, `ui_element`, `route`, `controller_action`, `form_request`,
 `service`, `model`, `table`, `event`, `listener`, `job`, `notification`,
-`mailable`, `command`, `scheduler`, `policy`, `middleware`, `external_api`.
+`mailable`, `command`, `scheduler`, `policy`, `middleware`, `external_api`,
+`panel`, `resource`.
 
 `service` and `model` nodes are **class-level**. Which method a call goes to is
 recorded on the edge (see [section 9](#9-tracing-method-aware)).
@@ -88,6 +89,17 @@ A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 | `notification` | `channels`: sorted literals and channel classes from `via()`; `channels_partial: true` when `via()` cannot be fully read. Absent without `via()`. |
 | `command` | `class` when the app declares the command. |
 | `scheduler` | `tasks`: `{target, frequency, file, line}` in file order. `target` is a node id, or `closure`, `exec`, `command`, `job` for what has no node. |
+
+**Filament meta** (ADR 0024):
+
+| Node | Keys |
+|---|---|
+| `panel` | `path`; `domain`, `default` and `features` (`login`, `registration`, …) when set. |
+| `resource` | `slug`, `model`, `form_fields`, `infolist_entries`, `table_columns`, `filters`, `actions` (`{group, name, class}`), `permissions`: ability to `true`, `false` or `custom` for each overridden `canX()`. |
+| `page` | `filament`: `kind` (`list`, `create`, `edit`, `view`, `manage`, `custom`) and `resource`. |
+| `ui_element` | `filament_action` (class), `group`, `fields`. |
+| `controller_action` | `filament_action` for an action's closure. |
+| `route` | `allowed: false` when the resource refuses the page's ability. |
 
 **`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
 when a `before()` method can bypass them.
@@ -164,6 +176,8 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 | `form_request`, `service`, `model`, `event`, `listener`, `job`, `notification`, `mailable`, `policy` | FQCN, no leading `\`. A closure listener is `closure@<file>:<line>`. | `model:App\Models\Order` |
 | `command` | The artisan name, without arguments. | `command:orders:prune` |
 | `scheduler` | Always `schedule`: one root. | `scheduler:schedule` |
+| `panel` | The panel's `id()`. | `panel:admin` |
+| `resource` | FQCN. | `resource:App\Filament\Resources\Posts\PostResource` |
 | `table` | Table name. `<connection>.<table>` only for a non-default connection. | `table:orders` |
 | `middleware` | The registered alias, else the FQCN. Parameters are stripped (`can:update,post` → `middleware:can`, parameters go on the edge). Groups are `group:<name>`. | `middleware:auth` |
 | `external_api` | Host when static. `service:<name>` for a known SDK, an S3 disk (`service:aws-s3`) or `config('services.<name>.…')`. Else `config:<key>` or `env:<KEY>`. An edge whose target comes from a config or env key is `inferred`. | `external_api:api.stripe.com`, `external_api:service:stripe` |
@@ -242,6 +256,14 @@ Use `from`, `to` and `type`.
 | `schedules` | scheduler | job, command | `meta.frequency`: the method name, `cron:<expression>`, or `?`. Jobs carry `meta.method: handle`. |
 | `listens` | listener | event | `meta.method` is the handler (absent for a closure). `meta.via`: `registered`, `Event::listen`, `type-hint`. |
 | `requests_external` | controller_action, service, listener, job | external_api | |
+
+| `registers` | panel, resource | resource, page | A panel's resources and pages; a resource's pages. |
+| `manages` | resource | model | `$model` (`meta.via: convention` when it is only implied by the name). |
+| `triggers` | ui_element | controller_action | The code a Filament action or save form runs on the server. |
+
+From an actor, a `writes` edge with `meta.via: convention` is Filament's default save,
+which no line of the app states. An `authorized_by` edge with `meta.via: filament` is
+the policy check Filament makes for a page or built-in action.
 
 An edge outside this table is a bug, not an extension: add it here first.
 

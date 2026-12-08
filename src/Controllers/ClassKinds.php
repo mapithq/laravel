@@ -55,6 +55,14 @@ final class ClassKinds
         return $this->kinds[$key];
     }
 
+    /** The first parent the app does not declare (`Filament\Resources\Resource`), if any. */
+    public function externalParent(string $class): ?string
+    {
+        $found = $this->locator->declaration($class);
+
+        return $found !== null && $found['node'] instanceof Stmt\Class_ ? $this->lineage($found['node'])[0] : null;
+    }
+
     /** Whether the class, or a parent in the app, implements `$interface`. */
     public function implements(string $class, string ...$interfaces): bool
     {
@@ -110,6 +118,10 @@ final class ClassKinds
         }
         if ($external !== null && preg_match('/^(Livewire\\\\(Volt\\\\)?Component$|Filament\\\\(Resources\\\\)?Pages\\\\)/', $external)) {
             return self::LIVEWIRE;
+        }
+        // Filament's own building blocks are mapped by FilamentExtractor, not as services.
+        if ($external !== null && preg_match('/^Filament\\\\(PanelProvider$|Resources\\\\Resource$|Widgets\\\\)/', $external)) {
+            return self::OTHER;
         }
         if ($external === 'Illuminate\Notifications\Notification') {
             return self::NOTIFICATION;

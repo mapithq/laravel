@@ -11,6 +11,7 @@ All notable changes to `mapit` will be documented in this file.
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
 
 ### Added
+- Filament 3+ panels: resources and their models, pages with their generated routes, actions and what their closures do, the save of create and edit pages, and policy checks (ADR 0024). New node types `panel`, `resource`; new edges `registers`, `manages`, `triggers`.
 - Calls on an interface are followed to its implementations, from the service providers' bindings or the classes that declare it; more than one possible class is `inferred` (ADR 0022).
 - External APIs: Guzzle clients, Stripe, Twilio, AWS SDK clients and S3 disks are detected, base URLs are followed through variables, properties and factory methods, and each node lists who uses it and its `config/services.php` keys (ADR 0021). `env()` values are never read.
 - `composer docs:reference` exports node types, edge types, CLI options and the schema version to `docs/reference/*.json` for the docs site (ADR 0020).

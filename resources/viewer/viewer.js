@@ -11,10 +11,11 @@ const COLORS = {
   service: '#14b8a6', model: '#16a34a', table: '#a16207', event: '#f59e0b', listener: '#ea580c', job: '#dc2626',
   notification: '#db2777', mailable: '#be185d', command: '#475569', scheduler: '#0f766e',
   policy: '#e11d48', middleware: '#64748b', external_api: '#7c3aed',
+  panel: '#334155', resource: '#65a30d',
 };
 /* Edges a chain follows. LEAF edges are shown but not expanded: they lead to another chain. */
 const FOLLOW = ['contains', 'includes', 'navigates_to', 'submits_to', 'handled_by', 'validated_by', 'authorized_by',
-  'calls', 'reads', 'writes', 'dispatches', 'schedules', 'requests_external', 'maps_to_table', 'renders', 'relates_to'];
+  'calls', 'reads', 'writes', 'dispatches', 'schedules', 'requests_external', 'maps_to_table', 'renders', 'relates_to', 'triggers', 'registers', 'manages'];
 
 const nodes = new Map(data.nodes.map(n => [n.id, n]));
 const out = new Map(), inc = new Map();
@@ -60,7 +61,7 @@ function rawChildren(step) {
     if (!usable(e) || !FOLLOW.includes(e.type)) continue;
     // Class-level nodes mix methods: only follow what starts in the method we arrived at.
     if (e.meta.from_method && e.meta.from_method !== step.method) continue;
-    const leaf = e.type === 'renders' || e.type === 'relates_to' || (e.type === 'navigates_to' && from.type === 'controller_action');
+    const leaf = ['renders', 'relates_to', 'registers', 'manages'].includes(e.type) || (e.type === 'navigates_to' && from.type === 'controller_action');
     result.push({ id: e.to, method: arrivalFor(e.to, e), edge: e, leaf });
   }
   if (from.type === 'event') {

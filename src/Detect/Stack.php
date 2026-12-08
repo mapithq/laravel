@@ -19,5 +19,7 @@ final readonly class Stack
         public bool $hasVue = false,
         public bool $hasReact = false,
         public FrontendTool $frontendTool = FrontendTool::None,
+        /** Like `laravelMajor`, for `filament/filament`. */
+        public ?int $filamentMajor = null,
     ) {}
 }

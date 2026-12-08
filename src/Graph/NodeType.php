@@ -22,6 +22,8 @@ enum NodeType: string
     case Policy = 'policy';
     case Middleware = 'middleware';
     case ExternalApi = 'external_api';
+    case Panel = 'panel';
+    case Resource = 'resource';
 
     /** Types whose id key is a PHP class name, compared case-insensitively. */
     public function isClassKeyed(): bool
@@ -29,7 +31,7 @@ enum NodeType: string
         return match ($this) {
             self::ControllerAction, self::FormRequest, self::Service, self::Model,
             self::Event, self::Listener, self::Job, self::Policy,
-            self::Notification, self::Mailable => true,
+            self::Notification, self::Mailable, self::Resource => true,
             default => false,
         };
     }

@@ -88,5 +88,15 @@
         "type": "external_api",
         "id_prefix": "external_api:",
         "class_keyed": false
+    },
+    {
+        "type": "panel",
+        "id_prefix": "panel:",
+        "class_keyed": false
+    },
+    {
+        "type": "resource",
+        "id_prefix": "resource:",
+        "class_keyed": true
     }
 ]

@@ -94,15 +94,17 @@ final class MethodAnalyzer
     }
 
     /** @return list<Finding> */
-    public function closure(FunctionLike $closure, string $file): array
+    public function closure(FunctionLike $closure, string $file, string $class = ''): array
     {
-        $this->reset('', $file);
+        $this->reset($class, $file);
+        // Written inside a class, the closure sees its `$this`.
+        $this->properties = $class === '' ? [] : $this->propertiesOf($class);
         $this->body($closure);
 
         return $this->findings;
     }
 
-    /** @return array{file: string, node: Stmt\ClassMethod}|null the method, own or inherited */
+    /** @return array{file: string, node: Stmt\ClassMethod}|null the method, own, from a trait or inherited */
     public function find(string $class, string $method): ?array
     {
         for ($depth = 0; $depth < 6; $depth++) {
@@ -113,6 +115,14 @@ final class MethodAnalyzer
             $node = $found['node']->getMethod($method);
             if ($node !== null) {
                 return ['file' => $found['file'], 'node' => $node];
+            }
+            foreach ($found['node']->getTraitUses() as $use) {
+                foreach ($use->traits as $trait) {
+                    $declared = $this->locator->declaration($trait->toString());
+                    if (($node = $declared['node'] ?? null) !== null && ($node = $node->getMethod($method)) !== null) {
+                        return ['file' => $declared['file'], 'node' => $node];
+                    }
+                }
             }
             if (! $found['node'] instanceof Stmt\Class_ || $found['node']->extends === null) {
                 return null;

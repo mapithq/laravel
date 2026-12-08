@@ -25,6 +25,9 @@ enum EdgeType: string
     case Schedules = 'schedules';
     case Governs = 'governs';
     case RequestsExternal = 'requests_external';
+    case Registers = 'registers';
+    case Manages = 'manages';
+    case Triggers = 'triggers';
 
     /** @return list<NodeType> */
     public function allowedFrom(): array
@@ -47,6 +50,9 @@ enum EdgeType: string
             self::Schedules => [NodeType::Scheduler],
             self::Governs => [NodeType::Policy],
             self::References => [NodeType::Table],
+            self::Registers => [NodeType::Panel, NodeType::Resource],
+            self::Manages => [NodeType::Resource],
+            self::Triggers => [NodeType::UiElement],
         };
     }
 
@@ -69,6 +75,9 @@ enum EdgeType: string
             self::Schedules => [NodeType::Job, NodeType::Command],
             self::Listens => [NodeType::Event],
             self::RequestsExternal => [NodeType::ExternalApi],
+            self::Registers => [NodeType::Resource, NodeType::Page],
+            self::Manages => [NodeType::Model],
+            self::Triggers => [NodeType::ControllerAction],
         };
     }
 }

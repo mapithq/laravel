@@ -75,6 +75,17 @@ files, it never boots or executes the scanned app. See
 `tests/ArchTest.php` enforces that classes in `Extractors` implement `Extractor` and that
 `Detect` / `Support` use no Laravel facades or contracts.
 
+## Filament adapter (`src/Extractors/FilamentExtractor.php`, `src/Filament`)
+
+Runs when `filament/filament` 3 or later is required (ADR 0024).
+
+| Class | Role |
+|---|---|
+| `Filament\PanelReader` | Panels from each `PanelProvider::panel()` chain, with discovered resources and pages. |
+| `Filament\ResourceReader` | Model, slug, `getPages()`, `canX()` overrides. |
+| `Filament\SchemaReader` | Fields, columns, filters and actions, following the app's own helpers. |
+| `Livewire\ComponentActions` | Turns a component method or closure into a followed `controller_action`; not Filament-specific. |
+
 ## Route extractor (`src/Extractors/RouteExtractor.php`, `src/Routes`)
 
 Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
