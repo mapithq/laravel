@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Changed
+- The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
+
 ### Added
 - `composer docs:reference` exports node types, edge types, CLI options and the schema version to `docs/reference/*.json` for the docs site (ADR 0020).
 - Events and listeners, jobs, notifications, mailables and scheduled tasks are mapped (ADR 0019); new node types `notification`, `mailable`, `command`, `scheduler` and edge `schedules`.

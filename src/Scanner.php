@@ -109,7 +109,7 @@ final class Scanner
 
     private function version(): string
     {
-        $package = 'abdullahdheir/mapit';
+        $package = 'mapithq/laravel';
 
         return InstalledVersions::isInstalled($package) ? (InstalledVersions::getPrettyVersion($package) ?? 'dev') : 'dev';
     }

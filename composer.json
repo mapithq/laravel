@@ -1,12 +1,12 @@
 {
-    "name": "abdullahdheir/mapit",
+    "name": "mapithq/laravel",
     "description": "Zero-config living map of your Laravel app",
     "keywords": [
-        "abdullahdheir",
+        "mapithq",
         "laravel",
         "mapit"
     ],
-    "homepage": "https://github.com/abdullahdheir/mapit",
+    "homepage": "https://github.com/mapithq/laravel",
     "license": "MIT",
     "authors": [
         {
