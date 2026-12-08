@@ -28,8 +28,8 @@ use Throwable;
  * `routes/*.php`; both produce the same `RouteDefinition`s, so the graph does not
  * depend on which source was used.
  *
- * Nodes: `route`, `controller_action`, `middleware`.
- * Edges: `handled_by` (route -> controller_action), `protected_by` (route -> middleware).
+ * Nodes: `route`, `controller_action`, `middleware`, `page`.
+ * Edges: `renders` (route -> page), `handled_by` (route -> controller_action), `protected_by` (route -> middleware).
  */
 final class RouteExtractor implements Extractor
 {
@@ -137,6 +137,8 @@ final class RouteExtractor implements Extractor
 
         if ($action->isView()) {
             $this->addView($route, $routeEvidence, $graph);
+        } elseif ($action->isComponent()) {
+            $this->addComponent($route, $routeEvidence, $locator, $files, $graph);
         } else {
             $this->addAction($route, $routeEvidence, $locator, $files, $graph);
         }
@@ -158,6 +160,25 @@ final class RouteExtractor implements Extractor
 
         $graph->addNode(new Node($page, NodeType::Page, $route->action->target, null, null, [], Confidence::Certain, [$evidence]));
         $graph->addEdge(new Edge($route->id(), $page, EdgeType::Renders, Confidence::Certain, [$evidence], ['via' => 'Route::view']));
+    }
+
+    /** A full-page component is the page itself: no controller_action. */
+    private function addComponent(RouteDefinition $route, Evidence $routeEvidence, ClassLocator $locator, ProjectFiles $files, Graph $graph): void
+    {
+        $class = $route->action->class;
+        $declared = $route->vendor ? null : $locator->declaration($class);
+        $file = $declared['file'] ?? null;
+        $line = $declared === null ? null : $declared['node']->name->getStartLine();
+        $evidence = [$routeEvidence];
+        if ($file !== null) {
+            array_unshift($evidence, new Evidence($file, $line, self::NAME, $this->sourceLine($files, $file, $line)));
+        }
+
+        $page = "page:livewire::{$class}";
+        $meta = ['livewire' => true, 'class' => $class]
+            + ($route->vendor ? array_filter(['vendor' => true, 'package' => $route->package]) : []);
+        $graph->addNode(new Node($page, NodeType::Page, substr(strrchr('\\'.$class, '\\'), 1), $file, $line, $meta, Confidence::Certain, $evidence));
+        $graph->addEdge(new Edge($route->id(), $page, EdgeType::Renders, Confidence::Certain, [$routeEvidence], ['via' => 'livewire']));
     }
 
     /**

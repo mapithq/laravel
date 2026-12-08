@@ -86,7 +86,7 @@ Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
 | `Routes\StaticRouteReader` | AST fallback: `withRouting()` entry files, `Route::` chains, groups, `resource` / `resources` / `singleton`, `view`, `redirect`, `require`d route files. Skips what it cannot read. |
 | `Routes\RuntimeRouteReader` | Reads `Router::getRoutes()` plus Reflection for action locations; keeps vendor routes with `meta.vendor` / `meta.package`; takes definition lines from the static match. |
 | `Routes\ClassLocator` | FQCN and method to declaring file and line via the app's PSR-4 map, following `extends`. |
-| `RouteDefinition`, `RouteAction`, `MiddlewareUse` | Plain values shared by both readers. |
+| `RouteDefinition`, `RouteAction`, `MiddlewareUse` | Plain values shared by both readers. A class-only action that is a Livewire component is a `component` action: the route renders its page (ADR 0023). |
 
 `tests/Support/ExpectedGraph.php` parses a fixture's `EXPECTED.md` and prints a
 missing/extra diff; `shop` and `routing` fixtures are scored with it.

@@ -157,7 +157,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 
 | Type | Key | Example |
 |---|---|---|
-| `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
+| `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
 | `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
@@ -184,6 +184,13 @@ listeners), `call_sites` (distinct lines that call it) and, when `config/service
 service, `config_keys` (names only) and `host` (only from a plain string). A `requests_external`
 edge may carry `http_method`, `url` (a literal), `config_key`, `disk` or `via: sdk`.
 `env()` values are never read.
+
+### Livewire pages
+
+A route whose action is a Livewire component has no `controller_action`: it
+`renders` `page:livewire::<FQCN>`, defined at the class (`meta.livewire`, `meta.class`;
+`meta.vendor` and `meta.package` and no file for a package's component). `livewire`
+is a reserved view namespace, like `component`.
 
 ### Inline component pages
 
@@ -218,7 +225,7 @@ Use `from`, `to` and `type`.
 |---|---|---|---|
 | `contains` | page | ui_element | The view contains the element. |
 | `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
-| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`). |
+| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`). |
 | `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
 | `submits_to` | ui_element | route | Form action. |
 | `handled_by` | route | controller_action | |

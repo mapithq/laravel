@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Routes;
 
+use AbdullahDheir\Mapit\Controllers\ClassKinds;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Throwable;
 
@@ -19,7 +20,7 @@ final class RouteSource
     public static function definitions(ProjectFiles $files, ?RuntimeRouteReader $runtime = null, ?string &$fallback = null): array
     {
         $fallback = $runtime === null ? 'No booted application to read a router from.' : null;
-        $definitions = (new StaticRouteReader($runtime?->anyVerbs()))->read($files);
+        $definitions = self::components((new StaticRouteReader($runtime?->anyVerbs()))->read($files), $files);
 
         if ($runtime !== null) {
             try {
@@ -31,6 +32,25 @@ final class RouteSource
         }
 
         return $definitions;
+    }
+
+    /**
+     * The route file only names a class; whether it is a component is in its declaration.
+     *
+     * @param  list<RouteDefinition>  $definitions
+     * @return list<RouteDefinition>
+     */
+    private static function components(array $definitions, ProjectFiles $files): array
+    {
+        $kinds = new ClassKinds(new ClassLocator($files), $files);
+
+        return array_map(static function (RouteDefinition $route) use ($kinds): RouteDefinition {
+            $action = $route->action;
+
+            return $action->kind === 'controller' && $action->method === '__invoke' && $kinds->of($action->class) === ClassKinds::LIVEWIRE
+                ? $route->with($route->file, $route->line, action: RouteAction::component($action->class, $action->file, $action->line))
+                : $route;
+        }, $definitions);
     }
 
     /** One line for the graph's metadata, which must never carry absolute paths. */

@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+- Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).
+
 ### Changed
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
 

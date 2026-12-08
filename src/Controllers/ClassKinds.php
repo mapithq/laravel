@@ -32,6 +32,9 @@ final class ClassKinds
 
     public const CONTRACT = 'interface';
 
+    /** A Livewire component, Filament pages included. */
+    public const LIVEWIRE = 'livewire';
+
     /** Resources, listeners, controllers, policies, enums, ...: never a service. */
     public const OTHER = 'other';
 
@@ -104,6 +107,9 @@ final class ClassKinds
         if (in_array($short, ['Model', 'Pivot', 'MorphPivot', 'Authenticatable'], true)
             || in_array($external, ['Illuminate\Foundation\Auth\User', 'Illuminate\Notifications\DatabaseNotification'], true)) {
             return self::MODEL;
+        }
+        if ($external !== null && preg_match('/^(Livewire\\\\(Volt\\\\)?Component$|Filament\\\\(Resources\\\\)?Pages\\\\)/', $external)) {
+            return self::LIVEWIRE;
         }
         if ($external === 'Illuminate\Notifications\Notification') {
             return self::NOTIFICATION;
