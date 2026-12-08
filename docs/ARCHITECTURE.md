@@ -95,6 +95,9 @@ missing/extra diff; `shop` and `routing` fixtures are scored with it.
 `bootstrap/app.php` or `app/Http/Kernel.php`; `RouteExtractor` puts the class,
 source and group members on the `middleware` nodes.
 
+`Middleware\AccessRules` (ADR 0015) reads what each middleware demands (login,
+roles, permissions, abilities) into route `meta.access`.
+
 ## Controller extractor (`src/Extractors/ControllerExtractor.php`, `src/Controllers`)
 
 Reads each routed action's body and follows the services it calls, up to

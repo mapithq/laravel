@@ -68,6 +68,16 @@ recorded on the edge (see [section 9](#9-tracing-method-aware)).
 | `members` | Of a group, in order: `{middleware, parameters}`. |
 | `partial` | `true` when a member was not a literal and is missing. |
 
+**`route` access meta** (absent when no middleware demands anything):
+
+| Key | Notes |
+|---|---|
+| `access` | `{middleware, mode, roles, abilities, confidence, via, subject?, guard?}` per rule. `mode`: `auth`, `guest`, `can`, `role`, `permission`, `role_or_permission`. All rules apply; names within one are alternatives. |
+| `roles`, `abilities` | Sorted names from the `certain` rules. |
+
+A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
+`meta.access_via` for what that middleware demands.
+
 **`form_request` meta** (from the class declaration):
 
 | Key | Notes |

@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Extractors;
 
+use AbdullahDheir\Mapit\Controllers\ClassKinds;
 use AbdullahDheir\Mapit\Detect\Stack;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Edge;
@@ -10,6 +11,7 @@ use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Middleware\AccessRules;
 use AbdullahDheir\Mapit\Middleware\MiddlewareRegistry;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
 use AbdullahDheir\Mapit\Routes\MiddlewareUse;
@@ -59,10 +61,12 @@ final class RouteExtractor implements Extractor
 
         $locator = new ClassLocator($files);
         $registry = new MiddlewareRegistry($files);
+        $rules = new AccessRules($registry, $locator);
+        $kinds = new ClassKinds($locator, $files);
         $redirects = [];
         $byUri = [];
         foreach ($definitions as $definition) {
-            $evidence = $this->add($definition, $locator, $registry, $files, $graph);
+            $evidence = $this->add($definition, $locator, $registry, $rules, $kinds, $files, $graph);
             if ($evidence === null) {
                 continue;
             }
@@ -81,7 +85,7 @@ final class RouteExtractor implements Extractor
     }
 
     /** @return Evidence|null the route's evidence, or null when the route had nothing to cite and was skipped */
-    private function add(RouteDefinition $route, ClassLocator $locator, MiddlewareRegistry $registry, ProjectFiles $files, Graph $graph): ?Evidence
+    private function add(RouteDefinition $route, ClassLocator $locator, MiddlewareRegistry $registry, AccessRules $rules, ClassKinds $kinds, ProjectFiles $files, Graph $graph): ?Evidence
     {
         $evidence = $this->evidence($route->file, $route->line, $route->snippet);
         $routeEvidence = $evidence ?? $this->actionEvidence($route);
@@ -90,6 +94,17 @@ final class RouteExtractor implements Extractor
         }
 
         $action = $route->action;
+        $access = [];
+        foreach ($route->middleware as $position => $use) {
+            $name = preg_replace('/^middleware:(group:)?/', '', $use->id);
+            $access[$position] = array_map(
+                static fn (array $rule): array => $use->inferred ? [...$rule, 'confidence' => 'inferred'] : $rule,
+                $rules->for($name, $use->parameters),
+            );
+        }
+        $flat = array_merge([], ...$access);
+        $certain = array_filter($flat, static fn (array $rule): bool => $rule['confidence'] === 'certain');
+
         $meta = array_filter([
             'methods' => $route->methods,
             'uri' => $route->uri,
@@ -100,7 +115,19 @@ final class RouteExtractor implements Extractor
             'status' => $action->isRedirect() ? $action->status : null,
             'vendor' => $route->vendor ? true : null,
             'package' => $route->package,
-        ], static fn ($v): bool => $v !== null);
+            'roles' => $this->values($certain, 'roles', 'role'),
+            'abilities' => $this->values($certain, 'abilities', 'permission', 'can'),
+        ], static fn ($v): bool => $v !== null && $v !== []);
+
+        $listed = [];
+        foreach ($access as $position => $own) {
+            foreach ($own as $rule) {
+                $listed[] = ['middleware' => $this->middlewareId($route->middleware[$position], $registry), ...$rule];
+            }
+        }
+        if ($listed !== []) {
+            $meta['access'] = $listed;
+        }
 
         $graph->addNode(new Node(
             $route->id(), NodeType::Route, implode('|', $route->methods).' '.$route->uri,
@@ -115,7 +142,10 @@ final class RouteExtractor implements Extractor
         }
 
         foreach ($route->middleware as $position => $use) {
-            $this->addMiddleware($route, $use, $position, $locator, $registry, $files, $graph);
+            $this->addMiddleware($route, $use, $position, $access[$position], $locator, $registry, $files, $graph);
+            foreach ($access[$position] as $rule) {
+                $this->addPolicy($route, $use, $rule, $locator, $kinds, $graph);
+            }
         }
 
         return $routeEvidence;
@@ -215,19 +245,20 @@ final class RouteExtractor implements Extractor
         ));
     }
 
-    private function addMiddleware(RouteDefinition $route, MiddlewareUse $use, int $position, ClassLocator $locator, MiddlewareRegistry $registry, ProjectFiles $files, Graph $graph): void
+    private function addMiddleware(RouteDefinition $route, MiddlewareUse $use, int $position, array $access, ClassLocator $locator, MiddlewareRegistry $registry, ProjectFiles $files, Graph $graph): void
     {
         $evidence = new Evidence($use->file, $use->line, self::NAME, $use->snippet);
         $confidence = $use->inferred ? Confidence::Inferred : Confidence::Certain;
         $label = substr($use->id, strlen('middleware:'));
         $name = str_starts_with($label, 'group:') ? substr($label, 6) : $label;
+        $id = $this->middlewareId($use, $registry);
+        $label = substr($id, strlen('middleware:'));
 
         $meta = [];
         $found = [$evidence];
         $file = $line = null;
         $group = $registry->group($name);
-        if ($group !== null || $name !== $label) {
-            $label = "group:{$name}";
+        if (str_starts_with($label, 'group:')) {
             $meta = ['group' => $name];
             if ($group !== null) {
                 $meta['members'] = $group['members'];
@@ -250,11 +281,72 @@ final class RouteExtractor implements Extractor
             }
         }
 
-        $id = "middleware:{$label}";
         $graph->addNode(new Node($id, NodeType::Middleware, $label, $file, $line, $meta, $confidence, $found));
         $graph->addEdge(new Edge(
             $route->id(), $id, EdgeType::ProtectedBy, $confidence, [$evidence],
-            ['parameters' => $use->parameters, 'position' => $position],
+            array_filter([
+                'roles' => $this->values($access, 'roles', 'role', 'role_or_permission'),
+                'abilities' => $this->values($access, 'abilities', 'permission', 'role_or_permission', 'can'),
+                'access_via' => implode(',', array_unique(array_column($access, 'via'))),
+            ]) + ['parameters' => $use->parameters, 'position' => $position],
+        ));
+    }
+
+    private function middlewareId(MiddlewareUse $use, MiddlewareRegistry $registry): string
+    {
+        $name = preg_replace('/^middleware:(group:)?/', '', $use->id);
+
+        return $registry->group($name) === null ? $use->id : "middleware:group:{$name}";
+    }
+
+    /**
+     * The distinct names of one kind across the rules of the given modes.
+     *
+     * @return list<string>
+     */
+    private function values(array $rules, string $key, string ...$modes): array
+    {
+        $values = [];
+        foreach ($rules as $rule) {
+            if (in_array($rule['mode'], $modes, true)) {
+                $values = [...$values, ...$rule[$key]];
+            }
+        }
+        $values = array_values(array_unique($values));
+        sort($values, SORT_STRING);
+
+        return $values;
+    }
+
+    /**
+     * `can:update,post`: authorized by the model's policy. A model named by class is
+     * explicit; one guessed from the parameter name is `inferred`.
+     */
+    private function addPolicy(RouteDefinition $route, MiddlewareUse $use, array $rule, ClassLocator $locator, ClassKinds $kinds, Graph $graph): void
+    {
+        if ($rule['mode'] !== 'can' || ! isset($rule['subject'])) {
+            return;
+        }
+        $guessed = ! str_contains($rule['subject'], '\\');
+        $model = $guessed ? 'App\\Models\\'.ucfirst($rule['subject']) : $rule['subject'];
+        $policy = $locator->declaration($model) === null ? null : $kinds->policyFor($model);
+        if ($policy === null) {
+            return;
+        }
+
+        $class = $policy['class'];
+        $declared = $locator->declaration($class);
+        $evidence = new Evidence($use->file, $use->line, self::NAME, $use->snippet);
+        $confidence = $guessed || $use->inferred ? Confidence::Inferred : Confidence::Certain;
+
+        $graph->addNode(new Node(
+            "policy:{$class}", NodeType::Policy, substr(strrchr('\\'.$class, '\\'), 1),
+            $declared['file'] ?? null, $declared === null ? null : $declared['node']->name->getStartLine(),
+            [], $confidence, [$evidence],
+        ));
+        $graph->addEdge(new Edge(
+            $route->id(), "policy:{$class}", EdgeType::AuthorizedBy, $confidence, [$evidence],
+            ['ability' => $rule['abilities'][0], 'via' => $guessed ? 'variable-name' : $policy['via']],
         ));
     }
 
