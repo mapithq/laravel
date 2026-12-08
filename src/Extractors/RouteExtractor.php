@@ -10,6 +10,7 @@ use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Middleware\MiddlewareRegistry;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
 use AbdullahDheir\Mapit\Routes\MiddlewareUse;
 use AbdullahDheir\Mapit\Routes\RouteDefinition;
@@ -57,10 +58,11 @@ final class RouteExtractor implements Extractor
         $definitions = RouteSource::definitions($files, $this->runtime, $this->fallbackReason);
 
         $locator = new ClassLocator($files);
+        $registry = new MiddlewareRegistry($files);
         $redirects = [];
         $byUri = [];
         foreach ($definitions as $definition) {
-            $evidence = $this->add($definition, $locator, $files, $graph);
+            $evidence = $this->add($definition, $locator, $registry, $files, $graph);
             if ($evidence === null) {
                 continue;
             }
@@ -79,7 +81,7 @@ final class RouteExtractor implements Extractor
     }
 
     /** @return Evidence|null the route's evidence, or null when the route had nothing to cite and was skipped */
-    private function add(RouteDefinition $route, ClassLocator $locator, ProjectFiles $files, Graph $graph): ?Evidence
+    private function add(RouteDefinition $route, ClassLocator $locator, MiddlewareRegistry $registry, ProjectFiles $files, Graph $graph): ?Evidence
     {
         $evidence = $this->evidence($route->file, $route->line, $route->snippet);
         $routeEvidence = $evidence ?? $this->actionEvidence($route);
@@ -113,7 +115,7 @@ final class RouteExtractor implements Extractor
         }
 
         foreach ($route->middleware as $position => $use) {
-            $this->addMiddleware($route, $use, $position, $graph);
+            $this->addMiddleware($route, $use, $position, $locator, $registry, $files, $graph);
         }
 
         return $routeEvidence;
@@ -213,19 +215,45 @@ final class RouteExtractor implements Extractor
         ));
     }
 
-    private function addMiddleware(RouteDefinition $route, MiddlewareUse $use, int $position, Graph $graph): void
+    private function addMiddleware(RouteDefinition $route, MiddlewareUse $use, int $position, ClassLocator $locator, MiddlewareRegistry $registry, ProjectFiles $files, Graph $graph): void
     {
         $evidence = new Evidence($use->file, $use->line, self::NAME, $use->snippet);
         $confidence = $use->inferred ? Confidence::Inferred : Confidence::Certain;
         $label = substr($use->id, strlen('middleware:'));
+        $name = str_starts_with($label, 'group:') ? substr($label, 6) : $label;
 
-        $graph->addNode(new Node(
-            $use->id, NodeType::Middleware, $label, null, null,
-            str_starts_with($label, 'group:') ? ['group' => substr($label, 6)] : [],
-            $confidence, [$evidence],
-        ));
+        $meta = [];
+        $found = [$evidence];
+        $file = $line = null;
+        $group = $registry->group($name);
+        if ($group !== null || $name !== $label) {
+            $label = "group:{$name}";
+            $meta = ['group' => $name];
+            if ($group !== null) {
+                $meta['members'] = $group['members'];
+                if ($group['partial']) {
+                    $meta['partial'] = true;
+                }
+                if ($group['file'] !== null) {
+                    $found[] = new Evidence($group['file'], $group['line'], self::NAME, $this->sourceLine($files, $group['file'], $group['line']));
+                }
+            }
+        } elseif (($resolved = $registry->resolve($name)) !== null) {
+            $meta = ['class' => $resolved['class'], 'via' => $resolved['via']];
+            if ($resolved['file'] !== null) {
+                $found[] = new Evidence($resolved['file'], $resolved['line'], self::NAME, $this->sourceLine($files, $resolved['file'], $resolved['line']));
+            }
+            $declared = $locator->declaration($resolved['class']);
+            if ($declared !== null) {
+                ['file' => $file, 'node' => $node] = $declared;
+                $line = $node->getStartLine();
+            }
+        }
+
+        $id = "middleware:{$label}";
+        $graph->addNode(new Node($id, NodeType::Middleware, $label, $file, $line, $meta, $confidence, $found));
         $graph->addEdge(new Edge(
-            $route->id(), $use->id, EdgeType::ProtectedBy, $confidence, [$evidence],
+            $route->id(), $id, EdgeType::ProtectedBy, $confidence, [$evidence],
             ['parameters' => $use->parameters, 'position' => $position],
         ));
     }
