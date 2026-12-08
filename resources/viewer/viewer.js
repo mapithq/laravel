@@ -103,24 +103,28 @@ function reachCount(step) {
 
 /* ---------- view as role (static and approximate) ---------- */
 const GUEST = 'guest';
-const rulesOf = n => (n.meta.access || []).filter(r => r.confidence === 'certain');
-function allowed(route, role) {
-  return rulesOf(route).every(rule => {
-    if (rule.mode === 'guest') return role === GUEST;
-    if (role === GUEST) return !['auth', 'role', 'permission', 'role_or_permission'].includes(rule.mode);
-    // Which permissions a role holds lives in the database, so only role lists can exclude it.
-    return rule.mode !== 'role' || rule.roles.includes(role);
-  });
+const rulesOf = item => (item.meta.access || []).filter(r => r.confidence === 'certain');
+function passes(rule, role) {
+  if (rule.mode === 'guest') return role === GUEST;
+  // A guest has no role, so a negated condition holds for them.
+  if (role === GUEST) return rule.negated || !['auth', 'role', 'permission', 'role_or_permission'].includes(rule.mode);
+  // Which permissions a role holds lives in the database, so only role lists can exclude it.
+  if (rule.mode !== 'role') return true;
+  const has = rule.match === 'all' ? rule.roles.every(r => r === role) : rule.roles.includes(role);
+  return rule.negated ? !has : has;
 }
+/* A route, a view element or an include edge. */
+const allowed = (item, role) => rulesOf(item).every(rule => passes(rule, role));
 
 /* Everything the given routes lead to over certain edges. Another route is never entered: it is judged on its own. */
-function reach(routes) {
+function reach(routes, role) {
   const certainOnly = state.certainOnly;
   state.certainOnly = true;
   const ids = new Set(routes.map(r => r.id)), seen = new Set(), queue = routes.map(r => start(r.id));
   while (queue.length) {
     for (const c of rawChildren(queue.pop())) {
       if (c.edge.type === 'relates_to' || nodes.get(c.id).type === 'route' || seen.has(keyOf(c))) continue;
+      if (role && !(allowed(c.edge, role) && allowed(nodes.get(c.id), role))) continue;
       seen.add(keyOf(c));
       ids.add(c.id);
       // A rendered view belongs to the chain here, so its contents count.
@@ -135,10 +139,11 @@ function reach(routes) {
 function dimmedFor(role) {
   if (!role) return new Set();
   const routes = data.nodes.filter(n => n.type === 'route');
-  const open = reach(routes.filter(r => allowed(r, role)));
+  const open = reach(routes.filter(r => allowed(r, role)), role);
   const result = new Set([...reach(routes)].filter(id => !open.has(id)));
   for (const n of data.nodes) {
     if (n.type !== 'ui_element') continue;
+    if (!allowed(n, role)) result.add(n.id);
     const targets = (out.get(n.id) || []).filter(e => (e.type === 'navigates_to' || e.type === 'submits_to') && e.confidence === 'certain');
     if (targets.length && targets.every(e => !allowed(nodes.get(e.to), role))) result.add(n.id);
   }
@@ -381,7 +386,7 @@ function metaSections(n) {
   const keys = take('foreign_keys');
   if (keys && keys.length) parts.push(...section('Foreign keys', grid(['Column', 'References', 'On delete'], keys.map(k => [k.column, k.references, k.on_delete || '']))));
   const access = take('access');
-  if (access) parts.push(...section('Access', grid(['Mode', 'Needs one of', 'Confidence'], access.map(r => [r.mode, [...new Set([...r.roles, ...r.abilities])].join(', '), r.confidence]))));
+  if (access) parts.push(...section('Access', grid(['Mode', 'Needs one of', 'Confidence'], access.map(r => [(r.negated ? 'not ' : '') + r.mode + (r.match === 'all' ? ' (all)' : ''), [...new Set([...r.roles, ...r.abilities])].join(', '), r.confidence]))));
   if (n.type === 'policy') {
     const abilities = take('abilities');
     if (abilities) parts.push(...section('Abilities', el('ul', {}, abilities.map(a => el('li', {}, el('code', {}, a.name), ' ', location_(a))))));
@@ -510,7 +515,7 @@ $('depth').addEventListener('input', e => {
 });
 $('trace').addEventListener('click', () => { state.trace = runTrace(state.selected); renderSteps(); renderGraph(); });
 
-const roles = [...new Set(data.nodes.filter(n => n.type === 'route').flatMap(n => n.meta.roles || []))].sort();
+const roles = [...new Set([...data.nodes, ...data.edges].flatMap(item => rulesOf(item).filter(r => r.mode === 'role').flatMap(r => r.roles)))].sort();
 if (roles.length) {
   $('role-pick').hidden = false;
   $('role').append(...[GUEST, ...roles.filter(r => r !== GUEST)].map(r => el('option', { value: r }, r)));

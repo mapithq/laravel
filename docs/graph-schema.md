@@ -81,6 +81,11 @@ A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 **`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
 when a `before()` method can bypass them.
 
+**`ui_element` and `includes` access:** `meta.access` lists the Spatie Blade
+conditions around the element or include, in the route shape plus `match`
+(`any` or `all`) and `negated: true`. An `includes` edge has it only when every
+include of that view on the page has the same conditions.
+
 **`form_request` meta** (from the class declaration):
 
 | Key | Notes |
