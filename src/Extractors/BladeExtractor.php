@@ -5,6 +5,7 @@ namespace AbdullahDheir\Mapit\Extractors;
 use AbdullahDheir\Mapit\Blade\AppUrl;
 use AbdullahDheir\Mapit\Blade\BladeSource;
 use AbdullahDheir\Mapit\Blade\ClassComponents;
+use AbdullahDheir\Mapit\Blade\RoleDirectives;
 use AbdullahDheir\Mapit\Blade\Target;
 use AbdullahDheir\Mapit\Blade\TargetParser;
 use AbdullahDheir\Mapit\Blade\ViewElement;
@@ -92,7 +93,14 @@ final class BladeExtractor implements Extractor
             Confidence::Certain, [$this->evidence($scan->source, $file, $start)],
         ));
 
+        // One edge stands for every include of a view, so it is only guarded when they all agree.
+        $access = [];
         foreach ($scan->includes as $include) {
+            $access[$this->includeKey($include)][serialize(RoleDirectives::rules($include['guards']))] = RoleDirectives::rules($include['guards']);
+        }
+        foreach ($scan->includes as $include) {
+            $rules = $access[$this->includeKey($include)];
+            $include['access'] = count($rules) === 1 ? reset($rules) : [];
             $this->includes($page, $file, $scan->source, $include);
         }
 
@@ -108,6 +116,12 @@ final class BladeExtractor implements Extractor
 
             $this->element($seen[$key] > 1 ? "{$key}~{$seen[$key]}" : $key, $view, $file, $scan->source, $element, $target);
         }
+    }
+
+    /** @param  array{view: string, directive: string}  $include */
+    private function includeKey(array $include): string
+    {
+        return $include['directive'] === 'x' ? "components.{$include['view']}" : $include['view'];
     }
 
     /** @param  array{view: string, directive: string, line: int, guards: list<array<string, mixed>>, optional: bool, inferred: bool}  $include */
@@ -176,6 +190,7 @@ final class BladeExtractor implements Extractor
                 'directive' => $include['directive'],
                 'conditional' => in_array($include['directive'], ['includeWhen', 'includeUnless'], true),
                 'guards' => $include['guards'],
+                'access' => $include['access'] ?? [],
                 'component' => $component,
             ]),
         ));
@@ -184,17 +199,20 @@ final class BladeExtractor implements Extractor
     private function element(string $id, string $view, string $file, BladeSource $source, ViewElement $element, string $target): void
     {
         $evidence = array_map(fn (int $line): Evidence => $this->evidence($source, $file, $line), $element->lines);
+        $roleLines = array_column(array_filter($element->guards, static fn (array $g): bool => isset($g['condition'])), 'line');
+        $proof = [...$evidence, ...array_map(fn (int $line): Evidence => $this->evidence($source, $file, $line), $roleLines)];
         $meta = array_filter([
             ...$element->meta,
             'page' => $view,
             'target_kind' => $element->target?->kind,
             'params' => $element->target?->params,
             'guards' => $element->guards,
+            'access' => RoleDirectives::rules($element->guards),
         ], static fn ($v): bool => $v !== null && $v !== []);
 
         $this->graph->addNode(new Node(
             $id, NodeType::UiElement, $element->label ?? "{$element->kind} {$target}",
-            $file, $element->lines[0], $meta, Confidence::Certain, $evidence,
+            $file, $element->lines[0], $meta, Confidence::Certain, $proof,
         ));
         $this->graph->addEdge(new Edge("page:{$view}", $id, EdgeType::Contains, Confidence::Certain, [$evidence[0]]));
 
@@ -214,6 +232,9 @@ final class BladeExtractor implements Extractor
         }
 
         foreach ($element->guards as $guard) {
+            if (isset($guard['condition'])) {
+                continue; // a role requirement is `meta.access`, there is no node to link
+            }
             $at = $this->evidence($source, $file, $guard['line']);
             in_array($guard['directive'], ['auth', 'guest'], true)
                 ? $this->protectedBy($id, $guard, $at)

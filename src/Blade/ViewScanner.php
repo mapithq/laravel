@@ -62,6 +62,13 @@ final class ViewScanner
         $name = strtolower($token->name);
         $args = Expressions::arguments($token->arguments);
 
+        $role = RoleDirectives::parse($name);
+        if ($role !== null) {
+            $this->role($token, $args, ...$role);
+
+            return;
+        }
+
         match (true) {
             in_array($name, ['can', 'cannot', 'canany'], true) => $this->blocks[] = $this->ability($token, $name, $args),
             in_array($name, ['elsecan', 'elsecannot', 'elsecanany'], true) => $this->replaceBlock($this->ability($token, substr($name, 4), $args)),
@@ -120,6 +127,34 @@ final class ViewScanner
         ], static fn ($v): bool => $v !== null);
     }
 
+    /** @param  list<Expr>  $args */
+    private function role(Token $token, array $args, string $kind, string $condition, bool $negated): void
+    {
+        if ($kind === 'end') {
+            array_pop($this->blocks);
+
+            return;
+        }
+        $frame = array_filter([
+            'directive' => ($negated ? 'unless' : '').$condition,
+            'condition' => $condition,
+            'negated' => $negated ?: null,
+            'line' => $this->source->line($token->offset),
+        ], static fn ($v): bool => $v !== null) + ['values' => RoleDirectives::values($args[0] ?? null)];
+
+        if ($kind === 'else') {
+            // An `@else…` branch also means every earlier condition failed.
+            $previous = array_pop($this->blocks);
+            if ($previous !== null) {
+                $earlier = $previous['earlier'] ?? [];
+                unset($previous['earlier']);
+                $previous['negated'] = ! ($previous['negated'] ?? false);
+                $frame['earlier'] = [...$earlier, $previous];
+            }
+        }
+        $this->blocks[] = $frame;
+    }
+
     /** @param  array<string, mixed>  $frame */
     private function replaceBlock(array $frame): void
     {
@@ -144,7 +179,14 @@ final class ViewScanner
     /** @return list<array<string, mixed>> */
     private function guards(): array
     {
-        return array_values(array_filter($this->blocks));
+        $guards = [];
+        foreach (array_filter($this->blocks) as $frame) {
+            $earlier = $frame['earlier'] ?? [];
+            unset($frame['earlier']);
+            $guards = [...$guards, ...$earlier, $frame];
+        }
+
+        return $guards;
     }
 
     /** @param  list<Expr>  $args */

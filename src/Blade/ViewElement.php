@@ -7,7 +7,7 @@ final readonly class ViewElement
 {
     /**
      * @param  non-empty-list<int>  $lines  evidence lines; the first one is where the element is
-     * @param  list<array<string, mixed>>  $guards  enclosing `@can` / `@auth` blocks
+     * @param  list<array<string, mixed>>  $guards  enclosing `@can` / `@auth` / `@role` blocks
      * @param  array<string, mixed>  $meta
      */
     public function __construct(

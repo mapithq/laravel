@@ -205,6 +205,7 @@ and keeps [accuracy.md](accuracy.md) current.
 
 ## Viewer (`src/Output/HtmlWriter.php`, `resources/viewer`)
 
+`Blade\RoleDirectives` turns Spatie's Blade conditions into `meta.access` (ADR 0018).
 "View as" (ADR 0017) dims what a role cannot reach, from certain rules and edges only.
 
 See [ADR 0013](decisions/0013-html-viewer.md). There is no build step: at scan

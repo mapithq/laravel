@@ -41,7 +41,7 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 | # | Issue | Example | Target |
 |---|---|---|---|
 | P1 | `Gate::define` abilities, `#[UsePolicy]` and `guessPolicyNamesUsing()` are not read. | `Gate::define('admin', …)` | v0.2 |
-| P2 | `@role` / `@hasrole` Blade directives and `$user->hasRole()` checks give no rule, so "View as" does not dim what they hide. | `@role('admin')` | v0.2 |
+| P2 | `$user->hasRole()` and other checks written in PHP or `@if` give no rule, so "View as" does not dim what they hide. | `@if(auth()->user()->hasRole('admin'))` | v0.2 |
 | P3 | Middleware aliases registered by a package provider have no class; `role` is then only `inferred`. | — | v0.2 |
 | P4 | Roles set with `RoleMiddleware::using()`, in controller `middleware()` methods in static scans, or removed with `withoutMiddleware()` from inside a group are not followed. | — | P12 |
 
