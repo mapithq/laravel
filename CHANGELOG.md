@@ -8,6 +8,7 @@ All notable changes to `mapit` will be documented in this file.
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
 
 ### Added
+- External APIs: Guzzle clients, Stripe, Twilio, AWS SDK clients and S3 disks are detected, base URLs are followed through variables, properties and factory methods, and each node lists who uses it and its `config/services.php` keys (ADR 0021). `env()` values are never read.
 - `composer docs:reference` exports node types, edge types, CLI options and the schema version to `docs/reference/*.json` for the docs site (ADR 0020).
 - Events and listeners, jobs, notifications, mailables and scheduled tasks are mapped (ADR 0019); new node types `notification`, `mailable`, `command`, `scheduler` and edge `schedules`.
 - Spatie Blade directives (`@role`, `@hasanyrole`, `@haspermission`, …) put a requirement on the elements and includes inside them, and "View as" applies it (ADR 0018).
@@ -17,6 +18,7 @@ All notable changes to `mapit` will be documented in this file.
 - Middleware aliases and groups are resolved to classes (ADR 0014); `middleware` nodes carry `class`, `via` and group `members`.
 
 ### Changed
+- `config('services.<name>.…')` targets are now `external_api:service:<name>` (was `external_api:config:<key>`).
 - Viewer: middleware shows as badges on the nodes it protects instead of as graph neighbors; a node with more than 40 direct neighbors is shown as a grouped, searchable list with "Draw anyway".
 
 ### Fixed

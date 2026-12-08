@@ -16,6 +16,7 @@ use AbdullahDheir\Mapit\Extractors\PolicyExtractor;
 use AbdullahDheir\Mapit\Extractors\RouteExtractor;
 use AbdullahDheir\Mapit\Extractors\ScheduleExtractor;
 use AbdullahDheir\Mapit\Graph\Graph;
+use AbdullahDheir\Mapit\Resolve\ExternalUsage;
 use AbdullahDheir\Mapit\Resolve\Resolver;
 use AbdullahDheir\Mapit\Resolve\UnresolvedReference;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
@@ -88,6 +89,7 @@ final class Scanner
             }
         }
         $resolved = $this->resolver->resolve($graph, $files);
+        (new ExternalUsage)->apply($resolved->graph, $files);
         sort($ran, SORT_STRING);
 
         return new ScanResult($resolved->graph, [

@@ -166,7 +166,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 | `scheduler` | Always `schedule`: one root. | `scheduler:schedule` |
 | `table` | Table name. `<connection>.<table>` only for a non-default connection. | `table:orders` |
 | `middleware` | The registered alias, else the FQCN. Parameters are stripped (`can:update,post` → `middleware:can`, parameters go on the edge). Groups are `group:<name>`. | `middleware:auth` |
-| `external_api` | Host when static. Else `config:<key>` or `env:<KEY>` (and the edge is `inferred`). | `external_api:api.stripe.com` |
+| `external_api` | Host when static. `service:<name>` for a known SDK, an S3 disk (`service:aws-s3`) or `config('services.<name>.…')`. Else `config:<key>` or `env:<KEY>`. An edge whose target comes from a config or env key is `inferred`. | `external_api:api.stripe.com`, `external_api:service:stripe` |
 
 Rules for all IDs:
 
@@ -176,6 +176,14 @@ Rules for all IDs:
 4. If a ui_element's target cannot be read statically (a dynamic `{{ $url }}`), the target is `?` (`ui_element:checkout:link:GET:?`) and no navigation edge is emitted. Never invent a target.
 5. **Unresolved references.** An extractor that only knows a name (a Blade file knows `route('orders.store')`, not the method and URI) emits the id `route:?:orders.store`. The resolver rewrites it to the real id. If nothing matches, it stays as a placeholder (see merging). A name submitted with `PUT`, `PATCH` or `DELETE` is `route:?:<METHOD>:<name>`, so routes sharing a name can be told apart. A literal URI is `route:?:<uri>` (`route:?:<METHOD>:<uri>` when not GET) and `action()` is `route:?:action:<FQCN>@<method>`.
 6. A `livewire` ui_element's method is `POST` and its target is the component method (`ui_element:posts:livewire:POST:save`).
+
+### External API meta
+
+An `external_api` node has `used_by` (ids of the entry points that reach it: actions, jobs,
+listeners), `call_sites` (distinct lines that call it) and, when `config/services.php` has the
+service, `config_keys` (names only) and `host` (only from a plain string). A `requests_external`
+edge may carry `http_method`, `url` (a literal), `config_key`, `disk` or `via: sdk`.
+`env()` values are never read.
 
 ### Inline component pages
 

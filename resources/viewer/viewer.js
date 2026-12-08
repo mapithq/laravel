@@ -395,6 +395,12 @@ function metaSections(n) {
   }
   const guards = (out.get(n.id) || []).filter(e => e.type === 'protected_by' && usable(e)).sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0));
   if (guards.length) parts.push(...section('Middleware', el('ul', {}, guards.map(e => el('li', {}, nodeLink(e.to), [].concat(e.meta.parameters || []).length ? el('code', {}, ':' + [].concat(e.meta.parameters).join(',')) : null)))));
+  if (n.type === 'external_api') {
+    const users = take('used_by');
+    if (users) parts.push(...section('Used by', el('ul', {}, users.map(id => el('li', {}, nodeLink(id))))));
+    const configKeys = take('config_keys');
+    if (configKeys) parts.push(...section('Config keys', el('ul', {}, configKeys.map(k => el('li', {}, el('code', {}, k))))));
+  }
   const rest = Object.entries(meta);
   if (rest.length) parts.push(...section('Meta', grid(['Key', 'Value'], rest.map(([k, v]) => [k, text(v)]))));
   return parts;

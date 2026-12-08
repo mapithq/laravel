@@ -97,7 +97,7 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 
 | id | confidence | evidence |
 |---|---|---|
-| `service:App\Services\Publisher\|requests_external\|external_api:config:services.cms.url#publish>` | inferred | `app/Services/Publisher.php:16` |
+| `service:App\Services\Publisher\|requests_external\|external_api:service:cms#publish>` | inferred | `app/Services/Publisher.php:16` |
 | `service:App\Services\Publisher\|requests_external\|external_api:search.example.com#publish>` | certain | `app/Services/Publisher.php:17` |
 | `service:App\Services\Publisher\|requests_external\|external_api:cdn.example.com#publish>` | certain | `app/Services/Publisher.php:18` |
 

@@ -110,6 +110,13 @@ Reads each routed action's body and follows the services it calls, up to
 | `Controllers\ClassKinds` | What a class is, and which policy a model has. |
 | `Controllers\EloquentMethods` | Read and write method names. |
 
+### External APIs (`src/Externals`, `Controllers\ExternalTargets`, `Resolve\ExternalUsage`)
+
+`MethodAnalyzer` recognises `Http` requests, Guzzle clients, the SDKs in `Externals\SdkRegistry`
+and `Storage` disks whose driver is `s3` (`Externals\ServiceConfig`, which parses config files and
+never reads `env()`). `ExternalTargets` turns a URL expression into a host, service or key. After
+linking, `ExternalUsage` writes on each node who reaches it (ADR 0021).
+
 ## FormRequest extractor (`src/Extractors/FormRequestExtractor.php`)
 
 Defines the `form_request` nodes the controller extractor only references: fields,
