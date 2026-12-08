@@ -1,0 +1,210 @@
+[
+    {
+        "type": "contains",
+        "from": [
+            "page"
+        ],
+        "to": [
+            "ui_element"
+        ]
+    },
+    {
+        "type": "includes",
+        "from": [
+            "page"
+        ],
+        "to": [
+            "page"
+        ]
+    },
+    {
+        "type": "renders",
+        "from": [
+            "controller_action",
+            "route"
+        ],
+        "to": [
+            "page"
+        ]
+    },
+    {
+        "type": "navigates_to",
+        "from": [
+            "ui_element",
+            "controller_action",
+            "route"
+        ],
+        "to": [
+            "route"
+        ]
+    },
+    {
+        "type": "submits_to",
+        "from": [
+            "ui_element"
+        ],
+        "to": [
+            "route"
+        ]
+    },
+    {
+        "type": "handled_by",
+        "from": [
+            "route"
+        ],
+        "to": [
+            "controller_action"
+        ]
+    },
+    {
+        "type": "protected_by",
+        "from": [
+            "route",
+            "ui_element"
+        ],
+        "to": [
+            "middleware"
+        ]
+    },
+    {
+        "type": "validated_by",
+        "from": [
+            "controller_action"
+        ],
+        "to": [
+            "form_request"
+        ]
+    },
+    {
+        "type": "authorized_by",
+        "from": [
+            "controller_action",
+            "route",
+            "ui_element"
+        ],
+        "to": [
+            "policy"
+        ]
+    },
+    {
+        "type": "calls",
+        "from": [
+            "controller_action",
+            "service",
+            "listener",
+            "job"
+        ],
+        "to": [
+            "service"
+        ]
+    },
+    {
+        "type": "reads",
+        "from": [
+            "controller_action",
+            "service",
+            "listener",
+            "job"
+        ],
+        "to": [
+            "model",
+            "table"
+        ]
+    },
+    {
+        "type": "writes",
+        "from": [
+            "controller_action",
+            "service",
+            "listener",
+            "job"
+        ],
+        "to": [
+            "model",
+            "table"
+        ]
+    },
+    {
+        "type": "relates_to",
+        "from": [
+            "model"
+        ],
+        "to": [
+            "model"
+        ]
+    },
+    {
+        "type": "maps_to_table",
+        "from": [
+            "model"
+        ],
+        "to": [
+            "table"
+        ]
+    },
+    {
+        "type": "references",
+        "from": [
+            "table"
+        ],
+        "to": [
+            "table"
+        ]
+    },
+    {
+        "type": "dispatches",
+        "from": [
+            "controller_action",
+            "service",
+            "listener",
+            "job",
+            "model"
+        ],
+        "to": [
+            "event",
+            "job",
+            "notification",
+            "mailable"
+        ]
+    },
+    {
+        "type": "listens",
+        "from": [
+            "listener"
+        ],
+        "to": [
+            "event"
+        ]
+    },
+    {
+        "type": "schedules",
+        "from": [
+            "scheduler"
+        ],
+        "to": [
+            "job",
+            "command"
+        ]
+    },
+    {
+        "type": "governs",
+        "from": [
+            "policy"
+        ],
+        "to": [
+            "model"
+        ]
+    },
+    {
+        "type": "requests_external",
+        "from": [
+            "controller_action",
+            "service",
+            "listener",
+            "job"
+        ],
+        "to": [
+            "external_api"
+        ]
+    }
+]

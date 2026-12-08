@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '**.php'
+      - 'docs/reference/**'
       - '.github/workflows/run-tests.yml'
       - 'phpunit.xml.dist'
       - 'composer.json'
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - '**.php'
+      - 'docs/reference/**'
       - '.github/workflows/run-tests.yml'
       - 'phpunit.xml.dist'
       - 'composer.json'
@@ -65,3 +67,10 @@ jobs:
 
       - name: Execute tests
         run: vendor/bin/pest --ci
+
+      - name: Check docs reference is current
+        if: matrix.os == 'ubuntu-latest' && matrix.php == '8.4' && matrix.stability == 'prefer-stable'
+        run: |
+          composer docs:reference
+          git status --porcelain docs/reference
+          test -z "$(git status --porcelain docs/reference)"

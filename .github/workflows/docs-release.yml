@@ -1,0 +1,36 @@
+name: docs-release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-scripts
+
+      - name: Check docs reference is current
+        run: |
+          composer docs:reference
+          test -z "$(git status --porcelain docs/reference)"
+
+      - name: Rebuild the docs site
+        if: env.VERCEL_DEPLOY_HOOK != ''
+        run: curl --fail --silent --show-error --request POST "$VERCEL_DEPLOY_HOOK"

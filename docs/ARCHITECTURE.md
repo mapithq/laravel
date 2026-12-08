@@ -146,6 +146,12 @@ See [ADR 0019](decisions/0019-events-jobs-notifications-scheduler.md).
 | `Controllers\ChainWalker` | Writes an entry point's findings and follows services; shared with `ControllerExtractor`. |
 | `Controllers\QueueMeta` | `queued`, `queue`, `connection`. |
 
+## Docs reference export (`bin/docs-reference.php`)
+
+`composer docs:reference` writes `docs/reference/*.json` (node types, edge types,
+confidence, CLI, schema version) for the docs site. A test and CI keep the committed
+files current ([ADR 0020](decisions/0020-docs-reference-export.md)).
+
 ## Known issues
 
 Gaps found by running on real apps, kept for P12 / v0.2: [known-issues.md](known-issues.md).
