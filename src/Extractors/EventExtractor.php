@@ -60,13 +60,9 @@ final class EventExtractor implements Extractor
         }
 
         // Registrations first: discovery does not repeat what is already written down.
-        $classes = [];
+        // Files are read again in the second pass: holding their ASTs would defeat the cache bound.
         foreach ($paths as $file) {
             foreach ((new NodeFinder)->findInstanceOf($files->stmts($file), Stmt\Class_::class) as $class) {
-                if ($class->namespacedName === null) {
-                    continue;
-                }
-                $classes[] = [$file, $class];
                 if ($class->extends?->toString() === self::PROVIDER) {
                     $this->provider($file, $class);
                 }
@@ -79,16 +75,18 @@ final class EventExtractor implements Extractor
             }
         }
 
-        foreach ($classes as [$file, $class]) {
-            $name = $class->namespacedName->toString();
-            if ($class->isAbstract()) {
-                continue;
-            }
-            if ($this->walker->kinds->of($name) === ClassKinds::EVENT) {
-                $this->event($name, $this->walker->evidence($file, $class->name->getStartLine()));
-            }
-            if (str_contains("\\{$name}", '\\Listeners\\')) {
-                $this->discover($file, $class);
+        foreach ($paths as $file) {
+            foreach ((new NodeFinder)->findInstanceOf($files->stmts($file), Stmt\Class_::class) as $class) {
+                $name = $class->namespacedName?->toString();
+                if ($name === null || $class->isAbstract()) {
+                    continue;
+                }
+                if ($this->walker->kinds->of($name) === ClassKinds::EVENT) {
+                    $this->event($name, $this->walker->evidence($file, $class->name->getStartLine()));
+                }
+                if (str_contains("\\{$name}", '\\Listeners\\')) {
+                    $this->discover($file, $class);
+                }
             }
         }
 
