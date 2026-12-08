@@ -84,4 +84,10 @@ class PostController
     {
         $archiver($post);
     }
+
+    public function activate(\App\Access\ReportRules $rules)
+    {
+        $rules->view();
+        app(\App\Actions\Fees\ActivateFeePolicy::class)->handle();
+    }
 }

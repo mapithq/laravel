@@ -17,8 +17,6 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 | C8 | String and wildcard events (`Event::listen('order.*', …)`) and `Event::subscribe()` give no `listens` edge. | — | v0.2 |
 | C9 | A scheduled command's `handle()` is not analysed, and a mailable's view is not linked. | — | v0.2 |
 
-| C10 | A class whose name ends in `Policy` is never a service, wherever it lives, so calls to it are dropped. | `app(PublishRefundPolicy::class)->handle(...)` | P12 |
-
 ## Filament
 
 | # | Issue | Example | Target |

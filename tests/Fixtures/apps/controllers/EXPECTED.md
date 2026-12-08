@@ -3,7 +3,7 @@
 Hand-written from the source. Covers what `shop` does not: constructor and property
 injection, static / `new` / container calls, an interface dependency, the depth limit
 and a cycle, instance writes, an injected invokable called as `$archiver(...)`, an unknown model method, policies registered with
-`Gate::policy`, a private helper, a closure route and the dynamic code that must be
+`Gate::policy`, an action whose name ends in `Policy`, a private helper, a closure route and the dynamic code that must be
 skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 (schema section 7).
 
@@ -13,6 +13,7 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 
 | id | defined at |
 |---|---|
+| `service:App\Actions\Fees\ActivateFeePolicy` | `app/Actions/Fees/ActivateFeePolicy.php:7` |
 | `service:App\Services\Alpha` | `app/Services/Alpha.php:5` |
 | `service:App\Services\Archiver` | `app/Services/Archiver.php:5` |
 | `service:App\Services\Beta` | `app/Services/Beta.php:5` |
@@ -57,6 +58,8 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 | `controller_action:App\Http\Controllers\PostController@store\|calls\|service:App\Services\Slugger#store>make` | certain | `app/Http/Controllers/PostController.php:42` |
 | `controller_action:App\Http\Controllers\PostController@store\|calls\|service:App\Services\Publisher#store>publish` | certain | `app/Http/Controllers/PostController.php:43` |
 | `controller_action:App\Http\Controllers\PostController@update\|calls\|service:App\Services\Ping#update>send` | certain | `app/Http/Controllers/PostController.php:54` |
+| `controller_action:App\Http\Controllers\PostController@activate\|calls\|service:App\Actions\Fees\ActivateFeePolicy#activate>handle` | certain | `app/Http/Controllers/PostController.php:91` |
+| `service:App\Actions\Fees\ActivateFeePolicy\|calls\|service:App\Services\Gateway#handle>push` | certain | `app/Actions/Fees/ActivateFeePolicy.php:13` |
 | `service:App\Services\Publisher\|calls\|service:App\Services\Gateway#publish>push` | certain | `app/Services/Publisher.php:15` |
 | `service:App\Services\Alpha\|calls\|service:App\Services\Beta#run>run` | certain | `app/Services/Alpha.php:9` |
 | `service:App\Services\Beta\|calls\|service:App\Services\Alpha#run>run` | certain | `app/Services/Beta.php:9` |
@@ -103,6 +106,7 @@ skipped. Only `ControllerExtractor` output is listed. Edge ids are complete
 
 ## Must NOT be emitted
 
+- No `service` for `App\Access\ReportRules`: it is registered with `Gate::policy`. A name ending in `Policy` alone (`ActivateFeePolicy`) does not make a policy.
 - Nothing from `Delta::run` (`Post::truncate`): it is four services deep.
 - Nothing from `$this->untyped->run()`, `$thing->save()`, `redirect()->route($name)` or `view('posts.'.$name)`.
 - No `writes` for `$post->comments()->create()` (a relation, ModelExtractor's job).

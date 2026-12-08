@@ -11,5 +11,6 @@ class AppServiceProvider
     public function boot(): void
     {
         Gate::policy(Post::class, ArticleRules::class);
+        Gate::policy(\App\Models\Report::class, \App\Access\ReportRules::class);
     }
 }

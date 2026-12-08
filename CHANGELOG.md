@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Fixed
+- A class whose name ends in `Policy` (such as an `ActivateFeePolicy` action) was never a service, so calls to it were dropped. Only classes in a `Policies` namespace or registered as a policy are excluded now.
 - Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).
 
 ### Changed

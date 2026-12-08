@@ -12,3 +12,4 @@ Route::get('/sync', function () {
     event(new \App\Events\PostPublished);
 });
 Route::post('/posts/{post}/archive', [PostController::class, 'archive']);
+Route::post('/fees/activate', [PostController::class, 'activate']);
