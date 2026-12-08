@@ -74,6 +74,39 @@ final class TargetParser
     private function expression(string $code): ?Target
     {
         $expr = Expressions::arguments($code)[0] ?? null;
+        if ($expr instanceof Expr\Ternary) {
+            return new Target(Target::DYNAMIC, choices: $this->choices($expr));
+        }
+
+        return $this->call($expr);
+    }
+
+    /**
+     * Which branch runs is unknown, but the ones written out are real destinations.
+     *
+     * @return list<Target>
+     */
+    private function choices(Expr\Ternary $ternary): array
+    {
+        $choices = [];
+        foreach ([$ternary->if, $ternary->else] as $branch) {
+            if ($branch instanceof Expr\Ternary) {
+                array_push($choices, ...$this->choices($branch));
+
+                continue;
+            }
+            $literal = Expressions::string($branch);
+            $target = $literal !== null ? $this->literal($literal) : $this->call($branch);
+            if ($target !== null && $target->kind !== Target::DYNAMIC) {
+                $choices[] = $target;
+            }
+        }
+
+        return $choices;
+    }
+
+    private function call(?Expr $expr): ?Target
+    {
         if (! $expr instanceof Expr\FuncCall || ! $expr->name instanceof Name || $expr->isFirstClassCallable()) {
             return new Target(Target::DYNAMIC);
         }

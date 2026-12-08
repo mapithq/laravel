@@ -37,6 +37,19 @@ it('reads targets', function (string $value, ?string $kind, ?string $target) {
     ['//cdn.test/x', null, null],
 ]);
 
+it('reads the targets written in both branches of a ternary', function (string $value, array $targets) {
+    $parsed = (new TargetParser)->parse($value);
+
+    expect($parsed->kind)->toBe('dynamic')
+        ->and(array_map(fn ($choice) => $choice->value, $parsed->choices))->toBe($targets);
+})->with([
+    ["{{ \$a ? route('a.update', \$a) : route('a.store') }}", ['a.update', 'a.store']],
+    ["{{ isset(\$a) ? route('a.preview', \$a) : '#' }}", ['a.preview']],
+    ["{{ \$a ? '/one' : (\$b ? route('two') : \$c) }}", ['/one', 'two']],
+    ["{{ \$a ?: route('home') }}", ['home']],
+    ['{{ \$a ? \$a->url : \$b }}', []],
+]);
+
 it('reads visible text', function () {
     $labels = new LabelResolver;
 

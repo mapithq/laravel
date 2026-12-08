@@ -31,6 +31,8 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 | # | Issue | Example (lnk-paper) | Target |
 |---|---|---|---|
 | U2 | Livewire is not linked: `wire:click` / `wire:submit` are elements with no edge to the component method, and `<livewire:…>` / `@livewire` do not include the component view. | `ui_element:…:livewire:POST:save` | Livewire adapter |
+| U5 | A query-only link (`?sort=top`) points at the current page but gets no edge. | `public.tags.show` | P12 |
+| U6 | A form with no `action` that JavaScript submits has no edge. | `admin.invite`, `comments-drawer`, `settings.notifications` | v0.2 |
 | U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
 | U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 

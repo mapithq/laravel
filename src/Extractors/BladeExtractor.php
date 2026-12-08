@@ -198,14 +198,18 @@ final class BladeExtractor implements Extractor
         ));
         $this->graph->addEdge(new Edge("page:{$view}", $id, EdgeType::Contains, Confidence::Certain, [$evidence[0]]));
 
-        if ($element->target !== null && $element->target->kind !== Target::DYNAMIC) {
+        $target = $element->target;
+        // A dynamic target has an edge only for what its ternary branches name.
+        $conditional = $target?->kind === Target::DYNAMIC;
+        foreach ($conditional ? $target->choices : array_filter([$target]) as $choice) {
             // The `<form>` line comes before its button in the file.
             $ordered = $evidence;
             usort($ordered, Evidence::compare(...));
+            $confidence = $conditional ? Confidence::Inferred : Confidence::Certain;
             $this->graph->addEdge(new Edge(
-                $id, $this->route($element, $ordered),
+                $id, $this->route($choice, $element->method, $ordered, $confidence),
                 $element->kind === 'link' ? EdgeType::NavigatesTo : EdgeType::SubmitsTo,
-                Confidence::Certain, $ordered,
+                $confidence, $ordered, $conditional ? ['via' => 'ternary'] : [],
             ));
         }
 
@@ -222,20 +226,20 @@ final class BladeExtractor implements Extractor
      *
      * @param  list<Evidence>  $evidence
      */
-    private function route(ViewElement $element, array $evidence): string
+    private function route(Target $target, string $method, array $evidence, Confidence $confidence): string
     {
-        $value = $element->target->value;
-        [$id, $meta] = match ($element->target->kind) {
-            Target::NAME => in_array($element->method, ['GET', 'POST'], true)
+        $value = $target->value;
+        [$id, $meta] = match ($target->kind) {
+            Target::NAME => in_array($method, ['GET', 'POST'], true)
                 ? ["route:?:{$value}", ['name' => $value]]
-                : ["route:?:{$element->method}:{$value}", ['name' => $value, 'method' => $element->method]],
+                : ["route:?:{$method}:{$value}", ['name' => $value, 'method' => $method]],
             Target::ACTION => ["route:?:action:{$value}", ['action' => $value]],
-            default => $element->method === 'GET'
+            default => $method === 'GET'
                 ? ["route:?:{$value}", ['uri' => $value]]
-                : ["route:?:{$element->method}:{$value}", ['uri' => $value, 'method' => $element->method]],
+                : ["route:?:{$method}:{$value}", ['uri' => $value, 'method' => $method]],
         };
 
-        $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, Confidence::Certain, $evidence));
+        $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, $confidence, $evidence));
 
         return $id;
     }
