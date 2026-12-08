@@ -14,3 +14,7 @@ Hand-written. Laravel 11+ registration in `bootstrap/app.php`. Only `middleware`
 | `middleware:App\Http\Middleware\TrackVisit` | `app/Http/Middleware/TrackVisit.php:5` |
 | `middleware:unknown.alias` | — |
 | `middleware:group:web` | — |
+| `middleware:can` | — |
+| `middleware:Spatie\Permission\Middleware\RoleMiddleware` | — |
+| `middleware:Spatie\Permission\Middleware\PermissionMiddleware` | — |
+| `middleware:role` | — |
