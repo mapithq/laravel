@@ -10,4 +10,9 @@ class SystemAlert extends Notification
     {
         return $notifiable->channels();
     }
+
+    public static function forUser(): self
+    {
+        return new self;
+    }
 }

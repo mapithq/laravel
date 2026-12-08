@@ -17,4 +17,9 @@ class InvoicePaid extends Notification implements ShouldQueue
     {
         return ['mail', 'database', SmsChannel::class];
     }
+
+    public static function subject(): string
+    {
+        return 'paid';
+    }
 }

@@ -84,6 +84,7 @@ class) and `ShippingHandlers::helper` (not a `handle*` method). A closure or
 | from | to |
 |---|---|
 | `listener:App\Listeners\SendInvoice` | `notification:App\Notifications\InvoicePaid` |
+| `listener:App\Listeners\GreetUser` | `notification:App\Notifications\SystemAlert` |
 | `listener:App\Support\Welcomer` | `mailable:App\Mail\WelcomeMail` |
 | `listener:closure@app/Providers/AppServiceProvider.php:19` | `notification:App\Notifications\SystemAlert` |
 | `job:App\Jobs\SyncUsers` | `notification:App\Notifications\SystemAlert` |

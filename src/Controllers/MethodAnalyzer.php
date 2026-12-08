@@ -368,10 +368,22 @@ final class MethodAnalyzer
         while ($argument instanceof Expr\MethodCall) {
             $argument = $argument->var; // (new X)->locale('ar')
         }
-        $class = $argument === null ? null : ($this->typeOf($argument)['class'] ?? null);
+        $class = $argument === null ? null : ($this->typeOf($argument)['class'] ?? $this->factoryClass($argument));
         if ($class !== null && $this->kinds->of($class) === $kind) {
             $this->add(EdgeType::Dispatches, $kind, $class, $line, ['via' => $via]);
         }
+    }
+
+    /** `X::paid($order)`, a named constructor: only when its return type says it gives an `X`. */
+    private function factoryClass(Expr $expr): ?string
+    {
+        if (! $expr instanceof Expr\StaticCall || ! $expr->class instanceof Name || ! $expr->name instanceof Identifier) {
+            return null;
+        }
+        $class = $expr->class->toString();
+        $type = $this->find($class, $expr->name->toString())['node']->returnType ?? null;
+
+        return $type instanceof Name && in_array(strtolower($type->toString()), ['self', 'static', strtolower($class)], true) ? $class : null;
     }
 
     private function instanceChain(array $type, array $calls): void
