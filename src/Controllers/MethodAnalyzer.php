@@ -2,6 +2,8 @@
 
 namespace AbdullahDheir\Mapit\Controllers;
 
+use AbdullahDheir\Mapit\Externals\SdkRegistry;
+use AbdullahDheir\Mapit\Externals\ServiceConfig;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
@@ -19,7 +21,8 @@ use PhpParser\Node\Stmt;
  * returned by a query); calls on anything else are skipped. `$this->helper()` is
  * walked as part of the calling method.
  *
- * A type is `['class' => FQCN, 'via' => how it got there]`.
+ * A type is `['class' => FQCN, 'via' => how it got there]`; an HTTP client also keeps its
+ * `base` URL expression and a filesystem its `disk`.
  */
 final class MethodAnalyzer
 {
@@ -32,6 +35,18 @@ final class MethodAnalyzer
     private const NOTIFIES = ['notify', 'notifynow'];
 
     private const MAILS = ['send', 'sendnow', 'queue', 'later'];
+
+    private const PENDING_REQUEST = 'Illuminate\Http\Client\PendingRequest';
+
+    private const HTTP_CLIENTS = [self::PENDING_REQUEST, 'Illuminate\Http\Client\Factory'];
+
+    /** Disk methods that reach the storage service; `url()` and `path()` only build strings. */
+    private const DISK_REQUESTS = [
+        'put', 'putfile', 'putfileas', 'writestream', 'append', 'prepend', 'get', 'json', 'readstream', 'download', 'response',
+        'exists', 'missing', 'fileexists', 'filemissing', 'directoryexists', 'size', 'lastmodified', 'mimetype', 'checksum',
+        'delete', 'copy', 'move', 'files', 'allfiles', 'directories', 'alldirectories', 'makedirectory', 'deletedirectory',
+        'setvisibility', 'getvisibility',
+    ];
 
     private const GATE_CHECKS = ['authorize', 'allows', 'denies', 'check', 'inspect'];
 
@@ -47,11 +62,21 @@ final class MethodAnalyzer
     /** @var array<string, true> helpers already walked */
     private array $helpers = [];
 
+    /** @var array<string, Expr> `$x` or `this->x` => the string or config call it was given */
+    private array $values = [];
+
+    /** @var array<string, true> client factories being typed, against recursion */
+    private array $returning = [];
+
     private string $class = '';
 
     private string $file = '';
 
-    public function __construct(private readonly ClassLocator $locator, private readonly ClassKinds $kinds) {}
+    public function __construct(
+        private readonly ClassLocator $locator,
+        private readonly ClassKinds $kinds,
+        private readonly ServiceConfig $config,
+    ) {}
 
     /** @return list<Finding> empty when the app does not declare the method */
     public function method(string $class, string $method): array
@@ -101,7 +126,7 @@ final class MethodAnalyzer
     private function reset(string $class, string $file): void
     {
         $this->findings = [];
-        $this->locals = $this->properties = $this->helpers = [];
+        $this->locals = $this->properties = $this->helpers = $this->values = [];
         $this->class = $class;
         $this->file = $file;
     }
@@ -139,6 +164,7 @@ final class MethodAnalyzer
         }
         if ($node instanceof Expr\Assign && $node->var instanceof Expr\Variable && is_string($node->var->name)) {
             $this->walk($node->expr);
+            $this->remember($node->var->name, $node->expr);
             $type = $this->typeOf($node->expr);
             if ($type === null) {
                 unset($this->locals[$node->var->name]);
@@ -236,8 +262,36 @@ final class MethodAnalyzer
             $this->staticChain($root->toString(), $calls);
         } elseif ($root instanceof Expr\Variable && $root->name === 'this') {
             $this->thisCall($calls[0]);
+            $this->returnedChain($this->class, $calls);
         } elseif (($type = $this->typeOf($root)) !== null) {
             $this->instanceChain($type, $calls);
+            $this->returnedChain($type['class'], $calls);
+        } else {
+            $this->sdkResource($root, $calls);
+        }
+    }
+
+    /** `$this->factory->client()->get(...)`: the rest of the chain runs on what the method returns. */
+    private function returnedChain(string $class, array $calls): void
+    {
+        if (count($calls) > 1 && ($type = $this->returned($class, (string) $calls[0]['name'])) !== null) {
+            $this->instanceChain($type, array_slice($calls, 1));
+        }
+    }
+
+    /** `$stripe->charges->create()`: the SDK client is under the property fetches. */
+    private function sdkResource(Expr $root, array $calls): void
+    {
+        while ($root instanceof Expr\PropertyFetch) {
+            $root = $root->var;
+            $type = $this->typeOf($root);
+            if ($type !== null) {
+                if (SdkRegistry::client($type['class']) !== null) {
+                    $this->instanceChain($type, $calls);
+                }
+
+                return;
+            }
         }
     }
 
@@ -287,6 +341,10 @@ final class MethodAnalyzer
         switch ($facade) {
             case 'Http':
                 $this->http($calls);
+
+                return;
+            case 'Storage':
+                $this->storage($calls);
 
                 return;
             case 'View':
@@ -339,6 +397,18 @@ final class MethodAnalyzer
                 return;
         }
 
+        if (($service = SdkRegistry::staticCall($class, $method)) !== null) {
+            $this->sdk($service, $first['line']);
+
+            return;
+        }
+        // Cashier::stripe()->customers->create()
+        if ($class === 'Laravel\Cashier\Cashier' && $method === 'stripe' && count($calls) > 1) {
+            $this->sdk('stripe', $first['line']);
+
+            return;
+        }
+
         $kind = $this->kinds->of($class);
         if (in_array($method, self::DISPATCHES, true) && in_array($kind, [ClassKinds::JOB, ClassKinds::EVENT], true)) {
             $this->dispatches($kind, $class, $first['line']);
@@ -388,7 +458,17 @@ final class MethodAnalyzer
 
     private function instanceChain(array $type, array $calls): void
     {
-        if ($this->kinds->of($type['class']) === ClassKinds::MODEL) {
+        if (in_array($type['class'], self::HTTP_CLIENTS, true)) {
+            $this->http($calls, $type['base'] ?? null);
+        } elseif (SdkRegistry::isGuzzle($type['class'])) {
+            $this->guzzle($calls[0], $type['base'] ?? null);
+        } elseif (isset($type['disk'])) {
+            $this->disk($type['disk'], $calls[0]);
+        } elseif (($service = SdkRegistry::client($type['class'])) !== null) {
+            if (! SdkRegistry::isLocal((string) $calls[0]['name'])) {
+                $this->sdk($service, $calls[0]['line']);
+            }
+        } elseif ($this->kinds->of($type['class']) === ClassKinds::MODEL) {
             $this->modelCalls($type['class'], $calls);
         } else {
             $this->call($type, $calls[0]);
@@ -533,62 +613,175 @@ final class MethodAnalyzer
         $this->add(EdgeType::Dispatches, $kind, $class, $line, $meta);
     }
 
-    private function http(array $calls): void
+    private function http(array $calls, ?Expr $base = null): void
     {
-        $base = null;
         foreach ($calls as $call) {
             $verb = strtolower((string) $call['name']);
-            if ($verb === 'baseurl') {
-                $base = $this->literal($call['args'][0]->value ?? null);
-            }
-            if (! in_array($verb, self::HTTP_VERBS, true)) {
-                continue;
-            }
-            $url = $call['args'][0]->value ?? null;
-            $target = $url === null ? null : $this->target($url, $base);
-            if ($target !== null) {
-                [$key, $literal, $confidence] = $target;
-                $this->findings[] = new Finding(
-                    EdgeType::RequestsExternal, "external_api:{$key}", $key, $this->file, $call['line'],
-                    array_filter(['http_method' => strtoupper($verb), 'url' => $literal]), $confidence,
-                );
-            }
+            if (in_array($verb, self::HTTP_VERBS, true)) {
+                $this->request($verb, $call['args'][0]->value ?? null, $base, $call['line']);
 
-            return;
+                return;
+            }
+            $base = $this->baseAfter($call, $base);
         }
     }
 
-    /** @return array{0: string, 1: string|null, 2: Confidence}|null host or config/env key, the full URL when literal */
-    private function target(Expr $url, ?string $base): ?array
+    /** `->baseUrl(x)` and `->withOptions(['base_uri' => x])` set where relative paths go. */
+    private function baseAfter(array $call, ?Expr $base): ?Expr
     {
-        $literal = $this->literal($url);
-        if ($literal !== null && $base !== null && ! preg_match('#^https?://#i', $literal)) {
-            $literal = rtrim($base, '/').'/'.ltrim($literal, '/');
-        }
-        if ($literal !== null) {
-            return preg_match('#^https?://([^/?\#:@{}]+)#i', $literal, $m) ? [strtolower($m[1]), $literal, Confidence::Certain] : null;
-        }
+        $argument = $call['args'][0]->value ?? null;
 
-        // The leftmost piece of a concatenation or interpolation decides the host.
-        $head = $url;
-        while ($head instanceof Expr\BinaryOp\Concat) {
-            $head = $head->left;
-        }
-        if ($head instanceof Scalar\InterpolatedString) {
-            $head = $head->parts[0];
-        }
-        $text = $head instanceof Node\InterpolatedStringPart ? $head->value : $this->literal($head);
-        if ($text !== null) {
-            // Only when the host is complete, i.e. something follows it in the literal part.
-            return preg_match('#^https?://([^/?\#:@]+)[/?:]#i', $text, $m) ? [strtolower($m[1]), null, Confidence::Certain] : null;
-        }
-        if ($head instanceof Expr\FuncCall && $head->name instanceof Name && in_array($head->name->getLast(), ['config', 'env'], true)) {
-            $key = $this->literal($head->getArgs()[0]->value ?? null);
+        return match (strtolower((string) $call['name'])) {
+            'baseurl' => $argument,
+            'withoptions' => $this->option($argument, 'base_uri') ?? $base,
+            default => $base,
+        };
+    }
 
-            return $key === null ? null : [$head->name->getLast().':'.$key, null, Confidence::Inferred];
+    private function option(?Expr $options, string $name): ?Expr
+    {
+        foreach ($options instanceof Expr\Array_ ? $options->items : [] as $item) {
+            if ($this->literal($item->key) === $name) {
+                return $item->value;
+            }
         }
 
         return null;
+    }
+
+    private function guzzle(array $call, ?Expr $base): void
+    {
+        $method = preg_replace('/async$/', '', strtolower((string) $call['name']));
+        if (in_array($method, self::HTTP_VERBS, true)) {
+            $this->request($method, $call['args'][0]->value ?? null, $base, $call['line']);
+        } elseif ($method === 'request') {
+            $verb = $this->literal($call['args'][0]->value ?? null);
+            $this->request($verb, $call['args'][1]->value ?? null, $base, $call['line']);
+        }
+    }
+
+    private function request(?string $verb, ?Expr $url, ?Expr $base, int $line): void
+    {
+        $target = $url === null ? null : ExternalTargets::resolve($url, $base, $this->valueOf(...));
+        if ($target !== null) {
+            $this->external($target['key'], $target['label'], $line, array_filter(['http_method' => strtoupper((string) $verb)]) + $target['meta'], $target['confidence']);
+        }
+    }
+
+    private function storage(array $calls): void
+    {
+        $method = strtolower((string) $calls[0]['name']);
+        if ($method === 'disk' || $method === 'cloud') {
+            $disk = $method === 'disk' ? $this->literal($calls[0]['args'][0]->value ?? null) : $this->config->cloudDisk();
+            $calls = array_slice($calls, 1);
+        } else {
+            $disk = $this->config->defaultDisk();
+        }
+        if ($disk !== null && $calls !== []) {
+            $this->disk($disk, $calls[0]);
+        }
+    }
+
+    private function disk(string $disk, array $call): void
+    {
+        if ($this->config->diskDriver($disk) === 's3' && in_array(strtolower((string) $call['name']), self::DISK_REQUESTS, true)) {
+            $this->external('service:aws-s3', SdkRegistry::label('aws-s3'), $call['line'], ['disk' => $disk]);
+        }
+    }
+
+    private function sdk(string $service, int $line): void
+    {
+        $this->external("service:{$service}", SdkRegistry::label($service), $line, ['via' => 'sdk']);
+    }
+
+    private function external(string $key, string $label, int $line, array $meta, Confidence $confidence = Confidence::Certain): void
+    {
+        $this->findings[] = new Finding(EdgeType::RequestsExternal, "external_api:{$key}", $label, $this->file, $line, $meta, $confidence);
+    }
+
+    private function remember(string $name, Expr $expr): void
+    {
+        $config = $expr instanceof Expr\FuncCall && $expr->name instanceof Name && in_array($expr->name->getLast(), ['config', 'env'], true);
+        if ($config || $expr instanceof Scalar\String_) {
+            $this->values[$name] = $expr;
+        } else {
+            unset($this->values[$name]);
+        }
+    }
+
+    private function valueOf(Expr $expr): Expr
+    {
+        if ($expr instanceof Expr\Variable && is_string($expr->name)) {
+            return $this->values[$expr->name] ?? $expr;
+        }
+        if ($expr instanceof Expr\PropertyFetch && $expr->var instanceof Expr\Variable && $expr->var->name === 'this' && $expr->name instanceof Identifier) {
+            return $this->values['this->'.$expr->name->toString()] ?? $expr;
+        }
+
+        return $expr;
+    }
+
+    /** @return array{class: string, via: string, base?: Expr|null}|null the HTTP or SDK client a method returns */
+    private function returned(string $class, string $method): ?array
+    {
+        $key = strtolower("{$class}@{$method}");
+        if ($class === '' || isset($this->returning[$key]) || ($found = $this->find($class, $method)) === null) {
+            return null;
+        }
+        $type = $this->typeName($found['node']->returnType);
+        if ($type === null) {
+            return null;
+        }
+        if (SdkRegistry::client($type) !== null) {
+            return ['class' => $type, 'via' => 'return-type'];
+        }
+        if (! SdkRegistry::isGuzzle($type) && ! in_array($type, self::HTTP_CLIENTS, true)) {
+            return null;
+        }
+        // The base URL is in what the factory returns.
+        $this->returning[$key] = true;
+        $base = null;
+        foreach ($found['node']->stmts ?? [] as $stmt) {
+            if ($stmt instanceof Stmt\Return_ && $stmt->expr !== null) {
+                $base = $this->typeOf($stmt->expr)['base'] ?? null;
+            }
+        }
+        unset($this->returning[$key]);
+
+        return ['class' => $type, 'via' => 'return-type', 'base' => $base];
+    }
+
+    /** The type a `new` expression gives, with a Guzzle client's `base_uri`. */
+    private function instance(Expr\New_ $new): ?array
+    {
+        if (! $new->class instanceof Name) {
+            return null;
+        }
+        $type = ['class' => $new->class->toString(), 'via' => 'new'];
+        if (SdkRegistry::isGuzzle($type['class'])) {
+            $type['base'] = $this->option($new->getArgs()[0]->value ?? null, 'base_uri');
+        }
+
+        return $type;
+    }
+
+    /** `Http::baseUrl(x)`, `$request->withToken(t)`: a request that has not been sent yet. */
+    private function pendingRequest(Name|Expr|null $root, array $calls): ?array
+    {
+        $type = $root instanceof Expr ? $this->typeOf($root) : null;
+        $facade = $root instanceof Name && in_array($root->toString(), [self::FACADES.'Http', 'Http'], true);
+        if (! $facade && ! in_array($type['class'] ?? null, self::HTTP_CLIENTS, true)) {
+            return null;
+        }
+        $base = $type['base'] ?? null;
+        foreach ($calls as $call) {
+            if (in_array(strtolower((string) $call['name']), self::HTTP_VERBS, true)) {
+                return null;
+            }
+            $base = $this->baseAfter($call, $base);
+        }
+
+        return ['class' => self::PENDING_REQUEST, 'via' => 'http', 'base' => $base];
     }
 
     /** @return array{class: string, via: string}|null */
@@ -603,17 +796,40 @@ final class MethodAnalyzer
                 : null;
         }
         if ($expr instanceof Expr\New_) {
-            return $expr->class instanceof Name ? ['class' => $expr->class->toString(), 'via' => 'new'] : null;
+            return $this->instance($expr);
         }
         if (! $expr instanceof Expr\FuncCall && ! $expr instanceof Expr\StaticCall && ! $expr instanceof Expr\MethodCall) {
             return null;
         }
 
         [$root, $calls] = $this->flatten($expr);
+        if ($calls === []) {
+            return null; // `$make()`: nothing names what it returns
+        }
         if ($root === null && in_array($calls[0]['name'], ['app', 'resolve'], true) && count($calls) === 1) {
             $class = ClassKinds::classConstant($calls[0]['args'][0]->value ?? null);
 
             return $class === null ? null : ['class' => $class, 'via' => 'container'];
+        }
+        if (($request = $this->pendingRequest($root, $calls)) !== null) {
+            return $request;
+        }
+        $last = (string) end($calls)['name'];
+        if ($root instanceof Name && in_array($root->toString(), [self::FACADES.'Storage', 'Storage'], true)) {
+            $disk = match (strtolower($last)) {
+                'disk' => $this->literal(end($calls)['args'][0]->value ?? null),
+                'cloud' => $this->config->cloudDisk(),
+                default => null,
+            };
+
+            return $disk === null ? null : ['class' => 'Illuminate\Contracts\Filesystem\Filesystem', 'via' => 'storage', 'disk' => $disk];
+        }
+        // `$this->factory->make()`, `$this->client()`: a client built elsewhere.
+        if ($root instanceof Expr && count($calls) === 1) {
+            $owner = $root instanceof Expr\Variable && $root->name === 'this' ? $this->class : ($this->typeOf($root)['class'] ?? '');
+            if (($client = $this->returned($owner, $last)) !== null) {
+                return $client;
+            }
         }
         // Model::create(...), Model::where(...)->first(): the variable holds that model.
         if ($root instanceof Name && $this->kinds->of($root->toString()) === ClassKinds::MODEL
@@ -637,6 +853,9 @@ final class MethodAnalyzer
         foreach ($node->getProperties() as $property) {
             $type = $this->typeName($property->type);
             foreach ($property->props as $prop) {
+                if ($prop->default !== null) {
+                    $this->remember('this->'.$prop->name->toString(), $prop->default);
+                }
                 if ($type !== null) {
                     $properties[$prop->name->toString()] = ['class' => $type, 'via' => 'property'];
                 }
@@ -667,7 +886,11 @@ final class MethodAnalyzer
             if ($assign->expr instanceof Expr\Variable && is_string($assign->expr->name) && isset($params[$assign->expr->name])) {
                 $properties[$name] = ['class' => $params[$assign->expr->name], 'via' => 'constructor-injection'];
             } elseif ($assign->expr instanceof Expr\New_ && $assign->expr->class instanceof Name) {
-                $properties[$name] = ['class' => $assign->expr->class->toString(), 'via' => 'new'];
+                $properties[$name] = $this->instance($assign->expr);
+            } elseif (($request = $this->pendingRequest(...$this->flatten($assign->expr))) !== null) {
+                $properties[$name] = $request;
+            } else {
+                $this->remember("this->{$name}", $assign->expr);
             }
         }
 

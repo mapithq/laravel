@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Controllers;
 
+use AbdullahDheir\Mapit\Externals\ServiceConfig;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Edge;
 use AbdullahDheir\Mapit\Graph\EdgeType;
@@ -39,7 +40,7 @@ final class ChainWalker
     ) {
         $this->locator = new ClassLocator($files);
         $this->kinds = new ClassKinds($this->locator, $files);
-        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds);
+        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files));
     }
 
     /**
