@@ -75,8 +75,7 @@ final class ClassKinds
     /** @return array{class: string, via: string}|null */
     public function policyFor(string $model): ?array
     {
-        $this->policies ??= new PolicyRegistry($this->files);
-        $registered = $this->policies->all()[strtolower($model)]['policy'] ?? null;
+        $registered = $this->registrations()[strtolower($model)]['policy'] ?? null;
         if ($registered !== null) {
             return ['class' => $registered, 'via' => 'registered'];
         }
@@ -91,6 +90,25 @@ final class ClassKinds
         }
 
         return null;
+    }
+
+    private function isRegisteredPolicy(string $class): bool
+    {
+        foreach ($this->registrations() as $registration) {
+            if (strcasecmp($registration['policy'], $class) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array<string, array{model: string, policy: string, file: string, line: int}> */
+    private function registrations(): array
+    {
+        $this->policies ??= new PolicyRegistry($this->files);
+
+        return $this->policies->all();
     }
 
     private function classify(string $class): ?string
@@ -129,7 +147,7 @@ final class ClassKinds
         if ($external === 'Illuminate\Mail\Mailable') {
             return self::MAILABLE;
         }
-        if (preg_match('/\\\\(Listeners|Mail|Notifications|Policies|Http|Exceptions)\\\\/', "\\{$class}") || str_ends_with($class, 'Policy')) {
+        if (preg_match('/\\\\(Listeners|Mail|Notifications|Policies|Http|Exceptions)\\\\/', "\\{$class}") || $this->isRegisteredPolicy($class)) {
             return self::OTHER;
         }
         if ($external !== null && (str_starts_with($external, 'Illuminate\\') || str_ends_with($short, 'Exception'))) {
