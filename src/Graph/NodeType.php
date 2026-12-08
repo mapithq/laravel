@@ -15,6 +15,10 @@ enum NodeType: string
     case Event = 'event';
     case Listener = 'listener';
     case Job = 'job';
+    case Notification = 'notification';
+    case Mailable = 'mailable';
+    case Command = 'command';
+    case Scheduler = 'scheduler';
     case Policy = 'policy';
     case Middleware = 'middleware';
     case ExternalApi = 'external_api';
@@ -24,7 +28,8 @@ enum NodeType: string
     {
         return match ($this) {
             self::ControllerAction, self::FormRequest, self::Service, self::Model,
-            self::Event, self::Listener, self::Job, self::Policy => true,
+            self::Event, self::Listener, self::Job, self::Policy,
+            self::Notification, self::Mailable => true,
             default => false,
         };
     }

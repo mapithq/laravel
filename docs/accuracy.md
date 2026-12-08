@@ -8,9 +8,7 @@ MAPIT_UPDATE_ACCURACY=1 vendor/bin/pest tests/EndToEnd
 ```
 
 Precision is the share of emitted items that are expected; recall is the share of
-expected items that were emitted; `—` means there was nothing to divide by. The
-event/listener extractor does not exist yet, so what only it can find counts
-against recall.
+expected items that were emitted; `—` means there was nothing to divide by.
 
 ## Edges
 
@@ -19,11 +17,11 @@ against recall.
 | `authorized_by` | 2 | 2 | 2 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `calls` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `contains` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `dispatches` | 2 | 2 | 2 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `dispatches` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `governs` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `handled_by` | 8 | 8 | 8 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `includes` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `listens` | 1 | 0 | 0 | 0 | 1 | 0 | — | 0.0% |
+| `listens` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `maps_to_table` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `navigates_to` | 6 | 6 | 6 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `protected_by` | 10 | 10 | 10 | 0 | 0 | 0 | 100.0% | 100.0% |
@@ -32,30 +30,35 @@ against recall.
 | `relates_to` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `renders` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `requests_external` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `schedules` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `submits_to` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `validated_by` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `writes` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
-| **Total** | 62 | 61 | 61 | 0 | 1 | 0 | 100.0% | 98.4% |
+| **Total** | 65 | 65 | 65 | 0 | 0 | 0 | 100.0% | 100.0% |
 
 ## Nodes
 
 | Type | Expected | Emitted | Correct | Wrong | Missed | Inferred | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
+| `command` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `controller_action` | 8 | 8 | 8 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `event` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `external_api` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `form_request` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `job` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
-| `listener` | 1 | 0 | 0 | 0 | 1 | 0 | — | 0.0% |
+| `listener` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `mailable` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `middleware` | 3 | 3 | 3 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `model` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `notification` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `page` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `policy` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `route` | 8 | 8 | 8 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `scheduler` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `service` | 1 | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `table` | 4 | 4 | 4 | 0 | 0 | 0 | 100.0% | 100.0% |
 | `ui_element` | 5 | 5 | 5 | 0 | 0 | 0 | 100.0% | 100.0% |
-| **Total** | 44 | 43 | 43 | 0 | 1 | 0 | 100.0% | 97.7% |
+| **Total** | 48 | 48 | 48 | 0 | 0 | 0 | 100.0% | 100.0% |
 
 ## Wrong edges
 

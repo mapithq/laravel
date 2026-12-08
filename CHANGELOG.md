@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- Events and listeners, jobs, notifications, mailables and scheduled tasks are mapped (ADR 0019); new node types `notification`, `mailable`, `command`, `scheduler` and edge `schedules`.
 - Spatie Blade directives (`@role`, `@hasanyrole`, `@haspermission`, …) put a requirement on the elements and includes inside them, and "View as" applies it (ADR 0018).
 - Viewer: "View as role" dims what a role cannot reach, and details show a route's access rules and a policy's abilities (ADR 0017).
 - `PolicyExtractor` (ADR 0016): policies list their abilities and `governs` their model (new edge type).

@@ -36,8 +36,8 @@ function removeTree(string $dir): void
 it('finds the relevant files of the shop fixture, sorted, relative to the root', function () {
     $files = ProjectFiles::for(__DIR__.'/../../Fixtures/apps/shop');
 
-    expect($files->routes())->toBe(['routes/api.php', 'routes/web.php'])
-        ->and($files->app())->toHaveCount(16)
+    expect($files->routes())->toBe(['routes/api.php', 'routes/console.php', 'routes/web.php'])
+        ->and($files->app())->toHaveCount(19)
         ->and($files->app())->toContain('app/Http/Controllers/CheckoutController.php', 'app/Services/OrderService.php')
         ->and($files->migrations())->toHaveCount(4)
         ->and($files->migrations()[0])->toBe('database/migrations/0001_01_01_000000_create_users_table.php')
@@ -48,7 +48,7 @@ it('finds the relevant files of the shop fixture, sorted, relative to the root',
             'resources/views/products/index.blade.php',
             'resources/views/products/show.blade.php',
         ])
-        ->and($files->all())->toHaveCount(27)
+        ->and($files->all())->toHaveCount(31)
         ->and($files->all())->not->toContain('bootstrap/app.php', 'EXPECTED.md');
 });
 

@@ -16,5 +16,7 @@ class SendReceiptJob implements ShouldQueue
     public function handle(): void
     {
         Log::info('Receipt sent', ['order_id' => $this->order->id]);
+
+        \Illuminate\Support\Facades\Mail::to($this->order->user)->send(new \App\Mail\OrderReceipt);
     }
 }

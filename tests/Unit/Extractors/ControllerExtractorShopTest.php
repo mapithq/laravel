@@ -58,7 +58,8 @@ it('emits the expected method-level edge ids', function (string $type) {
     $section = $type === 'writes' ? 'reads' : $type;
     $expected = [];
     foreach (controllerRows($section) as $row) {
-        if (str_contains($row[0], "|{$type}|")) {
+        // The job's own dispatches are JobExtractor's.
+        if (str_contains($row[0], "|{$type}|") && ! str_starts_with($row[0], 'job:')) {
             $expected[] = $row[0];
         }
     }
@@ -78,7 +79,7 @@ it('cites the expected evidence line for every edge', function () {
         'calls' => ['OrderController.php:16'],
         'reads' => ['ProductController.php:12', 'ProductController.php:13', 'ProductController.php:18'],
         'writes' => ['OrderService.php:18'],
-        'dispatches' => ['OrderService.php:24', 'OrderService.php:31'],
+        'dispatches' => ['OrderService.php:24', 'OrderService.php:31', 'OrderService.php:33'],
         'requests_external' => ['OrderService.php:26'],
     ];
     foreach ($want as $type => $lines) {

@@ -51,8 +51,8 @@ Metadata never contains absolute paths (they would leak the user's home folder).
 | `evidence` | Evidence[] | Every place an extractor identified this node (at least one). |
 
 Node types: `page`, `ui_element`, `route`, `controller_action`, `form_request`,
-`service`, `model`, `table`, `event`, `listener`, `job`, `policy`, `middleware`,
-`external_api`.
+`service`, `model`, `table`, `event`, `listener`, `job`, `notification`,
+`mailable`, `command`, `scheduler`, `policy`, `middleware`, `external_api`.
 
 `service` and `model` nodes are **class-level**. Which method a call goes to is
 recorded on the edge (see [section 9](#9-tracing-method-aware)).
@@ -77,6 +77,17 @@ recorded on the edge (see [section 9](#9-tracing-method-aware)).
 
 A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 `meta.access_via` for what that middleware demands.
+
+**Background work meta** (ADR 0019):
+
+| Node | Keys |
+|---|---|
+| `event` | `broadcasts: true` for `ShouldBroadcast`. |
+| `listener`, `job`, `notification`, `mailable` | `queued: true` for `ShouldQueue`; `queue` and `connection` when literal. |
+| `listener` | `closure: true` for a closure listener. |
+| `notification` | `channels`: sorted literals and channel classes from `via()`; `channels_partial: true` when `via()` cannot be fully read. Absent without `via()`. |
+| `command` | `class` when the app declares the command. |
+| `scheduler` | `tasks`: `{target, frequency, file, line}` in file order. `target` is a node id, or `closure`, `exec`, `command`, `job` for what has no node. |
 
 **`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
 when a `before()` method can bypass them.
@@ -150,14 +161,16 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 | `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
-| `form_request`, `service`, `model`, `event`, `listener`, `job`, `policy` | FQCN, no leading `\`. | `model:App\Models\Order` |
+| `form_request`, `service`, `model`, `event`, `listener`, `job`, `notification`, `mailable`, `policy` | FQCN, no leading `\`. A closure listener is `closure@<file>:<line>`. | `model:App\Models\Order` |
+| `command` | The artisan name, without arguments. | `command:orders:prune` |
+| `scheduler` | Always `schedule`: one root. | `scheduler:schedule` |
 | `table` | Table name. `<connection>.<table>` only for a non-default connection. | `table:orders` |
 | `middleware` | The registered alias, else the FQCN. Parameters are stripped (`can:update,post` → `middleware:can`, parameters go on the edge). Groups are `group:<name>`. | `middleware:auth` |
 | `external_api` | Host when static. Else `config:<key>` or `env:<KEY>` (and the edge is `inferred`). | `external_api:api.stripe.com` |
 
 Rules for all IDs:
 
-1. IDs contain no line numbers. The single exception is a closure action, which has no other name.
+1. IDs contain no line numbers. The exceptions are closure actions and closure listeners, which have no other name.
 2. A ui_element's key is built from the **view name**, not the file path, so moving a file keeps the ID.
 3. FQCNs keep the casing of their declaration. They are compared case-insensitively (as PHP does), and the declared casing wins when merging.
 4. If a ui_element's target cannot be read statically (a dynamic `{{ $url }}`), the target is `?` (`ui_element:checkout:link:GET:?`) and no navigation edge is emitted. Never invent a target.
@@ -210,8 +223,9 @@ Use `from`, `to` and `type`.
 | `maps_to_table` | model | table | |
 | `governs` | policy | model | `meta.via`: `registered` or `convention`. |
 | `references` | table | table | A foreign key. `meta.column`, `meta.references`, `meta.on_delete`; `via: convention` for a bare `constrained()`. |
-| `dispatches` | controller_action, service, listener, job, model | event, job | |
-| `listens` | listener | event | `meta.method` is the handler. |
+| `dispatches` | controller_action, service, listener, job, model | event, job, notification, mailable | For notifications and mail, `meta.via`: `notify`, `notification-facade`, `on-demand`, `mail-facade`. |
+| `schedules` | scheduler | job, command | `meta.frequency`: the method name, `cron:<expression>`, or `?`. Jobs carry `meta.method: handle`. |
+| `listens` | listener | event | `meta.method` is the handler (absent for a closure). `meta.via`: `registered`, `Event::listen`, `type-hint`. |
 | `requests_external` | controller_action, service, listener, job | external_api | |
 
 An edge outside this table is a bug, not an extension: add it here first.

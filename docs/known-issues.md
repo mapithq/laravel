@@ -17,7 +17,8 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 | C4 | Service nodes are per class, not per method. A controller that calls `ArticleService::create` shows every edge the service has from any followed method, so `POST /articles` appears to reach `ArticleLiked` (dispatched only in `like()`). The edge meta (`method`) and evidence lines are correct; the viewer needs to filter by method. | `ArticleController@store` → `ArticleService` → `ArticleLiked` | P12 (viewer) |
 | C5 | A route to a method the controller does not declare gives a `controller_action` node with no file and no warning. Useful as a dead-route finding. | `AuthorController@followers`, `@following`, `CommentController@like`, `DashboardController@collaboration`, `@earnings`, `@postAnalytics` | P12 |
 | C6 | Package controllers (Fortify, Passkeys, Sanctum) are nodes with no body analysis, and the app's own Fortify actions (`app/Actions/Fortify/*`) are not linked to their routes (they are bound through `Fortify::createUsersUsing(...)`). | `POST /auth/register` → `RegisteredUserController@store` stops there | v0.2 |
-| C7 | Listeners are not extracted, so `dispatches` edges end at the event. | `AuthorViewed`, `ArticleViewed`, `ArticleLiked` | Phase 2 (EventExtractor) |
+| C8 | String and wildcard events (`Event::listen('order.*', …)`) and `Event::subscribe()` give no `listens` edge. | — | v0.2 |
+| C9 | A scheduled command's `handle()` is not analysed, and a mailable's view is not linked. | — | v0.2 |
 
 ## Migrations and models
 
