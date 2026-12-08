@@ -125,3 +125,31 @@ it('reads files relative to the root and refuses to leave it', function () {
 it('rejects a root that is not a directory', function () {
     ProjectFiles::for('/definitely/not/here');
 })->throws(InvalidArgumentException::class);
+
+it('shares parsed files and keeps only the most recently used', function () {
+    $root = sys_get_temp_dir().'/mapit-ast-'.bin2hex(random_bytes(6));
+    mkdir($root.'/app', 0755, true);
+    $count = ProjectFiles::AST_CACHE + 1;
+    for ($i = 0; $i < $count; $i++) {
+        file_put_contents("{$root}/app/C{$i}.php", "<?php class C{$i} {}");
+    }
+    $files = ProjectFiles::for($root);
+
+    $first = $files->stmts('app/C0.php');
+    expect($files->stmts('app/C0.php')[0])->toBe($first[0]);
+
+    for ($i = 1; $i < $count; $i++) {
+        $files->stmts("app/C{$i}.php");
+    }
+
+    // C0 was pushed out, so it is parsed again.
+    expect($files->stmts('app/C0.php')[0])->not->toBe($first[0]);
+});
+
+it('returns what it can of a file with a syntax error', function () {
+    $root = sys_get_temp_dir().'/mapit-ast-'.bin2hex(random_bytes(6));
+    mkdir($root.'/app', 0755, true);
+    file_put_contents($root.'/app/Broken.php', '<?php class Broken { public function a( }');
+
+    expect(ProjectFiles::for($root)->stmts('app/Broken.php'))->toBeArray();
+});

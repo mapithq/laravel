@@ -2,7 +2,6 @@
 
 namespace AbdullahDheir\Mapit\Routes;
 
-use AbdullahDheir\Mapit\Support\PhpParserFactory;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassLike;
@@ -18,9 +17,6 @@ final class ClassLocator
 {
     /** @var array<string, string>|null prefix => relative dir */
     private ?array $map = null;
-
-    /** @var array<string, list<Node\Stmt>|null> */
-    private array $parsed = [];
 
     public function __construct(private readonly ProjectFiles $files) {}
 
@@ -105,6 +101,6 @@ final class ClassLocator
     /** @return list<Node\Stmt> */
     public function stmts(string $file): array
     {
-        return $this->parsed[$file] ??= PhpParserFactory::parse($this->files->read($file))->stmts;
+        return $this->files->stmts($file);
     }
 }

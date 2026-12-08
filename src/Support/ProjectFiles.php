@@ -4,6 +4,7 @@ namespace AbdullahDheir\Mapit\Support;
 
 use FilesystemIterator;
 use InvalidArgumentException;
+use PhpParser\Node\Stmt;
 use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -21,8 +22,14 @@ final class ProjectFiles
     /** Directory names skipped at any depth. */
     public const IGNORED = ['vendor', 'node_modules', 'storage', '.git'];
 
+    /** Parsed files kept at once. An AST weighs far more than its source. */
+    public const AST_CACHE = 64;
+
     /** @var array<string, list<string>> */
     private array $cache = [];
+
+    /** @var array<string, list<Stmt>> least recently used first */
+    private array $asts = [];
 
     private function __construct(private readonly string $root) {}
 
@@ -61,6 +68,25 @@ final class ProjectFiles
         }
 
         return $contents;
+    }
+
+    /**
+     * The AST of a PHP file, shared by every extractor of a scan. The cache is
+     * bounded, so memory does not grow with the size of the app.
+     *
+     * @return list<Stmt>
+     */
+    public function stmts(string $relative): array
+    {
+        $stmts = $this->asts[$relative] ?? PhpParserFactory::parse($this->read($relative))->stmts;
+
+        unset($this->asts[$relative]);
+        $this->asts[$relative] = $stmts;
+        if (count($this->asts) > self::AST_CACHE) {
+            unset($this->asts[array_key_first($this->asts)]);
+        }
+
+        return $stmts;
     }
 
     /** @return list<string> routes/**.php */

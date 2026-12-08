@@ -5,6 +5,9 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Fixed
+- `mapit:scan` ran out of memory on mid-sized apps: every extractor kept its own copy of every parsed file. Parsed files are now shared and bounded.
+
+### Fixed
 - `storage/mapit/` was not ignored by git: `mapit:scan` now writes a `.gitignore` there (Laravel does not). Files already tracked stay tracked.
 
 ### Added
