@@ -12,10 +12,11 @@ Hand-written lists of node types, edge types and command options drift from the 
 
 - `composer docs:reference` writes `docs/reference/*.json` from the enums,
   `Graph::SCHEMA_VERSION` and the `mapit:scan` signature. It boots no app.
-- The files are committed. CI fails when they are stale, so every tag carries
-  data that matches its code.
-- The docs build reads them from the latest release tag. No submodule.
-- Publishing a release calls the `VERCEL_DEPLOY_HOOK` secret to rebuild the site.
+- The files are committed. CI fails when they are stale, so the committed data
+  always matches the code.
+- The docs site keeps its own copy of the generated pages, refreshed by hand from a
+  checkout of this package. While this repository is private, a hosted build cannot
+  read it without a token, and the site is to need no secrets or variables.
 
 ## Consequences
 
@@ -23,3 +24,5 @@ Hand-written lists of node types, edge types and command options drift from the 
   commit.
 - `docs/reference/` is a public format for the site: renaming a key there needs a
   matching change in `mapit-docs`.
+- After a release, run `npm run sync` in `mapit-docs` and commit, or the site falls
+  behind. If this repository becomes public, the site can fetch at build time.
