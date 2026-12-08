@@ -2,8 +2,8 @@
 
 namespace AbdullahDheir\Mapit\Extractors;
 
+use AbdullahDheir\Mapit\Controllers\ChainWalker;
 use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Controllers\Finding;
 use AbdullahDheir\Mapit\Controllers\MethodAnalyzer;
 use AbdullahDheir\Mapit\Detect\Stack;
 use AbdullahDheir\Mapit\Graph\Confidence;
@@ -21,7 +21,6 @@ use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Contracts\Foundation\Application;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Name;
 use PhpParser\NodeFinder;
 
 /**
@@ -34,26 +33,19 @@ use PhpParser\NodeFinder;
  */
 final class ControllerExtractor implements Extractor
 {
-    /** How many services deep a chain is analysed: action -> 1 -> 2 -> 3. */
-    public const MAX_DEPTH = 3;
+    public const MAX_DEPTH = ChainWalker::MAX_DEPTH;
 
     private const NAME = 'ControllerExtractor';
 
-    private ProjectFiles $files;
-
     private Graph $graph;
+
+    private ChainWalker $walker;
 
     private ClassLocator $locator;
 
     private ClassKinds $kinds;
 
     private MethodAnalyzer $analyzer;
-
-    /** @var array<string, string> route name => route id */
-    private array $routes = [];
-
-    /** @var array<string, list<string>> */
-    private array $lines = [];
 
     public function __construct(private readonly ?RuntimeRouteReader $runtime = null) {}
 
@@ -69,17 +61,13 @@ final class ControllerExtractor implements Extractor
 
     public function extract(ProjectFiles $files, Graph $graph): void
     {
-        $this->files = $files;
         $this->graph = $graph;
-        $this->locator = new ClassLocator($files);
-        $this->kinds = new ClassKinds($this->locator, $files);
-        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds);
-        $this->routes = $this->lines = [];
+        $routes = [];
 
         $actions = [];
         foreach (RouteSource::definitions($files, $this->runtime) as $route) {
             if ($route->name !== null) {
-                $this->routes[$route->name] = $route->id();
+                $routes[$route->name] = $route->id();
             }
             $id = $route->action->nodeId();
             if ($id !== null && ! $route->vendor) {
@@ -88,25 +76,16 @@ final class ControllerExtractor implements Extractor
         }
         ksort($actions, SORT_STRING);
 
-        // Level by level, so every service method is analysed at its shallowest depth.
+        $this->walker = new ChainWalker($files, $graph, self::NAME, $routes);
+        $this->locator = $this->walker->locator;
+        $this->kinds = $this->walker->kinds;
+        $this->analyzer = $this->walker->analyzer;
+
         $queue = [];
         foreach ($actions as $id => $action) {
             $queue += $this->action($id, $action);
         }
-
-        $visited = [];
-        for ($depth = 1; $depth <= self::MAX_DEPTH && $queue !== []; $depth++) {
-            $next = [];
-            ksort($queue, SORT_STRING);
-            foreach ($queue as $key => [$class, $method]) {
-                if (isset($visited[$key])) {
-                    continue;
-                }
-                $visited[$key] = true;
-                $next += $this->service($class, $method);
-            }
-            $queue = $next;
-        }
+        $this->walker->follow($queue);
     }
 
     /** @return array<string, array{0: string, 1: string}> service methods to follow */
@@ -120,7 +99,7 @@ final class ControllerExtractor implements Extractor
             $this->graph->addNode(new Node($id, NodeType::ControllerAction, 'closure', $action->file, $action->line, ['closure' => true], Confidence::Certain, [$this->evidence($action->file, $action->line)]));
             $this->validation($id, $closure, $action->file);
 
-            return $this->emit($id, null, $this->analyzer->closure($closure, $action->file));
+            return $this->walker->emit($id, null, $this->analyzer->closure($closure, $action->file));
         }
 
         $found = $this->analyzer->find($action->class, $action->method);
@@ -137,13 +116,7 @@ final class ControllerExtractor implements Extractor
         ));
         $this->validation($id, $found['node'], $found['file']);
 
-        return $this->emit($id, $action->method, $this->analyzer->method($action->class, $action->method));
-    }
-
-    /** @return array<string, array{0: string, 1: string}> */
-    private function service(string $class, string $method): array
-    {
-        return $this->emit("service:{$class}", $method, $this->analyzer->method($class, $method));
+        return $this->walker->emit($id, $action->method, $this->analyzer->method($action->class, $action->method));
     }
 
     private function validation(string $from, FunctionLike $function, string $file): void
@@ -158,72 +131,6 @@ final class ControllerExtractor implements Extractor
             $this->graph->addNode(new Node($to, NodeType::FormRequest, substr(strrchr('\\'.$class, '\\'), 1), null, null, [], Confidence::Certain, $evidence));
             $this->graph->addEdge(new Edge($from, $to, EdgeType::ValidatedBy, Confidence::Certain, $evidence, ['parameter' => '$'.$param->var->name, 'via' => 'type-hint']));
         }
-    }
-
-    /**
-     * @param  list<Finding>  $findings
-     * @return array<string, array{0: string, 1: string}>
-     */
-    private function emit(string $from, ?string $fromMethod, array $findings): array
-    {
-        $follow = [];
-        foreach ($findings as $finding) {
-            // `renders`, `navigates_to` and `authorized_by` cannot start in a service (schema section 8).
-            if (! in_array(NodeType::fromId($from), $finding->type->allowedFrom(), true)) {
-                continue;
-            }
-
-            $evidence = [$this->evidence($finding->file, $finding->line)];
-            $target = $finding->target;
-            $confidence = $finding->confidence;
-            $nodeMeta = $finding->nodeMeta;
-            $meta = $finding->meta;
-
-            if ($finding->type === EdgeType::NavigatesTo) {
-                if (isset($this->routes[$finding->label])) {
-                    $target = $this->routes[$finding->label];
-                } else {
-                    $confidence = Confidence::Inferred;
-                    $nodeMeta = ['unresolved' => true, 'name' => $finding->label];
-                }
-                $meta = ['route_name' => $finding->label];
-            }
-            if (in_array($finding->type, [EdgeType::Calls, EdgeType::Reads, EdgeType::Writes, EdgeType::Dispatches, EdgeType::RequestsExternal], true) && $fromMethod !== null) {
-                $meta['from_method'] = $fromMethod;
-            }
-
-            $this->node($target, $finding, $confidence, $nodeMeta, $evidence);
-            $this->graph->addEdge(new Edge($from, $target, $finding->type, $confidence, $evidence, $meta));
-
-            if ($finding->follow !== null) {
-                $follow[strtolower(implode('@', $finding->follow))] = $finding->follow;
-            }
-        }
-
-        return $follow;
-    }
-
-    /** @param  list<Evidence>  $evidence */
-    private function node(string $id, Finding $finding, Confidence $confidence, array $meta, array $evidence): void
-    {
-        $type = NodeType::fromId($id);
-        // A resolved route is RouteExtractor's node; only an unresolved one needs a placeholder.
-        if ($type === NodeType::Route && ! isset($meta['unresolved'])) {
-            $label = $finding->label;
-            $meta = ['name' => $label];
-        }
-
-        $file = $line = null;
-        if ($type === NodeType::Service) {
-            $found = $this->locator->declaration(substr($id, strlen('service:')));
-            if ($found !== null) {
-                $file = $found['file'];
-                $line = $found['node']->name->getStartLine();
-                array_unshift($evidence, $this->evidence($file, $line));
-            }
-        }
-
-        $this->graph->addNode(new Node($id, $type, $finding->label, $file, $line, $meta, $confidence, $evidence));
     }
 
     private function closureAt(?string $file, ?int $line): ?FunctionLike
@@ -242,8 +149,6 @@ final class ControllerExtractor implements Extractor
 
     private function evidence(string $file, int $line): Evidence
     {
-        $this->lines[$file] ??= preg_split('/\R/', $this->files->read($file));
-
-        return new Evidence($file, $line, self::NAME, $this->lines[$file][$line - 1] ?? '');
+        return $this->walker->evidence($file, $line);
     }
 }
