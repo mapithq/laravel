@@ -53,6 +53,11 @@ Route coverage matched `route:list` exactly (110 routes + 1 dangling name).
 - `POST comments/{comment}/like` is named `like` (no `comments.` prefix), and the routes
   in C5 point to methods that do not exist.
 
+## Fixed after the tototl run (for the record)
+
+- The scan died at PHP's default 128 MB on an app with 471 files in `app/`: each
+  extractor cached every AST it parsed. The cache is now one per scan and bounded.
+
 ## Fixed during the smoke test (for the record)
 
 - Injected invokable actions called as `$action(...)` had no `calls` edge, so
