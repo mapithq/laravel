@@ -31,15 +31,26 @@ class ScanCommand extends Command
 
             return self::FAILURE;
         }
+        if (is_dir($path)) {
+            $this->components->error("--output must be a file path, but {$path} is a directory.");
+
+            return self::FAILURE;
+        }
 
         $started = hrtime(true);
         $name = config('app.name');
         $result = $scanner->scan($this->laravel->basePath(), is_string($name) ? $name : null);
 
         $json = $writer->encode($result->graph, $result->metadata);
-        AtomicFile::write($path, $json);
-        $html->write($json, $viewer, $this->laravel->basePath());
-        $this->ignoreOutput(dirname($path));
+        try {
+            AtomicFile::write($path, $json);
+            $html->write($json, $viewer, $this->laravel->basePath());
+            $this->ignoreOutput(dirname($path));
+        } catch (\RuntimeException $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $milliseconds = intdiv(hrtime(true) - $started, 1_000_000);
 
         $stats = [...$result->metadata['stats'], ...$result->graph->stats()];

@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Fixed
+- `mapit:scan` showed a stack trace when `--output` was a directory or could not be written; it now prints one error line and exits with a failure.
 - `storage/mapit/` was not ignored by git: `mapit:scan` now writes a `.gitignore` there (Laravel does not). Files already tracked stay tracked.
 
 ### Added
