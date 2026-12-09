@@ -19,13 +19,14 @@ final class ScriptScanner
     private const NOT_A_NAME = ['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'await', 'async', 'with'];
 
     /**
-     * @return array{calls: list<ScriptCall>, functions: array<string, list<ScriptCall>>, forms: list<string>}
+     * @return array{calls: list<ScriptCall>, functions: array<string, list<ScriptCall>>, forms: list<string>, bare: list<string>}
      */
     public static function scan(string $source, int $firstLine = 1): array
     {
         $tokens = JsLexer::tokens($source, $firstLine);
         $forms = self::forms($tokens);
-        $calls = self::calls($tokens, $source, $forms);
+        $bare = self::bareVerbs($tokens);
+        $calls = self::calls($tokens, $source, $forms, $bare);
 
         $functions = [];
         foreach ($calls as $call) {
@@ -34,7 +35,7 @@ final class ScriptScanner
             }
         }
 
-        return ['calls' => $calls, 'functions' => $functions, 'forms' => $forms];
+        return ['calls' => $calls, 'functions' => $functions, 'forms' => $forms, 'bare' => $bare];
     }
 
     /**
@@ -42,9 +43,10 @@ final class ScriptScanner
      * hands off to (`remove`, `remove(order)`), when it is nothing but that.
      *
      * @param  list<string>  $forms
+     * @param  list<string>  $bare  verbs taken out of `useForm()`: `const { post } = useForm()`
      * @return array{calls: list<ScriptCall>, handler: string|null}
      */
-    public static function expression(string $source, int $line, array $forms = []): array
+    public static function expression(string $source, int $line, array $forms = [], array $bare = []): array
     {
         $tokens = JsLexer::tokens($source, $line);
         $handler = null;
@@ -52,7 +54,7 @@ final class ScriptScanner
             $handler = $tokens[0][1];
         }
 
-        return ['calls' => self::calls($tokens, $source, $forms), 'handler' => $handler];
+        return ['calls' => self::calls($tokens, $source, $forms, $bare), 'handler' => $handler];
     }
 
     /**
@@ -83,11 +85,35 @@ final class ScriptScanner
     }
 
     /**
+     * The verbs `const { data, post, put } = useForm(...)` takes out, which are then called bare.
+     *
+     * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
+     * @return list<string>
+     */
+    private static function bareVerbs(array $tokens): array
+    {
+        $verbs = [];
+        foreach ($tokens as $i => $token) {
+            if ($token[0] !== JsLexer::ID || $token[1] !== 'useForm' || ($tokens[$i + 1][1] ?? '') !== '(' || ($tokens[$i - 1][1] ?? '') !== '=' || ($tokens[$i - 2][1] ?? '') !== '}') {
+                continue;
+            }
+            for ($j = $i - 3; $j >= 0 && $tokens[$j][1] !== '{'; $j--) {
+                if ($tokens[$j][0] === JsLexer::ID && in_array($tokens[$j][1], self::VERBS, true) && $tokens[$j][1] !== 'visit') {
+                    $verbs[] = $tokens[$j][1];
+                }
+            }
+        }
+
+        return array_values(array_unique($verbs));
+    }
+
+    /**
      * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
      * @param  list<string>  $forms
+     * @param  list<string>  $bare
      * @return list<ScriptCall>
      */
-    private static function calls(array $tokens, string $source, array $forms): array
+    private static function calls(array $tokens, string $source, array $forms, array $bare = []): array
     {
         $calls = [];
         /** @var list<string|null> $frames the name of each open `{` */
@@ -110,7 +136,7 @@ final class ScriptScanner
                 continue;
             }
 
-            $at = self::receiver($tokens, $i, $forms);
+            $at = self::receiver($tokens, $i, $forms, $bare);
             if ($at === null) {
                 continue;
             }
@@ -149,11 +175,15 @@ final class ScriptScanner
      *
      * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
      * @param  list<string>  $forms
+     * @param  list<string>  $bare
      * @return array{0: int, 1: bool}|null
      */
-    private static function receiver(array $tokens, int $i, array $forms): ?array
+    private static function receiver(array $tokens, int $i, array $forms, array $bare): ?array
     {
         $name = $tokens[$i][1];
+        if (in_array($name, $bare, true) && ($tokens[$i + 1][1] ?? '') === '(' && ($tokens[$i - 1][1] ?? '') !== '.' && ! in_array($tokens[$i - 1][1] ?? '', ['function'], true)) {
+            return [$i, true];
+        }
         $verb = $tokens[$i + 2] ?? null;
         $isVerb = ($tokens[$i + 1][1] ?? '') === '.' && $verb !== null && $verb[0] === JsLexer::ID
             && in_array($verb[1], self::VERBS, true) && ($tokens[$i + 3][1] ?? '') === '(';

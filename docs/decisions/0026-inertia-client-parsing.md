@@ -48,6 +48,18 @@ Node first, PHP second. The script side could not be compared: `typescript` was 
 that app, which is the point: a Node path would be absent on many machines and would differ
 between them. Precision and recall on the fixture are in [accuracy.md](../accuracy.md).
 
+### React
+
+`JsxScanner` does not lex JSX: it looks for a `<` that does not follow a name (so `Array<string>`
+is a type, not a tag), reads each tag's attributes with balanced braces (strings and template
+literals inside them included) and pairs open and close tags. The script is still read by
+`ScriptScanner`, so `const { post } = useForm()` followed by `post('/orders')` and
+`router.visit()` in a handler work the same as in Vue. Text with an apostrophe (`Don't`)
+cannot hide a call: the lexer ends a string at the end of its line.
+
+The Node comparison was not repeated: no React app and no `typescript` were at hand, so React is
+measured on its fixture and unit tests only (known issue I18).
+
 ## Consequences
 
 - Same output on every machine, no process to spawn, nothing to time out. Nothing new to test on

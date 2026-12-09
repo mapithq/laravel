@@ -15,6 +15,7 @@ use AbdullahDheir\Mapit\Inertia\AliasMap;
 use AbdullahDheir\Mapit\Inertia\PageResolver;
 use AbdullahDheir\Mapit\Inertia\RoutePattern;
 use AbdullahDheir\Mapit\Inertia\Scan\ClientElement;
+use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
 use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
 use AbdullahDheir\Mapit\Inertia\Scan\VueReader;
 use AbdullahDheir\Mapit\Inertia\SharedProps;
@@ -66,11 +67,18 @@ final class InertiaExtractor implements Extractor
         $routes = $this->routes($graph);
 
         foreach ($graph->nodes() as $page) {
-            if ($page->type !== NodeType::Page || ! str_starts_with($page->id, self::PREFIX) || $page->file === null || ! str_ends_with($page->file, '.vue')) {
+            if ($page->type !== NodeType::Page || ! str_starts_with($page->id, self::PREFIX) || $page->file === null) {
                 continue;
             }
             $component = substr($page->id, strlen(self::PREFIX));
-            $elements = VueReader::read($files->read($page->file));
+            $elements = match (strtolower(pathinfo($page->file, PATHINFO_EXTENSION))) {
+                'vue' => VueReader::read($files->read($page->file)),
+                'jsx', 'tsx' => ReactReader::read($files->read($page->file)),
+                default => null,
+            };
+            if ($elements === null) {
+                continue;
+            }
             $graph->addNode(new Node($page->id, NodeType::Page, $component, $page->file, $page->line, [...$page->meta, 'scan' => 'php'], Confidence::Certain, $page->evidence));
 
             $seen = [];
@@ -123,13 +131,12 @@ final class InertiaExtractor implements Extractor
             }
         }
 
+        // A condition reads `auth.can.update` as `$page.props.auth.can.update`, `props.auth.can.update`
+        // or plain `auth.can.update`: the shared key, not preceded by another name.
         foreach ($element->conditions as $condition) {
-            if (preg_match_all('/\bprops\.([A-Za-z_][\w.]*)/', $condition['expr'], $paths) === 0) {
-                continue;
-            }
-            foreach ($paths[1] as $path) {
-                if (isset($abilities[$path])) {
-                    $this->authorizedBy($files, $graph, $id, $file, $condition['line'], $abilities[$path], $locator, $kinds);
+            foreach ($abilities as $path => $can) {
+                if (preg_match('/(?<![\w$])'.preg_quote($path, '/').'(?![\w$])/', $condition['expr']) === 1) {
+                    $this->authorizedBy($files, $graph, $id, $file, $condition['line'], $can, $locator, $kinds);
                 }
             }
         }
