@@ -9,6 +9,7 @@ All notable changes to `mapit` will be documented in this file.
 - Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).
 
 ### Changed
+- A `ui_element` whose text is a translation call or key (`$t`, `t`, `__`, `trans`, `@lang`) shows the text from the app's language files (`lang/`, `resources/lang/`, client locale JSON), the key in `meta.label_key`; code the scanner cannot evaluate is named by kind and place (`meta.label_expr`). The viewer explains Trace and searches by key (ADR 0029).
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
 
 ### Added
