@@ -191,8 +191,25 @@ final class Resolver
 
             $nodes[$key] = $this->placeholder($node);
             $unlinked[$key] = true;
-            $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence);
+            $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence, null, $this->lookedFor($node));
         }
+    }
+
+    /**
+     * What a placeholder asked for, said plainly: a route name, handling action or URI, and the method when it has one.
+     *
+     * @return array{by: string, value: string, method?: string}|null
+     */
+    private function lookedFor(Node $node): ?array
+    {
+        $by = match (true) {
+            isset($node->meta['name']) => ['name', $node->meta['name']],
+            isset($node->meta['action']) => ['action', $node->meta['action']],
+            isset($node->meta['uri']) => ['uri', $node->meta['uri']],
+            default => null,
+        };
+
+        return $by === null ? null : array_filter(['by' => $by[0], 'value' => (string) $by[1], 'method' => $node->meta['method'] ?? null]);
     }
 
     /** View names: `a/b` is `a.b`; an app view is located in `resources/views`. */
@@ -232,7 +249,7 @@ final class Resolver
 
             if ($file === null) {
                 $unlinked[$key] = true;
-                $unresolved[] = new UnresolvedReference(UnresolvedReference::MISSING_VIEW, $id, $node->evidence);
+                $unresolved[] = new UnresolvedReference(UnresolvedReference::MISSING_VIEW, $id, $node->evidence, null, ['by' => 'view', 'value' => $name]);
             }
         }
     }
