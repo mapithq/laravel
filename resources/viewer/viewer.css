@@ -69,3 +69,4 @@ a { color: var(--accent); }
 }
 details.advanced { margin: 0.5rem 0; }
 details.advanced > summary { color: var(--muted); cursor: pointer; }
+details.group > summary { cursor: pointer; font-weight: 600; margin: 0.75rem 0 0.25rem; }
