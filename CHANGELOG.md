@@ -9,6 +9,7 @@ All notable changes to `mapit` will be documented in this file.
 - Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).
 
 ### Changed
+- Viewer: the tree lists screens under Pages and puts layouts and components in a closed "Layouts & components" group; a layout or component shared by three or more pages is not fanned out in the graph and shows `shared by N pages`; the graph note points to Trace (ADR 0031).
 - Viewer: the unresolved list says in a sentence what was not found (`route('a.b')` has no route with this name, a route name built at run time, a missing view) and links each place in your editor. `metadata.unresolved` gains `target`, the name, URI, action or view that was looked for (ADR 0030).
 
 - Viewer, plain words: edge types read as phrases (`protected by`, `stored in`, `policy for`), meta fields as names (`Front end`, `Shown when`) with internal fields under "Advanced", the raw node id under "Technical id", middleware shown once (a middleware lists the routes it protects in a closed section), and clearer wording for shared nodes, "Draw all N anyway" and "View as (estimate)", which now says how many nodes it dims.

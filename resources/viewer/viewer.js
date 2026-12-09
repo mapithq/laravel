@@ -42,6 +42,15 @@ const out = new Map(), inc = new Map();
 const push = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 for (const e of data.edges) { push(out, e.from, e); push(inc, e.to, e); }
 
+/* A page that is really a part of other pages: a layout or component, or a view that others include and no route or controller renders. */
+const renderedIds = new Set(data.edges.filter(e => e.type === 'renders').map(e => e.to));
+const includedBy = new Map();
+for (const e of data.edges) if (e.type === 'includes') { if (!includedBy.has(e.to)) includedBy.set(e.to, new Set()); includedBy.get(e.to).add(e.from); }
+const isPart = n => n.type === 'page' && (['layout', 'component'].includes(n.meta.kind) || (includedBy.has(n.id) && !renderedIds.has(n.id)));
+const SHARED = 3;
+const sharedCount = id => includedBy.has(id) ? includedBy.get(id).size : 0;
+const isSharedPart = id => isPart(nodes.get(id)) && sharedCount(id) >= SHARED;
+
 const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, drawAnyway: null, role: '' };
 let dimmed = new Set();
 const dim = id => dimmed.has(id) ? 'dimmed ' : '';
@@ -201,23 +210,26 @@ function treeItem(step, ancestors) {
 function renderTree() {
   counts.clear();
   const byLabel = (a, b) => a.label.localeCompare(b.label);
-  const pages = data.nodes.filter(n => n.type === 'page').sort(byLabel);
-  const reached = new Set(), seen = new Set(), queue = pages.map(p => start(p.id));
+  const allPages = data.nodes.filter(n => n.type === 'page').sort(byLabel);
+  const pages = allPages.filter(n => !isPart(n)), parts = allPages.filter(isPart);
+  const reached = new Set(), seen = new Set(), queue = allPages.map(p => start(p.id));
   while (queue.length) {
     const step = queue.pop();
     for (const c of rawChildren(step)) if (!seen.has(keyOf(c))) { seen.add(keyOf(c)); reached.add(c.id); queue.push(c); }
   }
   const schedulers = data.nodes.filter(n => n.type === 'scheduler');
   const orphans = data.nodes.filter(n => n.type === 'route' && !reached.has(n.id)).sort(byLabel);
-  const group = (title, list) => {
+  const group = (title, list, closed) => {
     // A hidden root type hands its place to its visible children.
     const steps = new Map();
     for (const n of list) {
       for (const s of shown(n.id) ? [start(n.id)] : children(start(n.id))) steps.set(keyOf(s), s);
     }
-    return steps.size ? [el('div', { class: 'group' }, `${title} (${steps.size})`), el('ul', { class: 'tree' }, [...steps.values()].map(s => treeItem(s, new Set())))] : [];
+    if (!steps.size) return [];
+    const items = el('ul', { class: 'tree' }, [...steps.values()].map(s => treeItem(s, new Set())));
+    return closed ? [el('details', { class: 'group' }, el('summary', {}, `${title} (${steps.size})`), items)] : [el('div', { class: 'group' }, `${title} (${steps.size})`), items];
   };
-  $('tree').replaceChildren(...group('Pages', pages), ...group('Scheduled tasks', schedulers), ...group('Routes not reached from a page', orphans));
+  $('tree').replaceChildren(...group('Pages', pages), ...group('Layouts & components', parts, true), ...group('Scheduled tasks', schedulers), ...group('Routes not reached from a page', orphans));
   if (!$('tree').children.length) $('tree').append(el('p', { class: 'muted' }, 'Nothing to show with these filters.'));
 }
 
@@ -262,7 +274,8 @@ function clientBadge(n) {
 function badges(id) {
   const names = (out.get(id) || []).filter(e => e.type === 'protected_by' && usable(e) && shown(e.to))
     .sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0)).map(e => `[${nodes.get(e.to).label}]`);
-  return [clientBadge(nodes.get(id)), ...new Set(names)].filter(Boolean).join(' ');
+  const shared = isSharedPart(id) ? `shared by ${sharedCount(id)} pages` : '';
+  return [clientBadge(nodes.get(id)), shared, ...new Set(names)].filter(Boolean).join(' ');
 }
 
 function neighborhood(id) {
@@ -273,7 +286,7 @@ function neighborhood(id) {
     for (const current of frontier) {
       const around = neighborsOf(current, id);
       // Another hub on the way is shown, but not fanned out.
-      if (current !== id && around.size > HUB) { collapsed++; continue; }
+      if (current !== id && (around.size > HUB || isSharedPart(current))) { collapsed++; continue; }
       for (const other of around.keys()) {
         if (ids.has(other)) continue;
         if (ids.size >= MAX_NODES) { truncated = true; continue; }
@@ -335,7 +348,8 @@ function renderGraph() {
   } else {
     view = neighborhood(state.selected);
     if (view.truncated) $('graph-note').textContent = `Limited to ${MAX_NODES} nodes; lower the depth.`;
-    else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} shared node(s) with more than ${HUB} links are shown but not opened. Select one to list its links.`;
+    else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} shared node(s) (a layout, a component or a node with more than ${HUB} links) are shown but not opened. Select one to list its links.`;
+    else if (TRACEABLE.includes(nodes.get(state.selected).type)) $('graph-note').textContent = 'To follow one path from here, press Trace.';
   }
   cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: [nodes.get(id).label, badges(id)].filter(Boolean).join('\n'), color: COLORS[nodes.get(id).type] || '#888' }, classes: dim(id) + (id === state.selected ? 'focus' : '') })));
   cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: dim(e.from) + dim(e.to) + e.confidence })));

@@ -90,3 +90,13 @@ it('keeps raw ids and internal fields out of the main panel', function () {
         ->and($html)->toContain('View as (estimate)')
         ->and($html)->toContain('id="role-count"');
 });
+
+it('keeps layouts and components apart from pages and does not fan out a shared one', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toContain('Layouts & components')
+        ->and($html)->toContain('const isPart')
+        ->and($html)->toContain('isSharedPart(current)')
+        ->and($html)->toContain('shared by')
+        ->and($html)->toContain('press Trace');
+});
