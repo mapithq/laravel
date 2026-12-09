@@ -29,12 +29,11 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 
 ## Inertia
 
-The server side is read (ADR 0025), and so is Vue (ADR 0026); React (ADR 0026) too; Svelte is not yet. Size is the work to fix it:
+The server side is read (ADR 0025), and so is Vue (ADR 0026); React and Svelte too (ADR 0026). Size is the work to fix it:
 S under a day, M a few days, L a week or more.
 
 | # | Issue | Example | Target | Size |
 |---|---|---|---|---|
-| I1 | Links, forms and router calls in `.svelte` files are not read: such a page has no `ui_element` and no `navigates_to` / `submits_to` edge. | `<Link href="/orders">` | Inertia PR 4 | M |
 | I2 | Wayfinder and Ziggy URLs, imported child components and layouts are not resolved: an element with such a URL has no edge, and an element in a child component is not on any page. | `route('orders.index')` | Inertia PR 5 | M |
 | I3 | A page name that is not a literal gives no page. | `Inertia::render($component)`, `Route::inertia('/x', config('app.page'))` | — | S |
 | I4 | `Inertia::share()` in a service provider is not read, and neither is a `share()` that returns a variable or calls a helper. | `Inertia::share('flash', ...)` | v0.2 | S |
@@ -84,3 +83,6 @@ S under a day, M a few days, L a week or more.
 | I16 | React: JSX is found by its tags, not parsed. A `<` in a string or comment of the script can look like a tag, and a condition is only read when it is the `{cond && (` or `{cond ? (` right before the element; an `if` that returns early, or `cond && <Link/>` without braces, is not. | `if (!user) return null` | v0.2 | M |
 | I17 | React: a verb renamed out of `useForm` (`const { post: save }`), a form passed in as a prop, and handlers made with `useCallback` are not followed. | `const { post: save } = useForm()` | v0.2 | S |
 | I18 | The React reader has only been measured on its fixture and unit tests: no real React app was available to count against a parser. | — | when one is | S |
+| I19 | Svelte: `{#if}` conditions are read, but `{#each}` bodies are one element per tag, `{:else if}` does not negate the branches before it, and a `{#snippet}` or `{@render}` child is not followed. | `{#snippet row()}<Link href="/x"/>{/snippet}` | v0.2 | M |
+| I20 | Svelte: `use:inertia` options held in a variable, a `<Link {...props}>` spread, and `form` stores passed to a child component are not followed. | `use:inertia={options}` | v0.2 | S |
+| I21 | The Svelte reader has only been measured on its fixture and unit tests, as React was (I18). | — | when an app is at hand | S |

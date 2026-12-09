@@ -17,6 +17,7 @@ use AbdullahDheir\Mapit\Inertia\RoutePattern;
 use AbdullahDheir\Mapit\Inertia\Scan\ClientElement;
 use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
 use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
+use AbdullahDheir\Mapit\Inertia\Scan\SvelteReader;
 use AbdullahDheir\Mapit\Inertia\Scan\VueReader;
 use AbdullahDheir\Mapit\Inertia\SharedProps;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
@@ -74,6 +75,7 @@ final class InertiaExtractor implements Extractor
             $elements = match (strtolower(pathinfo($page->file, PATHINFO_EXTENSION))) {
                 'vue' => VueReader::read($files->read($page->file)),
                 'jsx', 'tsx' => ReactReader::read($files->read($page->file)),
+                'svelte' => SvelteReader::read($files->read($page->file)),
                 default => null,
             };
             if ($elements === null) {

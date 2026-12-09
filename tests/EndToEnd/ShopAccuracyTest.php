@@ -42,6 +42,11 @@ function inertiaVueAccuracy(): string
     return inertiaClientAccuracy('inertia-vue', 'Vue 3 and Vue 2', 'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).');
 }
 
+function inertiaSvelteAccuracy(): string
+{
+    return inertiaClientAccuracy('inertia-svelte', 'Svelte 4 and 5', 'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).');
+}
+
 function inertiaReactAccuracy(): string
 {
     return inertiaClientAccuracy('inertia-react', 'React', 'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).');
@@ -64,7 +69,7 @@ it('emits no edge or node the ground truth does not have', function () {
 });
 
 it('keeps docs/accuracy.md current', function () {
-    $markdown = shopAccuracy()->toMarkdown().inertiaVueAccuracy().inertiaReactAccuracy();
+    $markdown = shopAccuracy()->toMarkdown().inertiaVueAccuracy().inertiaReactAccuracy().inertiaSvelteAccuracy();
     fwrite(STDOUT, "\n".$markdown);
 
     if (getenv('MAPIT_UPDATE_ACCURACY')) {

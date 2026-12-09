@@ -195,7 +195,7 @@ final class ScriptScanner
         return match (true) {
             $name === '$inertia' => [$i + 2, false],
             in_array($name, ['router', 'Inertia'], true) && $previous !== '.' => [$i + 2, false],
-            in_array($name, $forms, true) && ($previous !== '.' || ($tokens[$i - 2][1] ?? '') === 'this') => [$i + 2, true],
+            in_array(ltrim($name, '$'), $forms, true) && ($previous !== '.' || ($tokens[$i - 2][1] ?? '') === 'this') => [$i + 2, true],
             default => null,
         };
     }

@@ -156,7 +156,7 @@ final class JsxScanner
     }
 
     /** The offset of the `}` that closes the `{` at `$open`, skipping strings, templates and comments. */
-    private static function closing(string $source, int $open): ?int
+    public static function closing(string $source, int $open): ?int
     {
         $length = strlen($source);
         $depth = 0;
