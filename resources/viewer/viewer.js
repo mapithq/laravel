@@ -17,6 +17,26 @@ const COLORS = {
 const FOLLOW = ['contains', 'includes', 'navigates_to', 'submits_to', 'handled_by', 'validated_by', 'authorized_by',
   'calls', 'reads', 'writes', 'dispatches', 'schedules', 'requests_external', 'maps_to_table', 'renders', 'relates_to', 'triggers', 'registers', 'manages'];
 
+/* What a person reads for each edge type. The type itself stays in the tooltip. */
+const EDGE_TEXT = {
+  contains: 'contains', includes: 'includes', renders: 'renders', navigates_to: 'links to', submits_to: 'submits to',
+  handled_by: 'handled by', protected_by: 'protected by', validated_by: 'validated by', authorized_by: 'checked by',
+  calls: 'calls', reads: 'reads', writes: 'writes', relates_to: 'related to', maps_to_table: 'stored in',
+  references: 'refers to', dispatches: 'dispatches', listens: 'listens to', schedules: 'schedules', governs: 'policy for',
+  requests_external: 'calls external service', registers: 'registers', manages: 'manages', triggers: 'triggers',
+};
+const edgeName = type => EDGE_TEXT[type] || type;
+/* Meta keys a person can use, by name. Any other key is shown under "Advanced". */
+const META_TEXT = {
+  client: 'Front end', component: 'Component', kind: 'Kind', props: 'Props', visible_if: 'Shown when', method: 'Method',
+  target: 'Goes to', page: 'On page', label_key: 'Translation key', label_expr: 'Text built in code', class: 'Class',
+  table: 'Table', methods: 'HTTP methods', uri: 'URI', name: 'Name', queue: 'Queue', queued: 'Queued', channels: 'Channels',
+  casts: 'Casts', interface: 'Interface', slug: 'Slug', model: 'Model', path: 'Path', features: 'Features', tasks: 'Tasks',
+  authorize: 'Authorize', guarded: 'Guarded', morph_to: 'Morph relations', broadcasts: 'Broadcasts', method_guessed: 'HTTP verb guessed',
+  livewire: 'Livewire component', filament: 'Filament', layout: 'Layout', sections: 'Sections', roles: 'Roles', group: 'Group',
+};
+const plainValue = value => value === true ? 'yes' : value === false ? 'no' : text(value);
+
 const nodes = new Map(data.nodes.map(n => [n.id, n]));
 const out = new Map(), inc = new Map();
 const push = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
@@ -43,7 +63,7 @@ const dot = type => el('span', { class: 'dot', style: 'background:' + (COLORS[ty
 const label = node => el('bdi', { dir: 'auto', title: node.meta.label_key ? 'Text for the key ' + node.meta.label_key : node.meta.label_expr ? 'Text built in code: ' + node.meta.label_expr : null }, node.label);
 const nodeLink = (id, extra) => {
   const n = nodes.get(id);
-  return el('button', { type: 'button', class: 'link ' + dim(id) + (n.confidence === 'inferred' ? 'inferred ' : '') + (extra || ''), 'data-id': id, title: n.type + ' · ' + id, onclick: () => select(id) }, label(n));
+  return el('button', { type: 'button', class: 'link ' + dim(id) + (n.confidence === 'inferred' ? 'inferred ' : '') + (extra || ''), 'data-id': id, title: n.type + (n.file ? ' · ' + n.file + (n.line ? ':' + n.line : '') : ''), onclick: () => select(id) }, label(n));
 };
 
 /* ---------- trace engine (docs/graph-schema.md section 9) ---------- */
@@ -281,7 +301,7 @@ function renderHub(around) {
     for (const [id, edges] of around) {
       const n = nodes.get(id);
       if (query && !score(query, `${n.label} ${n.type}`)) continue;
-      push(groups, groupOf(n), { n, types: [...new Set(edges.map(e => e.type))].join(', ') });
+      push(groups, groupOf(n), { n, types: [...new Set(edges.map(e => edgeName(e.type)))].join(', ') });
     }
     list.replaceChildren(...[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([name, items]) => el('details', { open: '' },
       el('summary', {}, `${name} (${items.length})`),
@@ -291,7 +311,7 @@ function renderHub(around) {
   };
   box.replaceChildren(
     el('p', {}, `${around.size} direct neighbors: listed instead of drawn. `,
-      el('button', { type: 'button', onclick: () => { state.drawAnyway = state.selected; renderGraph(); } }, 'Draw anyway')),
+      el('button', { type: 'button', onclick: () => { state.drawAnyway = state.selected; renderGraph(); } }, `Draw all ${around.size} anyway (crowded, may be slow)`)),
     el('input', { type: 'search', placeholder: 'Filter neighbors…', 'aria-label': 'Filter neighbors', oninput: e => fill(e.target.value.trim().toLowerCase()) }),
     list);
   fill('');
@@ -315,7 +335,7 @@ function renderGraph() {
   } else {
     view = neighborhood(state.selected);
     if (view.truncated) $('graph-note').textContent = `Limited to ${MAX_NODES} nodes; lower the depth.`;
-    else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} busy node(s) not expanded; select one to list it.`;
+    else if (view.collapsed) $('graph-note').textContent = `${view.collapsed} shared node(s) with more than ${HUB} links are shown but not opened. Select one to list its links.`;
   }
   cy.add([...view.ids].map(id => ({ group: 'nodes', data: { id, label: [nodes.get(id).label, badges(id)].filter(Boolean).join('\n'), color: COLORS[nodes.get(id).type] || '#888' }, classes: dim(id) + (id === state.selected ? 'focus' : '') })));
   cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: dim(e.from) + dim(e.to) + e.confidence })));
@@ -355,7 +375,7 @@ function renderSteps() {
     el('ol', {}, state.trace.map(s => {
       const n = nodes.get(s.id);
       return el('li', { style: `padding-inline-start:${s.level * 16}px` },
-        s.edge ? el('span', { class: 'edge-type' }, `${s.edge.type}${s.method && n.type !== 'controller_action' ? ' ' + s.method + '()' : ''}${s.edge.confidence === 'inferred' ? ' (inferred)' : ''} → `) : null,
+        s.edge ? el('span', { class: 'edge-type' }, `${edgeName(s.edge.type)}${s.method && n.type !== 'controller_action' ? ' ' + s.method + '()' : ''}${s.edge.confidence === 'inferred' ? ' (inferred)' : ''} → `) : null,
         dot(n.type), ' ', el('button', { type: 'button', class: 'link ' + dim(s.id), onclick: () => showDetail(s.id) }, label(n)), ' ',
         s.edge ? location_(s.edge.evidence[0]) : location_(n));
     })));
@@ -410,16 +430,18 @@ function metaSections(n) {
     const configKeys = take('config_keys');
     if (configKeys) parts.push(...section('Config keys', el('ul', {}, configKeys.map(k => el('li', {}, el('code', {}, k))))));
   }
-  const rest = Object.entries(meta);
-  if (rest.length) parts.push(...section('Meta', grid(['Key', 'Value'], rest.map(([k, v]) => [k, text(v)]))));
+  const known = Object.entries(meta).filter(([k]) => k in META_TEXT), advanced = Object.entries(meta).filter(([k]) => !(k in META_TEXT));
+  if (known.length) parts.push(...section('Details', grid(['Name', 'Value'], known.map(([k, v]) => [META_TEXT[k], plainValue(v)]))));
+  if (advanced.length) parts.push(el('details', { class: 'advanced' }, el('summary', {}, 'Advanced (internal fields)'), grid(['Key', 'Value'], advanced.map(([k, v]) => [k, plainValue(v)]))));
   return parts;
 }
 
-function connections(title, edges, end) {
+function connections(title, edges, end, collapsed) {
   if (!edges.length) return [];
-  return section(`${title} (${edges.length})`, el('ul', {}, edges.map(e => el('li', {},
-    el('span', { class: 'edge-type' }, `${e.type}${e.meta.method ? ' ' + e.meta.method + '()' : ''}${e.meta.via ? ' · via ' + e.meta.via : ''}${e.confidence === 'inferred' ? ' · inferred' : ''} `),
-    nodeLink(e[end]), ' ', location_(e.evidence[0])))));
+  const list = el('ul', {}, edges.map(e => el('li', {},
+    el('span', { class: 'edge-type', title: e.type }, `${edgeName(e.type)}${e.meta.method ? ' ' + e.meta.method + '()' : ''}${e.meta.via ? ' · via ' + e.meta.via : ''}${e.confidence === 'inferred' ? ' · inferred' : ''} `),
+    nodeLink(e[end]), ' ', location_(e.evidence[0]))));
+  return collapsed ? [el('details', {}, el('summary', {}, `${title} (${edges.length})`), list)] : section(`${title} (${edges.length})`, list);
 }
 
 function showDetail(id) {
@@ -429,13 +451,14 @@ function showDetail(id) {
   box.replaceChildren(...[
     el('div', { class: 'muted' }, dot(n.type), ` ${n.type} · ${n.confidence}`, clientBadge(n) ? ` · ${clientBadge(n)}` : ''),
     el('h2', {}, label(n)),
-    el('code', {}, n.id),
+    el('details', { class: 'advanced' }, el('summary', {}, 'Technical id'), el('code', {}, n.id), ' ', el('button', { type: 'button', onclick: () => { try { navigator.clipboard.writeText(n.id); } catch { /* clipboard may be blocked */ } } }, 'Copy')),
     dimmed.has(id) ? el('p', { class: 'edge-type' }, `Not reachable as ${state.role} (static estimate).`) : null,
     el('p', {}, n.file ? [location_(n), ' ', el('a', { href: editorUrl(n.file, n.line) }, 'Open in editor')] : el('span', { class: 'muted' }, 'No source file (vendor, framework or unresolved).')),
     ...metaSections(n),
     ...section('Evidence', n.evidence.map(ev => el('div', {}, location_(ev), el('span', { class: 'edge-type' }, ' ' + ev.extractor), el('pre', {}, el('code', {}, ev.snippet))))),
-    ...connections('Outgoing', (out.get(id) || []).filter(usable), 'to'),
-    ...connections('Incoming', (inc.get(id) || []).filter(usable), 'from'),
+    ...connections('Links out', (out.get(id) || []).filter(e => usable(e) && e.type !== 'protected_by'), 'to'),
+    ...connections('Protects', (inc.get(id) || []).filter(e => usable(e) && e.type === 'protected_by'), 'from', true),
+    ...connections('Links in', (inc.get(id) || []).filter(e => usable(e) && e.type !== 'protected_by'), 'from'),
   ].filter(Boolean));
 }
 
@@ -544,6 +567,7 @@ $('role').addEventListener('change', e => {
   state.role = e.target.value;
   $('role-note').hidden = !state.role;
   dimmed = dimmedFor(state.role);
+  $('role-count').textContent = `${dimmed.size} of ${data.nodes.length} nodes dimmed for ${state.role}: this role cannot reach them, as far as middleware and role directives show. `;
   refresh();
 });
 

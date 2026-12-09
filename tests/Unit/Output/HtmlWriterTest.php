@@ -1,5 +1,6 @@
 <?php
 
+use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Output\HtmlWriter;
@@ -62,4 +63,21 @@ it('badges an Inertia page with its client framework and says a layout is one', 
     expect($html)->toContain('function clientBadge')
         ->and($html)->toContain('page:inertia::')
         ->and($html)->toContain('n.meta.kind');
+});
+
+it('names every edge type in plain words', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    foreach (EdgeType::cases() as $type) {
+        expect($html)->toContain("{$type->value}: '");
+    }
+});
+
+it('keeps raw ids and internal fields out of the main panel', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toContain('Technical id')
+        ->and($html)->toContain('Advanced (internal fields)')
+        ->and($html)->toContain('View as (estimate)')
+        ->and($html)->toContain('id="role-count"');
 });
