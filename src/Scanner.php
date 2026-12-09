@@ -9,6 +9,7 @@ use AbdullahDheir\Mapit\Extractors\EventExtractor;
 use AbdullahDheir\Mapit\Extractors\Extractor;
 use AbdullahDheir\Mapit\Extractors\FilamentExtractor;
 use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
+use AbdullahDheir\Mapit\Extractors\InertiaExtractor;
 use AbdullahDheir\Mapit\Extractors\JobExtractor;
 use AbdullahDheir\Mapit\Extractors\MigrationExtractor;
 use AbdullahDheir\Mapit\Extractors\ModelExtractor;
@@ -40,6 +41,7 @@ final class Scanner
         return new self([
             RouteExtractor::forApplication($app),
             ControllerExtractor::forApplication($app),
+            new InertiaExtractor,
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,
@@ -59,6 +61,7 @@ final class Scanner
         return new self([
             new RouteExtractor,
             new ControllerExtractor,
+            new InertiaExtractor,
             new FormRequestExtractor,
             new ModelExtractor,
             new MigrationExtractor,

@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Routes;
 
+use AbdullahDheir\Mapit\Inertia\PropReader;
 use AbdullahDheir\Mapit\Support\PhpParserFactory;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Support\Str;
@@ -29,7 +30,7 @@ final class StaticRouteReader
 {
     private const REGISTER = ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match'];
 
-    private const OTHER_TERMINALS = ['resource', 'apiResource', 'resources', 'apiResources', 'singleton', 'apiSingleton', 'view', 'redirect', 'permanentRedirect', 'group'];
+    private const OTHER_TERMINALS = ['resource', 'apiResource', 'resources', 'apiResources', 'singleton', 'apiSingleton', 'view', 'inertia', 'redirect', 'permanentRedirect', 'group'];
 
     private const ANY_VERBS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
@@ -254,6 +255,7 @@ final class StaticRouteReader
             $call['name'] === 'singleton' => $this->singleton($call, $calls, $terminal, $file, $ctx, false),
             $call['name'] === 'apiSingleton' => $this->singleton($call, $calls, $terminal, $file, $ctx, true),
             $call['name'] === 'view' => $this->view($call, $file, $ctx),
+            $call['name'] === 'inertia' => $this->inertia($call, $file, $ctx),
             in_array($call['name'], ['redirect', 'permanentRedirect'], true) => $this->redirect($call, $file, $ctx),
             default => $this->register($call, $file, $ctx),
         };
@@ -410,6 +412,21 @@ final class StaticRouteReader
         }
         $view = $this->literal($call['args'][1]->value ?? null);
         $action = $view === null ? RouteAction::unresolved() : RouteAction::view($view);
+
+        $this->routes[] = $this->definition(['GET'], $this->join($ctx['prefix'], $uri), $this->ownName($ctx), $ctx, $action, $file, $call['line']);
+    }
+
+    /** `Route::inertia($uri, $component, $props = [])`: a GET route that renders an Inertia page, no controller. */
+    private function inertia(array $call, string $file, array $ctx): void
+    {
+        $uri = $this->literal($call['args'][0]->value ?? null);
+        if ($uri === null) {
+            return;
+        }
+        $component = $this->literal($call['args'][1]->value ?? null);
+        $action = $component === null || $component === ''
+            ? RouteAction::unresolved()
+            : RouteAction::inertia($component, PropReader::read($call['args'][2] ?? null));
 
         $this->routes[] = $this->definition(['GET'], $this->join($ctx['prefix'], $uri), $this->ownName($ctx), $ctx, $action, $file, $call['line']);
     }

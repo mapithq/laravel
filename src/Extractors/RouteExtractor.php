@@ -11,6 +11,7 @@ use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Inertia\PropReader;
 use AbdullahDheir\Mapit\Middleware\AccessRules;
 use AbdullahDheir\Mapit\Middleware\MiddlewareRegistry;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
@@ -111,6 +112,7 @@ final class RouteExtractor implements Extractor
             'name' => $route->name,
             'domain' => $route->domain,
             'view' => $action->isView() ? $action->target : null,
+            'inertia' => $action->isInertia() ? $action->target : null,
             'redirect' => $action->isRedirect() ? $action->target : null,
             'status' => $action->isRedirect() ? $action->status : null,
             'vendor' => $route->vendor ? true : null,
@@ -137,6 +139,8 @@ final class RouteExtractor implements Extractor
 
         if ($action->isView()) {
             $this->addView($route, $routeEvidence, $graph);
+        } elseif ($action->isInertia()) {
+            $this->addInertia($route, $routeEvidence, $graph);
         } elseif ($action->isComponent()) {
             $this->addComponent($route, $routeEvidence, $locator, $files, $graph);
         } else {
@@ -179,6 +183,16 @@ final class RouteExtractor implements Extractor
             + ($route->vendor ? array_filter(['vendor' => true, 'package' => $route->package]) : []);
         $graph->addNode(new Node($page, NodeType::Page, substr(strrchr('\\'.$class, '\\'), 1), $file, $line, $meta, Confidence::Certain, $evidence));
         $graph->addEdge(new Edge($route->id(), $page, EdgeType::Renders, Confidence::Certain, [$routeEvidence], ['via' => 'livewire']));
+    }
+
+    /** `Route::inertia()`: the route renders an Inertia page. InertiaExtractor adds the component file. */
+    private function addInertia(RouteDefinition $route, Evidence $evidence, Graph $graph): void
+    {
+        $component = $route->action->target;
+        $page = "page:inertia::{$component}";
+
+        $graph->addNode(new Node($page, NodeType::Page, $component, null, null, [], Confidence::Certain, [$evidence]));
+        $graph->addEdge(new Edge($route->id(), $page, EdgeType::Renders, Confidence::Certain, [$evidence], PropReader::meta('Route::inertia', $route->action->props)));
     }
 
     /**

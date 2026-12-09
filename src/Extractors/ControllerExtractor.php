@@ -47,6 +47,9 @@ final class ControllerExtractor implements Extractor
 
     private MethodAnalyzer $analyzer;
 
+    /** Set by `supports()`: the app has `inertia-laravel`, so `Inertia::render()` names pages. */
+    private bool $inertia = false;
+
     public function __construct(private readonly ?RuntimeRouteReader $runtime = null) {}
 
     public static function forApplication(Application $app): self
@@ -56,6 +59,8 @@ final class ControllerExtractor implements Extractor
 
     public function supports(Stack $stack): bool
     {
+        $this->inertia = $stack->hasInertiaServer;
+
         return true;
     }
 
@@ -76,7 +81,7 @@ final class ControllerExtractor implements Extractor
         }
         ksort($actions, SORT_STRING);
 
-        $this->walker = new ChainWalker($files, $graph, self::NAME, $routes);
+        $this->walker = new ChainWalker($files, $graph, self::NAME, $routes, $this->inertia);
         $this->locator = $this->walker->locator;
         $this->kinds = $this->walker->kinds;
         $this->analyzer = $this->walker->analyzer;

@@ -6,6 +6,7 @@ use AbdullahDheir\Mapit\Externals\SdkRegistry;
 use AbdullahDheir\Mapit\Externals\ServiceConfig;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\EdgeType;
+use AbdullahDheir\Mapit\Inertia\PropReader;
 use AbdullahDheir\Mapit\Routes\ClassLocator;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -76,6 +77,8 @@ final class MethodAnalyzer
         private readonly ClassLocator $locator,
         private readonly ClassKinds $kinds,
         private readonly ServiceConfig $config,
+        /** The app has `inertia-laravel`: `Inertia::render()` and `inertia()` name pages. */
+        private readonly bool $inertia = false,
     ) {}
 
     /** @return list<Finding> empty when the app does not declare the method */
@@ -313,6 +316,7 @@ final class MethodAnalyzer
 
         match (true) {
             $function === 'view' => $this->renders($first),
+            $this->inertia && $function === 'inertia' => $this->inertiaHelper($calls),
             $function === 'to_route' => $this->redirects($first),
             $function === 'redirect' && $second !== null && $second['name'] === 'route' => $this->redirects($second),
             $function === 'response' && $second !== null && $second['name'] === 'view' => $this->renders($second),
@@ -360,6 +364,12 @@ final class MethodAnalyzer
             case 'View':
                 if ($method === 'make') {
                     $this->renders($first);
+                }
+
+                return;
+            case PropReader::FACADE:
+                if ($this->inertia) {
+                    $this->inertiaFacade($calls);
                 }
 
                 return;
@@ -574,14 +584,76 @@ final class MethodAnalyzer
         $this->findings[] = new Finding(EdgeType::Renders, "page:{$view}", $view, $this->file, $call['line']);
     }
 
-    /** The target is `route:?:<name>`; the extractor swaps in the real route. */
-    private function redirects(array $call): void
+    /** `inertia('Page', [...])`, `inertia()->render(...)` and `inertia()->location(...)`. */
+    private function inertiaHelper(array $calls): void
+    {
+        $first = $calls[0];
+        if ($first['args'] !== []) {
+            $this->inertiaRender($first, $calls, 'inertia()');
+
+            return;
+        }
+        $second = $calls[1] ?? null;
+        match (strtolower((string) ($second['name'] ?? ''))) {
+            'render' => $this->inertiaRender($second, $calls, 'inertia()'),
+            'location' => $this->inertiaLocation($second),
+            default => null,
+        };
+    }
+
+    /** `Inertia::render('Page', [...])` and `Inertia::location(route('x'))`. */
+    private function inertiaFacade(array $calls): void
+    {
+        match (strtolower((string) $calls[0]['name'])) {
+            'render' => $this->inertiaRender($calls[0], $calls, 'Inertia::render'),
+            'location' => $this->inertiaLocation($calls[0]),
+            default => null,
+        };
+    }
+
+    /**
+     * A page name that is a literal. The props are the keys of a literal array; `->with()` adds
+     * some this does not read, so the list is then not complete.
+     *
+     * @param  list<array<string, mixed>>  $chain
+     */
+    private function inertiaRender(array $call, array $chain, string $via): void
+    {
+        $component = $this->literal($call['args'][0]->value ?? null);
+        if ($component === null || $component === '') {
+            return;
+        }
+        $props = PropReader::read($call['args'][1] ?? null);
+        $with = array_filter($chain, static fn (array $c): bool => strtolower((string) $c['name']) === 'with') !== [];
+
+        $this->findings[] = new Finding(
+            EdgeType::Renders, "page:inertia::{$component}", $component, $this->file, $call['line'],
+            PropReader::meta($via, $props, ! $with),
+        );
+    }
+
+    /** Only `Inertia::location(route('name'))` names a route; a URL string is not followed. */
+    private function inertiaLocation(array $call): void
+    {
+        $target = $call['args'][0]->value ?? null;
+        if (! $target instanceof Expr\FuncCall || ! $target->name instanceof Name || strtolower($target->name->toString()) !== 'route') {
+            return;
+        }
+        $this->redirects(['args' => $target->args, 'line' => $target->getStartLine()], ['via' => 'Inertia::location']);
+    }
+
+    /**
+     * The target is `route:?:<name>`; the extractor swaps in the real route.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function redirects(array $call, array $meta = []): void
     {
         $name = $this->literal($call['args'][0]->value ?? null);
         if ($name === null || $name === '') {
             return;
         }
-        $this->findings[] = new Finding(EdgeType::NavigatesTo, "route:?:{$name}", $name, $this->file, $call['line']);
+        $this->findings[] = new Finding(EdgeType::NavigatesTo, "route:?:{$name}", $name, $this->file, $call['line'], $meta);
     }
 
     private function authorizes(array $call): void
