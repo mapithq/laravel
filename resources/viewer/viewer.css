@@ -67,3 +67,5 @@ a { color: var(--accent); }
   #tree { max-height: 40vh; }
   #graph { flex: none; height: 60vh; }
 }
+details.advanced { margin: 0.5rem 0; }
+details.advanced > summary { color: var(--muted); cursor: pointer; }
