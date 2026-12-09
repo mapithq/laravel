@@ -232,10 +232,17 @@ function neighborsOf(id, focus) {
   return result;
 }
 
+/* Inertia: the client framework of a page, and whether a page node is really a layout or component. */
+const CLIENTS = { vue3: 'Vue 3', vue2: 'Vue 2', vue: 'Vue', react: 'React', svelte: 'Svelte' };
+function clientBadge(n) {
+  if (n.type !== 'page' || !n.id.startsWith('page:inertia::') || !n.meta.client) return '';
+  return `‹${CLIENTS[n.meta.client] || n.meta.client}${n.meta.kind ? ' ' + n.meta.kind : ''}›`;
+}
+
 function badges(id) {
   const names = (out.get(id) || []).filter(e => e.type === 'protected_by' && usable(e) && shown(e.to))
     .sort((a, b) => (a.meta.position || 0) - (b.meta.position || 0)).map(e => `[${nodes.get(e.to).label}]`);
-  return [...new Set(names)].join(' ');
+  return [clientBadge(nodes.get(id)), ...new Set(names)].filter(Boolean).join(' ');
 }
 
 function neighborhood(id) {
@@ -419,7 +426,7 @@ function showDetail(id) {
   if (!id) { box.replaceChildren(el('p', { class: 'muted' }, 'Nothing selected.')); return; }
   const n = nodes.get(id);
   box.replaceChildren(...[
-    el('div', { class: 'muted' }, dot(n.type), ` ${n.type} · ${n.confidence}`),
+    el('div', { class: 'muted' }, dot(n.type), ` ${n.type} · ${n.confidence}`, clientBadge(n) ? ` · ${clientBadge(n)}` : ''),
     el('h2', {}, label(n)),
     el('code', {}, n.id),
     dimmed.has(id) ? el('p', { class: 'edge-type' }, `Not reachable as ${state.role} (static estimate).`) : null,

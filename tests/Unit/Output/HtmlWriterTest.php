@@ -55,3 +55,11 @@ it('writes the file, creating directories', function () {
 
     expect(is_file($path))->toBeTrue();
 });
+
+it('badges an Inertia page with its client framework and says a layout is one', function () {
+    $html = (new HtmlWriter)->render((new JsonWriter)->encode(new Graph), '/app');
+
+    expect($html)->toContain('function clientBadge')
+        ->and($html)->toContain('page:inertia::')
+        ->and($html)->toContain('n.meta.kind');
+});
