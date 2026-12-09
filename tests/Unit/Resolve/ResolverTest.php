@@ -72,7 +72,7 @@ it('keeps and logs a placeholder that matches nothing or several routes', functi
     expect($edge->to)->toBe('route:?:home')
         ->and($edge->confidence)->toBe(Confidence::Inferred)
         ->and($result->graph->node('route:?:home')->confidence)->toBe(Confidence::Inferred)
-        ->and($result->unresolved[0]->toArray())->toBe(['kind' => 'placeholder', 'id' => 'route:?:home', 'evidence' => ['app/A.php:9']]);
+        ->and($result->unresolved[0]->toArray())->toBe(['kind' => 'placeholder', 'id' => 'route:?:home', 'target' => ['by' => 'name', 'value' => 'home'], 'evidence' => ['app/A.php:9']]);
 })->with([
     'none' => [[]],
     'two' => [['route:GET:/a', 'route:GET:/b']],
@@ -196,4 +196,24 @@ it('leaves a script route name alone when two routes end with it', function () {
     $edge = collect(resolveGraph($graph)->graph->edges())->first(fn ($e) => $e->type === EdgeType::NavigatesTo);
 
     expect($edge->to)->toBe('route:?:orders.index');
+});
+
+it('says what an unresolved reference looked for', function () {
+    $graph = redirectTo(graphWithAction(), 'route:?:PUT:a.update', ['name' => 'a.update', 'method' => 'PUT']);
+    $graph = redirectTo($graph, 'route:?:POST:/x/y', ['uri' => '/x/y', 'method' => 'POST']);
+    $graph = redirectTo($graph, 'route:?:action:App\\A@b', ['action' => 'App\\A@b']);
+
+    $targets = array_map(fn ($u) => $u->toArray()['target'], resolveGraph($graph)->unresolved);
+
+    expect($targets)->toContain(['by' => 'name', 'value' => 'a.update', 'method' => 'PUT'])
+        ->toContain(['by' => 'uri', 'value' => '/x/y', 'method' => 'POST'])
+        ->toContain(['by' => 'action', 'value' => 'App\\A@b']);
+});
+
+it('says which view is missing', function () {
+    $graph = graphWithAction()->addNode(makeNode('page:nope.page', NodeType::Page, null, null, evidence: [ev('app/A.php', 4)]));
+
+    $target = resolveGraph($graph)->unresolved[0]->toArray()['target'];
+
+    expect($target)->toBe(['by' => 'view', 'value' => 'nope.page']);
 });

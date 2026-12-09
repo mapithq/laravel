@@ -63,3 +63,12 @@ it('badges an Inertia page with its client framework and says a layout is one', 
         ->and($html)->toContain('page:inertia::')
         ->and($html)->toContain('n.meta.kind');
 });
+
+it('says in a sentence what could not be connected', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toContain('function unresolvedText')
+        ->and($html)->toContain('has no route with this name')
+        ->and($html)->toContain('built at run time')
+        ->and($html)->toContain('was not found');
+});

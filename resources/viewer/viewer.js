@@ -565,11 +565,33 @@ $('app-name').textContent = meta.app_name || '';
 document.title = 'Mapit · ' + (meta.app_name || '');
 $('stats').textContent = `${data.nodes.length} nodes · ${data.edges.length} edges` + (meta.scan_mode ? ` · ${meta.scan_mode} routes` : '');
 if (meta.fallback_reason) $('stats').title = meta.fallback_reason;
+/* ---------- unresolved ---------- */
+/* One plain sentence for each thing Mapit found in the code and could not connect. `target` says what was looked for. */
+function unresolvedText(u) {
+  const t = u.target, code = value => el('code', {}, value);
+  if (u.kind === 'dangling_edge') return ['A link to ', code(u.missing || u.id), ' was dropped: its target does not exist.'];
+  if (!t) return [`${u.kind}: `, code(u.missing || u.id)];
+  if (t.by === 'view') return ['View ', code(t.value), ' was not found.'];
+  if (t.by === 'action') return ['No route uses ', code(t.value), '.'];
+  if (t.by === 'uri') return ['No route for ', code(`${t.method || 'GET'} ${t.value}`), '.'];
+  if (t.value === 'route') return ['A route name built at run time', t.method ? ` (${t.method})` : '', ' cannot be read from the code.'];
+  if (t.value.includes('${')) return ['A route name built at run time (', code(t.value), ') cannot be read from the code.'];
+  return [code(`route('${t.value}')`), t.method ? ` (${t.method})` : '', ' has no route with this name.'];
+}
+
+function unresolvedSites(u) {
+  const sites = (u.evidence || []).map(site => { const cut = site.lastIndexOf(':'); return [site.slice(0, cut), Number(site.slice(cut + 1)) || 1]; });
+  const shown = sites.slice(0, 3).map(([file, line]) => location_({ file, line }));
+  const more = sites.length > 3 ? [` and ${sites.length - 3} more`] : [];
+  return sites.length ? ['Used in ', ...shown.flatMap((a, i) => i ? [', ', a] : [a]), ...more] : [];
+}
+
 const unresolved = meta.unresolved || [];
 if (unresolved.length) {
   $('unresolved').hidden = false;
   $('unresolved').querySelector('summary').textContent = `${unresolved.length} unresolved`;
-  $('unresolved').querySelector('ul').append(...unresolved.map(u => el('li', { class: 'code' }, `${u.kind}: ${u.missing || u.id} (${(u.evidence || []).join(', ')})`)));
+  $('unresolved').querySelector('summary').title = 'References in your code that Mapit could not connect to anything';
+  $('unresolved').querySelector('ul').append(...unresolved.map(u => el('li', {}, ...unresolvedText(u), ' ', ...unresolvedSites(u))));
 }
 
 renderTree();
