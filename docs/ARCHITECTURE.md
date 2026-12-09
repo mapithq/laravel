@@ -94,6 +94,7 @@ extractor runs after them to define each page at its component file.
 
 | Class | Role |
 |---|---|
+| `Resolve\RouteAliases` | Finds an app's alias map (a literal array of short names to route names in `app/`) so the Resolver can link a script route name that is not a suffix of the route's own (ADR 0028). |
 | `Inertia\PageResolver` | Component name to file: the app's resolver in `resources/js/app.*`, else `resources/js/Pages/`. |
 | `Inertia\Scan\JsLexer`, `ScriptScanner`, `ScriptCall` | A small JavaScript lexer and, over it, the `router` / `Inertia` / `$inertia` / `useForm` calls of a script: method, URL (`literal`, `pattern` or `dynamic`), `only`, line and the function each is in. |
 | `Inertia\Scan\MarkupScanner`, `VueReader`, `ClientElement` | The elements of a template and, for Vue, the links, forms and buttons that visit a URL, with their `v-if` conditions (ADR 0026). |

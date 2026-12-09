@@ -5,6 +5,7 @@ namespace AbdullahDheir\Mapit\Resolve;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Edge;
 use AbdullahDheir\Mapit\Graph\EdgeType;
+use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
@@ -34,9 +35,11 @@ final class Resolver
         $byName = [];
         /** @var array<string, true> $bySuffix canonical placeholder ids matched by the end of a route name */
         $bySuffix = [];
+        /** @var array<string, Evidence> $byAlias canonical placeholder ids matched through an app's alias map, and where the map says so */
+        $byAlias = [];
         $unresolved = [];
 
-        $this->routes($graph, $nodes, $renames, $unlinked, $byName, $bySuffix, $unresolved);
+        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
@@ -77,10 +80,16 @@ final class Resolver
 
             $confidence = $edge->confidence;
             $meta = $edge->meta;
+            $evidence = $edge->evidence;
             if (isset($byName[$from]) || isset($byName[$to])) {
                 // Finding the route does not settle which ternary branch runs.
                 $confidence = ($meta['via'] ?? null) === 'ternary' ? $confidence : Confidence::Certain;
                 $meta['resolved_by'] = 'name';
+            }
+            if (isset($byAlias[$from]) || isset($byAlias[$to])) {
+                $confidence = Confidence::Inferred;
+                $meta['resolved_by'] = 'alias';
+                $evidence = [...$evidence, $byAlias[$from] ?? $byAlias[$to]];
             }
             if (isset($bySuffix[$from]) || isset($bySuffix[$to])) {
                 $confidence = Confidence::Inferred;
@@ -90,7 +99,7 @@ final class Resolver
                 $confidence = Confidence::Inferred;
             }
 
-            $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $edge->evidence, $meta));
+            $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $evidence, $meta));
         }
 
         usort($unresolved, static fn (UnresolvedReference $a, UnresolvedReference $b): int => strcmp($a->kind, $b->kind) ?: strcmp($a->id, $b->id));
@@ -102,9 +111,10 @@ final class Resolver
      * `route:?:` placeholders, by route name, handling action, or method and URI.
      * Exactly one match rewrites it; none or several leaves the placeholder in place. A
      * placeholder that says `suffix` (a name from a script, where the app may build its own
-     * prefix) may also match the one route whose name ends with `.` and that name: inferred.
+     * prefix) is first looked up in the app's own alias map (see RouteAliases), then may match
+     * the one route whose name ends with `.` and that name: both inferred.
      */
-    private function routes(Graph $graph, array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$unresolved): void
+    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved): void
     {
         $names = $uris = $actions = [];
         foreach ($graph->edges() as $edge) {
@@ -126,9 +136,21 @@ final class Resolver
             }
         }
 
+        $aliases = null;
         foreach ($nodes as $key => $node) {
             if ($node->type !== NodeType::Route || ! $this->isPlaceholder($node)) {
                 continue;
+            }
+            if (($node->meta['suffix'] ?? false) === true && isset($node->meta['name']) && ! isset($names[$node->meta['name']])) {
+                $aliases ??= RouteAliases::find($files, array_keys($names));
+                $alias = $aliases[$node->meta['name']] ?? null;
+                $targets = $alias === null ? [] : ($names[$alias['target']] ?? []);
+                if (count($targets) === 1) {
+                    $renames[$key] = $targets[0];
+                    $byAlias[$key] = new Evidence($alias['file'], $alias['line'], 'RouteAliases', "'{$node->meta['name']}' => '{$alias['target']}'");
+
+                    continue;
+                }
             }
             $named = isset($node->meta['name']) ? ($names[$node->meta['name']] ?? []) : [];
             // `PUT` and `PATCH` may be registered apart under one name; the form says which.
