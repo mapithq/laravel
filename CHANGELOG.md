@@ -10,6 +10,8 @@ All notable changes to `mapit` will be documented in this file.
 
 ### Changed
 - Viewer: the unresolved list says in a sentence what was not found (`route('a.b')` has no route with this name, a route name built at run time, a missing view) and links each place in your editor. `metadata.unresolved` gains `target`, the name, URI, action or view that was looked for (ADR 0030).
+
+- Viewer, plain words: edge types read as phrases (`protected by`, `stored in`, `policy for`), meta fields as names (`Front end`, `Shown when`) with internal fields under "Advanced", the raw node id under "Technical id", middleware shown once (a middleware lists the routes it protects in a closed section), and clearer wording for shared nodes, "Draw all N anyway" and "View as (estimate)", which now says how many nodes it dims.
 - A `ui_element` whose text is a translation call or key (`$t`, `t`, `__`, `trans`, `@lang`) shows the text from the app's language files (`lang/`, `resources/lang/`, client locale JSON), the key in `meta.label_key`; code the scanner cannot evaluate is named by kind and place (`meta.label_expr`). The viewer explains Trace and searches by key (ADR 0029).
 - A script route name is first looked up in the app's own alias map (a literal PHP array of short names to route names), so `route('company.dashboard')` reaches `web.company.dashboard` even when an `api.` route ends alike; the edge is `inferred`, `resolved_by: alias` (ADR 0028).
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.

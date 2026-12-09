@@ -1,5 +1,6 @@
 <?php
 
+use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Output\HtmlWriter;
@@ -71,4 +72,21 @@ it('says in a sentence what could not be connected', function () {
         ->and($html)->toContain('has no route with this name')
         ->and($html)->toContain('built at run time')
         ->and($html)->toContain('was not found');
+});
+
+it('names every edge type in plain words', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    foreach (EdgeType::cases() as $type) {
+        expect($html)->toContain("{$type->value}: '");
+    }
+});
+
+it('keeps raw ids and internal fields out of the main panel', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
+
+    expect($html)->toContain('Technical id')
+        ->and($html)->toContain('Advanced (internal fields)')
+        ->and($html)->toContain('View as (estimate)')
+        ->and($html)->toContain('id="role-count"');
 });
