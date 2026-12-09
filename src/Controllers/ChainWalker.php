@@ -39,10 +39,11 @@ final class ChainWalker
         private readonly Graph $graph,
         private readonly string $extractor,
         private readonly array $routes = [],
+        bool $inertia = false,
     ) {
         $this->locator = new ClassLocator($files);
         $this->kinds = new ClassKinds($this->locator, $files);
-        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files));
+        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files), $inertia);
         $this->implementations = new Implementations($files, $this->locator, $this->kinds);
     }
 
@@ -99,7 +100,7 @@ final class ChainWalker
                     $confidence = Confidence::Inferred;
                     $nodeMeta = ['unresolved' => true, 'name' => $finding->label];
                 }
-                $meta = ['route_name' => $finding->label];
+                $meta = ['route_name' => $finding->label, ...$meta];
             }
             if (in_array($finding->type, [EdgeType::Calls, EdgeType::Reads, EdgeType::Writes, EdgeType::Dispatches, EdgeType::RequestsExternal], true) && $fromMethod !== null) {
                 $meta['from_method'] = $fromMethod;

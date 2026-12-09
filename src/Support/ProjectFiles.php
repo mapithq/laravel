@@ -113,6 +113,17 @@ final class ProjectFiles
         return $this->list('resources/views', '.blade.php', blade: true);
     }
 
+    /**
+     * resources/js/**: the scripts and components of an Inertia client. Not part of `all()`,
+     * so only an app that has one pays for the walk.
+     *
+     * @return list<string>
+     */
+    public function frontend(): array
+    {
+        return $this->list('resources/js', ['.vue', '.jsx', '.tsx', '.svelte', '.js', '.ts', '.mjs', '.mts'], blade: false);
+    }
+
     /** @return list<string> every file above, sorted */
     public function all(): array
     {
@@ -123,9 +134,10 @@ final class ProjectFiles
     }
 
     /** @return list<string> */
-    private function list(string $dir, string $suffix, bool $blade): array
+    private function list(string $dir, string|array $suffix, bool $blade): array
     {
-        $key = "{$dir}|{$suffix}";
+        $suffixes = (array) $suffix;
+        $key = "{$dir}|".implode(',', $suffixes);
         if (isset($this->cache[$key])) {
             return $this->cache[$key];
         }
@@ -144,7 +156,11 @@ final class ProjectFiles
         $found = [];
         foreach (new RecursiveIteratorIterator($tree) as $file) {
             $name = $file->getFilename();
-            if (! str_ends_with($name, $suffix) || (! $blade && str_ends_with($name, '.blade.php'))) {
+            $matches = false;
+            foreach ($suffixes as $wanted) {
+                $matches = $matches || str_ends_with($name, $wanted);
+            }
+            if (! $matches || (! $blade && str_ends_with($name, '.blade.php'))) {
                 continue;
             }
             $found[] = $dir.'/'.str_replace('\\', '/', substr($file->getPathname(), strlen($base) + 1));

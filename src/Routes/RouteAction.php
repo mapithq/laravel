@@ -17,9 +17,15 @@ final readonly class RouteAction
         public ?string $file = null,
         public ?int $line = null,
         public bool $inferred = false,
-        /** The view name (`view`) or the destination (`redirect`). */
+        /** The view name (`view`), the page name (`inertia`) or the destination (`redirect`). */
         public ?string $target = null,
         public ?int $status = null,
+        /**
+         * `inertia`: the literal prop keys, how each loads, and whether the list is complete.
+         *
+         * @var array{props: list<string>, flags: array<string, list<string>>, complete: bool}|null
+         */
+        public ?array $props = null,
     ) {}
 
     public static function controller(string $class, string $method, ?string $file = null, ?int $line = null, bool $inferred = false): self
@@ -42,6 +48,16 @@ final readonly class RouteAction
     public static function view(string $name): self
     {
         return new self('view', target: $name);
+    }
+
+    /**
+     * `Route::inertia()`: renders an Inertia page, no controller.
+     *
+     * @param  array{props: list<string>, flags: array<string, list<string>>, complete: bool}  $props
+     */
+    public static function inertia(string $component, array $props): self
+    {
+        return new self('inertia', target: $component, props: $props);
     }
 
     /** `Route::redirect()` / `Route::permanentRedirect()`: sends the visitor to `$destination`. */
@@ -70,6 +86,11 @@ final readonly class RouteAction
         return $this->kind === 'view';
     }
 
+    public function isInertia(): bool
+    {
+        return $this->kind === 'inertia';
+    }
+
     public function isRedirect(): bool
     {
         return $this->kind === 'redirect';
@@ -92,6 +113,6 @@ final readonly class RouteAction
 
     public function withLocation(?string $file, ?int $line): self
     {
-        return new self($this->kind, $this->class, $this->method, $file, $line, $this->inferred, $this->target, $this->status);
+        return new self($this->kind, $this->class, $this->method, $file, $line, $this->inferred, $this->target, $this->status, $this->props);
     }
 }

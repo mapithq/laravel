@@ -169,7 +169,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 
 | Type | Key | Example |
 |---|---|---|
-| `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
+| `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>`, an Inertia page is `inertia::<Name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
 | `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
@@ -205,6 +205,20 @@ A route whose action is a Livewire component has no `controller_action`: it
 `renders` `page:livewire::<FQCN>`, defined at the class (`meta.livewire`, `meta.class`;
 `meta.vendor` and `meta.package` and no file for a package's component). `livewire`
 is a reserved view namespace, like `component`.
+
+### Inertia pages
+
+`Inertia::render('Orders/Index')`, `inertia('Orders/Index')` and `Route::inertia($uri, 'Orders/Index')`
+`renders` `page:inertia::Orders/Index`. The name is kept as written, `/` included. `inertia`
+is a reserved view namespace. The page is defined at its component file, line 1 (no file when
+the component does not exist: `meta.missing_component`).
+
+| Where | Meta |
+|---|---|
+| `page` | `component`, `client` (`vue3`, `vue2`, `react`, `svelte`), `file_via` (`resolver` or `convention`), `props` (sorted keys), `prop_flags` (key to `deferred`, `optional`, `lazy`, `always`, `merge`, `deep_merge`, `scroll`), `props_complete` |
+| `renders` edge | `via` (`Inertia::render`, `inertia()`, `Route::inertia`), and the `props`, `prop_flags`, `props_complete` of that call |
+| `middleware` node of `Inertia\Middleware` | `inertia: true`, `shared_props` (dotted paths, three levels) |
+| `route` node of `Route::inertia` | `inertia` (the component name) |
 
 ### Inline component pages
 

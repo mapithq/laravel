@@ -27,6 +27,24 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 | F4 | Panel auth pages, widgets and an action's `->url()` are not linked. | `->url(fn ($record) => ...)` | v0.2 |
 | F5 | In an overridden save handler `$record` is typed `Model`, so a write through it has no edge. | `$record->update($data)` | v0.2 |
 
+## Inertia
+
+The server side is read (ADR 0025); the client side is not yet. Size is the work to fix it:
+S under a day, M a few days, L a week or more.
+
+| # | Issue | Example | Target | Size |
+|---|---|---|---|---|
+| I1 | Links, forms and router calls in `.vue`, `.jsx`, `.tsx` and `.svelte` are not read: an Inertia page has no `ui_element` and no `navigates_to` / `submits_to` edge. | `<Link href="/orders">` | Inertia PRs 2 to 4 | L |
+| I2 | Wayfinder and Ziggy URLs, imported child components and layouts are not resolved. | `route('orders.index')` | Inertia PR 5 | M |
+| I3 | A page name that is not a literal gives no page. | `Inertia::render($component)`, `Route::inertia('/x', config('app.page'))` | — | S |
+| I4 | `Inertia::share()` in a service provider is not read, and neither is a `share()` that returns a variable or calls a helper. | `Inertia::share('flash', ...)` | v0.2 | S |
+| I5 | `Inertia::location()` with a URL string, and `redirect()->away()`, are not followed. | `Inertia::location('/orders')` | v0.2 | S |
+| I6 | `Inertia::render()` reached through a typed `ResponseFactory` or `app(ResponseFactory::class)` is not read. | `$factory->render('Home')` | v0.2 | S |
+| I7 | An alias built by a function, a variable or a `tsconfig` `extends` is not read, and a page resolver that is a hand-written map is not understood (the `Pages` convention is tried instead). | `resolve: (name) => pages[name]` | v0.2 | M |
+| I8 | A page file that no route or controller renders is not listed. | `resources/js/Pages/Old.vue` | v0.2 | S |
+| I9 | `files_scanned` does not count `resources/js`. | — | v0.2 | S |
+| I10 | A page rendered by a closure a package calls has no routed action, so no `renders` edge (see also C6). | `Fortify::loginView(fn () => Inertia::render('Login'))` | v0.2 | M |
+
 ## Migrations and models
 
 | # | Issue | Example | Target |

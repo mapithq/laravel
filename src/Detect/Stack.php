@@ -21,5 +21,16 @@ final readonly class Stack
         public FrontendTool $frontendTool = FrontendTool::None,
         /** Like `laravelMajor`, for `filament/filament`. */
         public ?int $filamentMajor = null,
+        /** `inertiajs/inertia-laravel` is a Composer dependency. `hasInertia` also fires on the npm side alone. */
+        public bool $hasInertiaServer = false,
+        /** Like `laravelMajor`, for `inertiajs/inertia-laravel`. */
+        public ?int $inertiaMajor = null,
+        public bool $hasSvelte = false,
+        /**
+         * Inertia clients in `package.json`, any of `vue3`, `vue2`, `react`, `svelte`, in that order.
+         *
+         * @var list<string>
+         */
+        public array $inertiaClients = [],
     ) {}
 }

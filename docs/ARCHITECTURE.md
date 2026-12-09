@@ -86,6 +86,24 @@ Runs when `filament/filament` 3 or later is required (ADR 0024).
 | `Filament\SchemaReader` | Fields, columns, filters and actions, following the app's own helpers. |
 | `Livewire\ComponentActions` | Turns a component method or closure into a followed `controller_action`; not Filament-specific. |
 
+## Inertia adapter (`src/Extractors/InertiaExtractor.php`, `src/Inertia`)
+
+Runs when `inertiajs/inertia-laravel` is required (ADR 0025). The server side only: the
+route and controller extractors emit `page:inertia::<Name>` and the `renders` edge, and this
+extractor runs after them to define each page at its component file.
+
+| Class | Role |
+|---|---|
+| `Inertia\PageResolver` | Component name to file: the app's resolver in `resources/js/app.*`, else `resources/js/Pages/`. |
+| `Inertia\AliasMap` | `@/` and friends, from `vite.config.*` and `tsconfig.json` / `jsconfig.json`; also resolves relative imports. |
+| `Inertia\PropReader` | Literal prop keys and their `defer` / `optional` / `lazy` / `always` / `merge` flags. |
+| `Inertia\SharedProps` | The keys `HandleInertiaRequests::share()` returns. |
+| `Support\ProjectFiles::frontend()` | Lists `resources/js/**`; not part of `all()`, so `files_scanned` does not count it. |
+
+The stack gate is `Stack::hasInertiaServer`; `ControllerExtractor` keeps it from `supports()`
+and hands it to `ChainWalker` / `MethodAnalyzer`, so `Inertia::render()` is not read in an
+app without the package.
+
 ## Route extractor (`src/Extractors/RouteExtractor.php`, `src/Routes`)
 
 Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /

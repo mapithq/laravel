@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Routes;
 
+use AbdullahDheir\Mapit\Inertia\PropReader;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use ReflectionClass;
@@ -130,10 +131,13 @@ final class RuntimeRouteReader
     {
         $uses = $route->getAction('uses');
 
-        // Route::view() and Route::redirect() register a framework controller and keep their arguments in the defaults.
+        // Route::view(), Route::inertia() and Route::redirect() register a framework controller and keep their arguments in the defaults.
         $framework = is_string($uses) ? ltrim($uses, '\\') : null;
         if ($framework === 'Illuminate\\Routing\\ViewController@__invoke' && is_string($route->defaults['view'] ?? null)) {
             return RouteAction::view($route->defaults['view']);
+        }
+        if ($framework === 'Inertia\\Controller@__invoke' && is_string($route->defaults['component'] ?? null)) {
+            return RouteAction::inertia($route->defaults['component'], PropReader::fromArray((array) ($route->defaults['props'] ?? [])));
         }
         if ($framework === 'Illuminate\\Routing\\RedirectController@__invoke' && is_string($route->defaults['destination'] ?? null)) {
             return RouteAction::redirect($route->defaults['destination'], (int) ($route->defaults['status'] ?? 302));
