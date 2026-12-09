@@ -19,14 +19,15 @@ final class ScriptScanner
     private const NOT_A_NAME = ['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'await', 'async', 'with'];
 
     /**
-     * @return array{calls: list<ScriptCall>, functions: array<string, list<ScriptCall>>, forms: list<string>, bare: list<string>}
+     * @return array{calls: list<ScriptCall>, functions: array<string, list<ScriptCall>>, forms: list<string>, bare: list<string>, imports: array<string, array{imported: string, spec: string, line: int}>}
      */
     public static function scan(string $source, int $firstLine = 1): array
     {
         $tokens = JsLexer::tokens($source, $firstLine);
         $forms = self::forms($tokens);
         $bare = self::bareVerbs($tokens);
-        $calls = self::calls($tokens, $source, $forms, $bare);
+        $imports = self::imports($tokens);
+        $calls = self::calls($tokens, $source, $forms, $bare, $imports);
 
         $functions = [];
         foreach ($calls as $call) {
@@ -35,7 +36,7 @@ final class ScriptScanner
             }
         }
 
-        return ['calls' => $calls, 'functions' => $functions, 'forms' => $forms, 'bare' => $bare];
+        return ['calls' => $calls, 'functions' => $functions, 'forms' => $forms, 'bare' => $bare, 'imports' => $imports];
     }
 
     /**
@@ -44,9 +45,10 @@ final class ScriptScanner
      *
      * @param  list<string>  $forms
      * @param  list<string>  $bare  verbs taken out of `useForm()`: `const { post } = useForm()`
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return array{calls: list<ScriptCall>, handler: string|null}
      */
-    public static function expression(string $source, int $line, array $forms = [], array $bare = []): array
+    public static function expression(string $source, int $line, array $forms = [], array $bare = [], array $imports = []): array
     {
         $tokens = JsLexer::tokens($source, $line);
         $handler = null;
@@ -54,20 +56,124 @@ final class ScriptScanner
             $handler = $tokens[0][1];
         }
 
-        return ['calls' => self::calls($tokens, $source, $forms, $bare), 'handler' => $handler];
+        return ['calls' => self::calls($tokens, $source, $forms, $bare, $imports), 'handler' => $handler];
     }
 
     /**
      * The source of one URL expression as the template or script wrote it, for the label of
      * an element whose target cannot be read.
      *
-     * @return array{0: string, 1: string} `[kind, url]`
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string} `[kind, url]`, and `form` / a verb when the target said so
      */
-    public static function url(string $expression, int $line = 1): array
+    public static function url(string $expression, int $line = 1, array $imports = []): array
     {
         $tokens = JsLexer::tokens($expression, $line);
 
-        return self::classify($tokens, $expression);
+        return self::classify($tokens, $expression, $imports);
+    }
+
+    /**
+     * What the file imports: `import X from 'a'`, `import { A, B as C } from 'b'`, `import * as N from 'c'`.
+     *
+     * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
+     * @return array<string, array{imported: string, spec: string, line: int}> by local name
+     */
+    public static function imports(array $tokens): array
+    {
+        $imports = [];
+        $count = count($tokens);
+        for ($i = 0; $i < $count; $i++) {
+            if ($tokens[$i][0] !== JsLexer::ID || $tokens[$i][1] !== 'import' || ($tokens[$i + 1][1] ?? '') === '(' || ($tokens[$i + 1][1] ?? '') === '.') {
+                continue;
+            }
+            $names = [];
+            $j = $i + 1;
+            if (($tokens[$j][1] ?? '') === 'type') {
+                $j++;
+            }
+            for (; $j < $count && ! ($tokens[$j][0] === JsLexer::ID && $tokens[$j][1] === 'from'); $j++) {
+                $token = $tokens[$j];
+                if ($token[0] === JsLexer::STR) { // `import 'side-effect'`
+                    break;
+                }
+                if ($token[0] === JsLexer::P && $token[1] === '*') { // `* as ns`
+                    if (($tokens[$j + 2][0] ?? '') === JsLexer::ID) {
+                        $names[] = [$tokens[$j + 2][1], '*'];
+                    }
+                    $j += 2;
+
+                    continue;
+                }
+                if ($token[0] !== JsLexer::ID || in_array($token[1], ['type', 'as'], true)) {
+                    continue;
+                }
+                if (($tokens[$j - 1][1] ?? '') === 'as') { // `A as B`: B is the local name
+                    if ($names !== []) {
+                        $names[count($names) - 1][0] = $token[1];
+                    }
+
+                    continue;
+                }
+                $names[] = [$token[1], self::insideBraces($tokens, $j, $i) ? $token[1] : 'default'];
+            }
+            $spec = $tokens[$j + 1] ?? null;
+            if (($tokens[$j][1] ?? '') === 'from' && $spec !== null && $spec[0] === JsLexer::STR) {
+                foreach ($names as [$local, $imported]) {
+                    $imports[$local] = ['imported' => $imported, 'spec' => $spec[1], 'line' => $tokens[$i][2]];
+                }
+            }
+        }
+
+        return $imports;
+    }
+
+    /**
+     * The layout a script names: `defineOptions({ layout: X })`, `layout: [X, Y]`, `Page.layout = X`,
+     * `export const layout = X`.
+     *
+     * @return list<array{local: string|null, spec: string|null, line: int}>
+     */
+    public static function layouts(string $source, int $firstLine = 1): array
+    {
+        $tokens = JsLexer::tokens($source, $firstLine);
+        $found = [];
+        foreach ($tokens as $i => $token) {
+            if ($token[0] !== JsLexer::ID || $token[1] !== 'layout') {
+                continue;
+            }
+            $next = $tokens[$i + 1][1] ?? '';
+            $previous = $tokens[$i - 1][1] ?? '';
+            if ($next === ':' || ($next === '=' && in_array($previous, ['.', 'const', 'let', 'var'], true))) {
+                $after = $tokens[$i + 2] ?? null;
+                if ($after !== null && $after[0] === JsLexer::ID) {
+                    $found[] = ['local' => $after[1], 'spec' => null, 'line' => $token[2]];
+                } elseif ($after !== null && $after[1] === '[') {
+                    for ($j = $i + 3; $j < count($tokens) && $tokens[$j][1] !== ']'; $j++) {
+                        if ($tokens[$j][0] === JsLexer::ID) {
+                            $found[] = ['local' => $tokens[$j][1], 'spec' => null, 'line' => $token[2]];
+                        }
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens */
+    private static function insideBraces(array $tokens, int $at, int $from): bool
+    {
+        for ($k = $at - 1; $k > $from; $k--) {
+            if ($tokens[$k][1] === '{') {
+                return true;
+            }
+            if ($tokens[$k][1] === '}') {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /** @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens @return list<string> */
@@ -111,9 +217,10 @@ final class ScriptScanner
      * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
      * @param  list<string>  $forms
      * @param  list<string>  $bare
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return list<ScriptCall>
      */
-    private static function calls(array $tokens, string $source, array $forms, array $bare = []): array
+    private static function calls(array $tokens, string $source, array $forms, array $bare = [], array $imports = []): array
     {
         $calls = [];
         /** @var list<string|null> $frames the name of each open `{` */
@@ -150,7 +257,8 @@ final class ScriptScanner
 
             $options = $args[$isForm ? 1 : self::OPTIONS_AT[$verb]] ?? [];
             $method = $verb === 'visit' ? (self::optionString($options, 'method') ?? 'get') : $verb;
-            [$kind, $url] = self::classify($args[0], $source);
+            [$kind, $url] = self::classify($args[0], $source, $imports);
+            $explicit = $verb !== 'visit' || self::optionString($options, 'method') !== null;
 
             $owner = null;
             foreach (array_reverse($frames) as $name) {
@@ -162,7 +270,7 @@ final class ScriptScanner
             // `const go = () => router.visit('/x')` has no braces to name it.
             $owner ??= ($tokens[$i - 1][1] ?? '') === '=>' ? self::arrowName($tokens, $i - 1) : null;
 
-            $calls[] = new ScriptCall(strtoupper($method), $kind, $url, self::optionList($options, 'only'), $tokens[$i][2], $owner);
+            $calls[] = new ScriptCall(strtoupper($method), $kind, $url, self::optionList($options, 'only'), $tokens[$i][2], $owner, $explicit);
             $i = $open;
         }
 
@@ -240,12 +348,17 @@ final class ScriptScanner
 
     /**
      * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
-     * @return array{0: string, 1: string}
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string}
      */
-    private static function classify(array $tokens, string $source): array
+    private static function classify(array $tokens, string $source, array $imports = []): array
     {
         if ($tokens === []) {
             return [ScriptCall::DYNAMIC, ''];
+        }
+        $named = self::named($tokens, $imports);
+        if ($named !== null) {
+            return $named;
         }
         // Split on a top-level `+`.
         $pieces = [[]];
@@ -393,5 +506,96 @@ final class ScriptScanner
         }
 
         return 0;
+    }
+
+    /** Wayfinder's verbs and helpers on a generated function: `store.url()`, `store.post()`, `store.form()`. */
+    private const GENERATED = ['url', 'get', 'post', 'put', 'patch', 'delete', 'head', 'form'];
+
+    /**
+     * A target that names a route: Ziggy's `route('x', ...)`, a Wayfinder named-route function
+     * (`edit.url()` imported from `@/routes/account`) or a Wayfinder action (`store.url()` imported
+     * from `@/actions/App/Http/Controllers/OrderController`). The whole expression has to be that
+     * one call, or it is not read.
+     *
+     * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string}|null
+     */
+    private static function named(array $tokens, array $imports): ?array
+    {
+        $i = 0;
+        if (($tokens[0][1] ?? '') === 'this' && ($tokens[1][1] ?? '') === '.') {
+            $i = 2;
+        }
+        if (($tokens[$i][0] ?? '') !== JsLexer::ID) {
+            return null;
+        }
+        $local = $tokens[$i][1];
+
+        // Ziggy
+        if ($local === 'route' && ($tokens[$i + 1][1] ?? '') === '(' && ($tokens[$i + 2][0] ?? '') === JsLexer::STR && self::spans($tokens, $i + 1, true)) {
+            return [ScriptCall::ROUTE, $tokens[$i + 2][1]];
+        }
+
+        if (! isset($imports[$local])) {
+            return null;
+        }
+        $members = [];
+        $j = $i + 1;
+        while (($tokens[$j][1] ?? '') === '.' && ($tokens[$j + 1][0] ?? '') === JsLexer::ID) {
+            $members[] = $tokens[$j + 1][1];
+            $j += 2;
+        }
+        if (($tokens[$j][1] ?? '') !== '(' || ! self::spans($tokens, $j)) {
+            return null;
+        }
+        $hint = in_array('form', $members, true) ? 'form' : null;
+        foreach ($members as $member) {
+            if (in_array($member, ['get', 'post', 'put', 'patch', 'delete', 'head'], true)) {
+                $hint = strtoupper($member);
+            }
+        }
+        $plain = array_values(array_filter($members, static fn (string $m): bool => ! in_array($m, self::GENERATED, true)));
+        $import = $imports[$local];
+
+        if (preg_match('#(?:^|/)actions/((?:[\w.-]+/)*[\w.-]+)$#', $import['spec'], $m)) {
+            $class = str_replace('/', '\\', $m[1]);
+            $method = $import['imported'] === 'default' || $import['imported'] === '*' ? ($plain[0] ?? '__invoke') : $import['imported'];
+
+            return [ScriptCall::ACTION, "{$class}@{$method}"] + ($hint === null ? [] : [2 => $hint]);
+        }
+        if (preg_match('#(?:^|/)routes(?:/((?:[\w.-]+/)*[\w.-]+))?$#', $import['spec'], $m)) {
+            $prefix = isset($m[1]) ? str_replace('/', '.', $m[1]).'.' : '';
+            $name = $import['imported'] === 'default' || $import['imported'] === '*' ? ($plain[0] ?? null) : $import['imported'];
+
+            return $name === null ? null : [ScriptCall::ROUTE, $prefix.$name] + ($hint === null ? [] : [2 => $hint]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the `(` at `$open` closes at the last token. With `$query`, a tail that only adds to
+     * the URL (`+ '?page=' + n`, `.toString()`) is allowed: the path is still the route's.
+     *
+     * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: int, 5: bool}>  $tokens
+     */
+    private static function spans(array $tokens, int $open, bool $query = false): bool
+    {
+        $depth = 0;
+        $last = count($tokens) - 1;
+        for ($k = $open; $k <= $last; $k++) {
+            if ($tokens[$k][0] === JsLexer::P && $tokens[$k][1] === '(') {
+                $depth++;
+            } elseif ($tokens[$k][0] === JsLexer::P && $tokens[$k][1] === ')' && --$depth === 0) {
+                if ($k === $last) {
+                    return true;
+                }
+
+                return $query && (($tokens[$k + 1][1] ?? '') === '+' || (($tokens[$k + 1][1] ?? '') === '.' && ($tokens[$k + 2][1] ?? '') === 'toString' && $k + 4 === $last));
+            }
+        }
+
+        return false;
     }
 }

@@ -12,9 +12,11 @@ use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Inertia\AliasMap;
+use AbdullahDheir\Mapit\Inertia\ComponentFiles;
 use AbdullahDheir\Mapit\Inertia\PageResolver;
 use AbdullahDheir\Mapit\Inertia\RoutePattern;
 use AbdullahDheir\Mapit\Inertia\Scan\ClientElement;
+use AbdullahDheir\Mapit\Inertia\Scan\ClientFile;
 use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
 use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
 use AbdullahDheir\Mapit\Inertia\Scan\SvelteReader;
@@ -39,6 +41,9 @@ final class InertiaExtractor implements Extractor
 
     private const PREFIX = 'page:inertia::';
 
+    /** Components and layouts read per scan: a guard against an app that imports everything from everything. */
+    private const MAX_COMPONENTS = 400;
+
     /** Kept from `supports()`, which every scan calls first, for the client of each page. */
     private ?Stack $stack = null;
 
@@ -57,7 +62,9 @@ final class InertiaExtractor implements Extractor
     }
 
     /**
-     * The links, forms and buttons of every page whose component is a Vue file (ADR 0026).
+     * The links, forms and buttons of every page and of the components and layouts it pulls in,
+     * and the `includes` edges between them (ADR 0027). A component's elements belong to the
+     * component, once; a page reaches them through `includes`.
      *
      * @param  array<string, array{ability: string, model: string}>  $abilities  `share()` keys that hold `can('x', Model::class)`
      */
@@ -66,31 +73,131 @@ final class InertiaExtractor implements Extractor
         $locator = new ClassLocator($files);
         $kinds = new ClassKinds($locator, $files);
         $routes = $this->routes($graph);
+        $components = new ComponentFiles($files, AliasMap::for($files));
 
+        /** @var array<string, array{id: string, name: string, kind: string|null, node: Node|null}> $owners by file */
+        $owners = [];
+        /** @var list<string> $queue */
+        $queue = [];
         foreach ($graph->nodes() as $page) {
-            if ($page->type !== NodeType::Page || ! str_starts_with($page->id, self::PREFIX) || $page->file === null) {
-                continue;
-            }
-            $component = substr($page->id, strlen(self::PREFIX));
-            $elements = match (strtolower(pathinfo($page->file, PATHINFO_EXTENSION))) {
-                'vue' => VueReader::read($files->read($page->file)),
-                'jsx', 'tsx' => ReactReader::read($files->read($page->file)),
-                'svelte' => SvelteReader::read($files->read($page->file)),
-                default => null,
-            };
-            if ($elements === null) {
-                continue;
-            }
-            $graph->addNode(new Node($page->id, NodeType::Page, $component, $page->file, $page->line, [...$page->meta, 'scan' => 'php'], Confidence::Certain, $page->evidence));
-
-            $seen = [];
-            foreach ($elements as $element) {
-                $key = "{$element->kind}:{$element->method}:{$element->target}";
-                $seen[$key] = ($seen[$key] ?? 0) + 1;
-                $id = "ui_element:inertia::{$component}:{$key}".($seen[$key] > 1 ? "~{$seen[$key]}" : '');
-                $this->element($files, $graph, $page, $component, $id, $element, $routes, $abilities, $locator, $kinds);
+            if ($page->type === NodeType::Page && str_starts_with($page->id, self::PREFIX) && $page->file !== null && $this->analyze($files, $page->file) !== null) {
+                $owners[$page->file] = ['id' => $page->id, 'name' => substr($page->id, strlen(self::PREFIX)), 'kind' => null, 'node' => $page];
+                $queue[] = $page->file;
             }
         }
+
+        // Which files each one pulls in, found breadth first from the pages.
+        /** @var list<array{from: string, to: string, via: string, lines: list<int>}> $includes */
+        $includes = [];
+        while ($queue !== [] && count($owners) < self::MAX_COMPONENTS) {
+            $file = array_shift($queue);
+            foreach ($this->includes($components, $file, $this->analyze($files, $file)) as $include) {
+                $includes[] = ['from' => $file, ...$include];
+                $target = $include['to'];
+                if (! isset($owners[$target])) {
+                    if ($this->analyze($files, $target) === null) {
+                        continue;
+                    }
+                    $owners[$target] = ['id' => self::PREFIX.$components->name($target), 'name' => $components->name($target), 'kind' => 'component', 'node' => null];
+                    $queue[] = $target;
+                }
+                if ($include['via'] === 'layout' && $owners[$target]['kind'] !== null) {
+                    $owners[$target]['kind'] = 'layout';
+                }
+            }
+        }
+
+        foreach ($owners as $file => $owner) {
+            $analysis = $this->analyze($files, $file);
+            $node = $owner['node'];
+            $meta = ['scan' => 'php'];
+            if ($node === null) {
+                $node = new Node(
+                    $owner['id'], NodeType::Page, $owner['name'], $file, 1,
+                    ['component' => $owner['name'], 'kind' => $owner['kind'], 'client' => $this->client($file), 'scan' => 'php'],
+                    Confidence::Certain, [$this->evidence($files, $file, 1)],
+                );
+                $graph->addNode($node);
+            } else {
+                $graph->addNode(new Node($node->id, NodeType::Page, $owner['name'], $file, $node->line, [...$node->meta, ...$meta], Confidence::Certain, $node->evidence));
+            }
+
+            $seen = [];
+            foreach ($analysis->elements as $element) {
+                $key = "{$element->kind}:{$element->method}:{$element->target}";
+                $seen[$key] = ($seen[$key] ?? 0) + 1;
+                $id = "ui_element:inertia::{$owner['name']}:{$key}".($seen[$key] > 1 ? "~{$seen[$key]}" : '');
+                $this->element($files, $graph, $node, $owner['name'], $id, $element, $routes, $abilities, $locator, $kinds);
+            }
+        }
+
+        foreach ($includes as $include) {
+            if (! isset($owners[$include['to']])) {
+                continue;
+            }
+            $lines = array_values(array_unique($include['lines']));
+            sort($lines);
+            $graph->addEdge(new Edge(
+                $owners[$include['from']]['id'], $owners[$include['to']]['id'], EdgeType::Includes, Confidence::Certain,
+                array_map(fn (int $line): Evidence => $this->evidence($files, $include['from'], $line), $lines),
+                ['via' => $include['via']],
+            ));
+        }
+    }
+
+    /** @var array<string, ClientFile|null> */
+    private array $analyses = [];
+
+    /** The elements and imports of a client file, read once; null for a file of no client we read. */
+    private function analyze(ProjectFiles $files, string $file): ?ClientFile
+    {
+        if (array_key_exists($file, $this->analyses)) {
+            return $this->analyses[$file];
+        }
+        $source = $files->read($file);
+
+        return $this->analyses[$file] = match (strtolower(pathinfo($file, PATHINFO_EXTENSION))) {
+            'vue' => VueReader::analyze($source),
+            'jsx', 'tsx' => ReactReader::analyze($source),
+            'svelte' => SvelteReader::analyze($source),
+            default => null,
+        };
+    }
+
+    /**
+     * The component files a file uses as a tag, and the layout it names, each with the lines
+     * that show it: the import and the first use.
+     *
+     * @return list<array{to: string, via: string, lines: list<int>}>
+     */
+    private function includes(ComponentFiles $components, string $file, ClientFile $analysis): array
+    {
+        $byTag = [];
+        foreach ($analysis->imports as $local => $import) {
+            $byTag[strtolower(str_replace('-', '', $local))] = [$local, $import];
+        }
+
+        $found = [];
+        foreach ($analysis->tags as $tag) {
+            $key = strtolower(str_replace('-', '', $tag['name']));
+            if (! isset($byTag[$key])) {
+                continue;
+            }
+            $target = $components->resolve($byTag[$key][1]['spec'], $file);
+            if ($target !== null && $target !== $file) {
+                $found[$target] ??= ['to' => $target, 'via' => 'component', 'lines' => [$byTag[$key][1]['line'], $tag['line']]];
+            }
+        }
+        foreach ($analysis->layouts as $layout) {
+            $spec = $layout['spec'] ?? (isset($analysis->imports[$layout['local']]) ? $analysis->imports[$layout['local']]['spec'] : null);
+            $target = $spec === null ? null : $components->resolve($spec, $file);
+            if ($target !== null && $target !== $file) {
+                $import = $layout['local'] === null ? null : ($analysis->imports[$layout['local']]['line'] ?? null);
+                $found[$target] = ['to' => $target, 'via' => 'layout', 'lines' => array_values(array_filter([$import, $layout['line']]))];
+            }
+        }
+
+        return array_values($found);
     }
 
     /**
@@ -110,6 +217,7 @@ final class InertiaExtractor implements Extractor
             array_filter([
                 'page' => $component, 'client' => $page->meta['client'] ?? null, 'kind' => $element->kind, 'method' => $element->method,
                 'target' => $element->target, 'target_kind' => $element->targetKind, 'visible_if' => $visible,
+                'method_guessed' => $element->methodGuessed ? true : null,
             ], static fn ($value): bool => $value !== null && $value !== ''),
             Confidence::Certain, $evidence,
         ));
@@ -125,6 +233,16 @@ final class InertiaExtractor implements Extractor
                 array_filter(['uri' => $target, 'method' => $element->method === 'GET' ? null : $element->method]),
                 Confidence::Certain, $evidence,
             ));
+            $graph->addEdge(new Edge($id, $route, $type, Confidence::Certain, $evidence, $meta));
+        } elseif (in_array($element->targetKind, [ScriptCall::ROUTE, ScriptCall::ACTION], true)) {
+            // By name or by action: the resolver finds the route, as it does for Blade's route() and action().
+            $value = substr($element->target, strpos($element->target, ':') + 1);
+            [$route, $routeMeta] = $element->targetKind === ScriptCall::ACTION
+                ? ["route:?:action:{$value}", ['action' => $value]]
+                : (in_array($element->method, ['GET', 'POST'], true)
+                    ? ["route:?:{$value}", ['name' => $value, 'suffix' => true]]
+                    : ["route:?:{$element->method}:{$value}", ['name' => $value, 'method' => $element->method, 'suffix' => true]]);
+            $graph->addNode(new Node($route, NodeType::Route, $value, null, null, $routeMeta, Confidence::Certain, $evidence));
             $graph->addEdge(new Edge($id, $route, $type, Confidence::Certain, $evidence, $meta));
         } elseif ($element->targetKind === ScriptCall::PATTERN && $target !== null) {
             $matches = array_values(array_filter($routes, static fn (array $route): bool => in_array($element->method, $route['methods'], true) && RoutePattern::matches($target, $route['uri'])));

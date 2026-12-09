@@ -34,7 +34,7 @@ S under a day, M a few days, L a week or more.
 
 | # | Issue | Example | Target | Size |
 |---|---|---|---|---|
-| I2 | Wayfinder and Ziggy URLs, imported child components and layouts are not resolved: an element with such a URL has no edge, and an element in a child component is not on any page. | `route('orders.index')` | Inertia PR 5 | M |
+| I2 | A route name built at run time (`route(name)`, `route(`${x}.show`)`), an action called through a variable, and a Wayfinder import from a barrel file stay dynamic: the element has no edge. | `route(name)` | v0.2 | M |
 | I3 | A page name that is not a literal gives no page. | `Inertia::render($component)`, `Route::inertia('/x', config('app.page'))` | — | S |
 | I4 | `Inertia::share()` in a service provider is not read, and neither is a `share()` that returns a variable or calls a helper. | `Inertia::share('flash', ...)` | v0.2 | S |
 | I5 | `Inertia::location()` with a URL string, and `redirect()->away()`, are not followed. | `Inertia::location('/orders')` | v0.2 | S |
@@ -86,3 +86,6 @@ S under a day, M a few days, L a week or more.
 | I19 | Svelte: `{#if}` conditions are read, but `{#each}` bodies are one element per tag, `{:else if}` does not negate the branches before it, and a `{#snippet}` or `{@render}` child is not followed. | `{#snippet row()}<Link href="/x"/>{/snippet}` | v0.2 | M |
 | I20 | Svelte: `use:inertia` options held in a variable, a `<Link {...props}>` spread, and `form` stores passed to a child component are not followed. | `use:inertia={options}` | v0.2 | S |
 | I21 | The Svelte reader has only been measured on its fixture and unit tests, as React was (I18). | — | when an app is at hand | S |
+| I22 | A Wayfinder action whose method the code does not state (`router.visit(store())`, `<Form {...store.form()}>`) takes the verb of the context, marked `meta.method_guessed`; the route's own method wins only when the resolver finds one. | `router.visit(store())` | v0.2 | S |
+| I23 | Components outside `resources/js` (a package, a `Modules/` folder) and dynamic tags (`<component :is>`, `React.createElement(x)`) are not followed; neither is a layout set once in `createInertiaApp`. | `<component :is="view">` | v0.2 | M |
+| I24 | A script route name is matched by the end of the name (`name-suffix`, inferred) when nothing matches it whole; it is skipped when two routes end with it. | `route('orders.index')` with `web.orders.index` | v0.2 | S |

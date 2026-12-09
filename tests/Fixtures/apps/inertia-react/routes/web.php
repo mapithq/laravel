@@ -15,3 +15,4 @@ Route::get('/orders/{order}/invoice', fn () => response('invoice'))->name('order
 Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
 Route::put('/account', [AccountController::class, 'update'])->name('account.update');
 Route::inertia('/account/billing', 'Account/Billing')->name('account.billing');
+Route::inertia('/dashboard', 'Dashboard')->name('dashboard');

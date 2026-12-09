@@ -15,11 +15,20 @@ final class VueReader
     /** @return list<ClientElement> */
     public static function read(string $source): array
     {
+        return self::analyze($source)->elements;
+    }
+
+    public static function analyze(string $source): ClientFile
+    {
         $forms = [];
         $functions = [];
+        $imports = [];
+        $layouts = [];
         preg_match_all('#<script\b[^>]*>(.*?)</script>#s', $source, $scripts, PREG_OFFSET_CAPTURE);
         foreach ($scripts[1] as [$code, $offset]) {
             $scan = ScriptScanner::scan($code, self::lineAt($source, $offset));
+            $imports = [...$imports, ...$scan['imports']];
+            $layouts = [...$layouts, ...ScriptScanner::layouts($code, self::lineAt($source, $offset))];
             $forms = [...$forms, ...$scan['forms']];
             foreach ($scan['functions'] as $name => $calls) {
                 $functions[$name] = [...($functions[$name] ?? []), ...$calls];
@@ -27,7 +36,7 @@ final class VueReader
         }
 
         if (! preg_match('#^<template\b[^>]*>#m', $source, $open, PREG_OFFSET_CAPTURE)) {
-            return [];
+            return new ClientFile([], $imports, [], $layouts);
         }
         $start = $open[0][1] + strlen($open[0][0]);
         $end = strrpos($source, '</template>');
@@ -36,10 +45,14 @@ final class VueReader
 
         $found = [];
         foreach ($elements as $element) {
-            array_push($found, ...self::element($element, $elements, $forms, $functions));
+            array_push($found, ...self::element($element, $elements, $forms, $functions, $imports));
         }
 
-        return $found;
+        return new ClientFile(
+            $found, $imports,
+            array_map(static fn (array $element): array => ['name' => $element['name'], 'line' => $element['line']], $elements),
+            $layouts,
+        );
     }
 
     /**
@@ -47,27 +60,33 @@ final class VueReader
      * @param  list<array{name: string, attrs: array<string, string|true>, line: int, parent: int|null, text: string, index: int}>  $all
      * @param  list<string>  $forms
      * @param  array<string, list<ScriptCall>>  $functions
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return list<ClientElement>
      */
-    private static function element(array $element, array $all, array $forms, array $functions): array
+    private static function element(array $element, array $all, array $forms, array $functions, array $imports): array
     {
         $name = strtolower($element['name']);
         $conditions = self::conditions($element, $all);
 
         if (in_array($name, self::LINKS, true)) {
-            return self::link($element, $conditions);
+            return self::link($element, $conditions, $imports);
         }
         if ($name === 'form' && $element['name'] === 'Form') {
             $name = 'inertiaform';
         }
         if ($name === 'inertiaform') {
-            $action = self::attribute($element, 'action');
+            $action = self::attribute($element, 'action', $imports);
+            $explicit = self::attribute($element, 'method', $imports) !== null;
+            if ($action === null && is_string($element['attrs']['v-bind'] ?? null)) { // Wayfinder: <Form v-bind="store.form()">
+                $action = ScriptScanner::url($element['attrs']['v-bind'], $element['line'], $imports);
+                $explicit = isset($action[2]) && $action[2] !== 'form';
+            }
             if ($action === null) {
                 return [];
             }
-            $method = strtoupper(self::attribute($element, 'method')[1] ?? 'get');
+            $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? (isset($action[2]) && $action[2] !== 'form' ? $action[2] : ($action[0] === ScriptCall::ACTION ? 'post' : 'get')));
 
-            return self::emit('form', $method, $action, self::formLabel($element, $all), $element['line'], [], [], $conditions);
+            return self::emit('form', $method, $action, self::formLabel($element, $all), $element['line'], [], [], $conditions, $explicit);
         }
 
         $handlerName = match ($name) {
@@ -83,7 +102,7 @@ final class VueReader
             return [];
         }
 
-        $scan = ScriptScanner::expression($expression, $element['line'], $forms);
+        $scan = ScriptScanner::expression($expression, $element['line'], $forms, [], $imports);
         $calls = $scan['calls'];
         $extra = [];
         if ($calls === [] && $scan['handler'] !== null) {
@@ -95,7 +114,7 @@ final class VueReader
 
         $found = [];
         foreach ($calls as $call) {
-            array_push($found, ...self::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], $extra === [] ? [$call->line] : [$call->line], $call->only, $conditions));
+            array_push($found, ...self::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], [$call->line], $call->only, $conditions, $call->explicit));
         }
 
         return $found;
@@ -104,24 +123,26 @@ final class VueReader
     /**
      * @param  array{name: string, attrs: array<string, string|true>, line: int, parent: int|null, text: string, index: int}  $element
      * @param  list<array{expr: string, line: int}>  $conditions
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return list<ClientElement>
      */
-    private static function link(array $element, array $conditions): array
+    private static function link(array $element, array $conditions, array $imports): array
     {
-        $href = self::attribute($element, 'href');
+        $href = self::attribute($element, 'href', $imports);
         if ($href === null) {
             return [];
         }
-        $method = strtoupper(self::attribute($element, 'method')[1] ?? 'get');
-        $as = self::attribute($element, 'as')[1] ?? 'a';
+        $explicit = self::attribute($element, 'method', $imports) !== null;
+        $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? 'get');
+        $as = self::attribute($element, 'as', $imports)[1] ?? 'a';
         $only = [];
-        $onlyAttr = self::attribute($element, 'only');
+        $onlyAttr = self::attribute($element, 'only', $imports);
         if ($onlyAttr !== null && $onlyAttr[0] === ScriptCall::DYNAMIC) {
             preg_match_all('/[\'"]([^\'"]+)[\'"]/', $onlyAttr[1], $keys);
             $only = $keys[1];
         }
 
-        return self::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, self::text($element['text']), $element['line'], [], $only, $conditions);
+        return self::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, self::text($element['text']), $element['line'], [], $only, $conditions, $explicit);
     }
 
     /**
@@ -129,28 +150,33 @@ final class VueReader
      * @param  list<int>  $lines
      * @param  list<string>  $only
      * @param  list<array{expr: string, line: int}>  $conditions
+     * @param  bool  $explicit  whether the code says the method; only a Wayfinder action cares, as the route has its own
      * @return list<ClientElement>
      */
-    public static function emit(string $kind, string $method, array $target, string $label, int $line, array $lines, array $only, array $conditions): array
+    public static function emit(string $kind, string $method, array $target, string $label, int $line, array $lines, array $only, array $conditions, bool $explicit = true): array
     {
         [$targetKind, $url] = $target;
-        if ($targetKind !== ScriptCall::DYNAMIC && preg_match('~^(?:[a-z][a-z0-9+.-]*:|//|#)~i', $url)) {
+        if (in_array($targetKind, [ScriptCall::LITERAL, ScriptCall::PATTERN], true) && preg_match('~^(?:[a-z][a-z0-9+.-]*:|//|#)~i', $url)) {
             return []; // another site, a mail link or an anchor
         }
-        if ($targetKind === ScriptCall::DYNAMIC) {
-            $url = '{'.$url.'}';
-        }
+        $url = match ($targetKind) {
+            ScriptCall::DYNAMIC => '{'.$url.'}',
+            ScriptCall::ROUTE => "route:{$url}",
+            ScriptCall::ACTION => "action:{$url}",
+            default => $url,
+        };
 
-        return [new ClientElement($kind, $method, $targetKind, $url, $label === '' ? "{$kind} {$url}" : $label, $line, $lines, $only, $conditions)];
+        return [new ClientElement($kind, $method, $targetKind, $url, $label === '' ? "{$kind} {$url}" : $label, $line, $lines, $only, $conditions, $targetKind === ScriptCall::ACTION && ! $explicit)];
     }
 
     /**
      * A static attribute is a literal; `:name="expr"` is an expression.
      *
      * @param  array{name: string, attrs: array<string, string|true>, line: int, parent: int|null, text: string, index: int}  $element
-     * @return array{0: string, 1: string}|null `[kind, value]`, `kind` being what ScriptScanner::url says
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string}|null `[kind, value]`, `kind` being what ScriptScanner::url says
      */
-    private static function attribute(array $element, string $name): ?array
+    private static function attribute(array $element, string $name, array $imports = []): ?array
     {
         foreach ($element['attrs'] as $key => $value) {
             if (! is_string($value)) {
@@ -160,7 +186,7 @@ final class VueReader
                 return [ScriptCall::LITERAL, trim($value)];
             }
             if ($key === ":{$name}" || $key === "v-bind:{$name}") {
-                return ScriptScanner::url($value, $element['line']);
+                return ScriptScanner::url($value, $element['line'], $imports);
             }
         }
 

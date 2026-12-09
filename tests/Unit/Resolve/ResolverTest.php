@@ -172,3 +172,28 @@ it('picks between routes sharing a name by the form method', function () {
 
     expect($edge->to)->toBe('route:PUT:/a/{a}')->and($edge->confidence)->toBe(Confidence::Certain);
 });
+
+it('matches a script route name to the one route whose name ends with it, as inferred', function () {
+    $graph = graphWithAction()
+        ->addNode(routeNode('route:GET:/a', ['name' => 'web.orders.index']))
+        ->addNode(makeNode('route:?:orders.index', NodeType::Route, null, null, meta: ['name' => 'orders.index', 'suffix' => true, 'unresolved' => true], evidence: [ev('app/A.php', 9)]))
+        ->addEdge(makeEdge(ACTION, 'route:?:orders.index', EdgeType::NavigatesTo, evidence: [ev('app/A.php', 9)]));
+
+    $edge = collect(resolveGraph($graph)->graph->edges())->first(fn ($e) => $e->type === EdgeType::NavigatesTo);
+
+    expect($edge->to)->toBe('route:GET:/a')
+        ->and($edge->confidence)->toBe(Confidence::Inferred)
+        ->and($edge->meta['resolved_by'])->toBe('name-suffix');
+});
+
+it('leaves a script route name alone when two routes end with it', function () {
+    $graph = graphWithAction()
+        ->addNode(routeNode('route:GET:/a', ['name' => 'web.orders.index']))
+        ->addNode(routeNode('route:GET:/b', ['name' => 'api.orders.index']))
+        ->addNode(makeNode('route:?:orders.index', NodeType::Route, null, null, meta: ['name' => 'orders.index', 'suffix' => true, 'unresolved' => true], evidence: [ev('app/A.php', 9)]))
+        ->addEdge(makeEdge(ACTION, 'route:?:orders.index', EdgeType::NavigatesTo, evidence: [ev('app/A.php', 9)]));
+
+    $edge = collect(resolveGraph($graph)->graph->edges())->first(fn ($e) => $e->type === EdgeType::NavigatesTo);
+
+    expect($edge->to)->toBe('route:?:orders.index');
+});
