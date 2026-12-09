@@ -218,6 +218,9 @@ the component does not exist: `meta.missing_component`).
 | `page` | `component`, `client` (`vue3`, `vue2`, `react`, `svelte`), `file_via` (`resolver` or `convention`), `props` (sorted keys), `prop_flags` (key to `deferred`, `optional`, `lazy`, `always`, `merge`, `deep_merge`, `scroll`), `props_complete` |
 | `renders` edge | `via` (`Inertia::render`, `inertia()`, `Route::inertia`), and the `props`, `prop_flags`, `props_complete` of that call |
 | `middleware` node of `Inertia\Middleware` | `inertia: true`, `shared_props` (dotted paths, three levels) |
+| `page` node of a `.vue` file | `scan` (`php`): how its elements were read |
+| `ui_element` node of an Inertia page | `page`, `client`, `kind` (`link`, `button`, `form`), `method`, `target`, `target_kind` (`literal`, `pattern`, `dynamic`), `visible_if` (the `v-if` conditions above it, joined by `&&`). Id: `ui_element:inertia::<Name>:<kind>:<METHOD>:<target>`, `~2`, `~3` for repeats. |
+| `navigates_to` / `submits_to` edge of such an element | `only` (partial reload keys); `via: url-pattern` and `inferred` when a URL with holes matched exactly one route; `via: shared-prop` on its `authorized_by` |
 | `route` node of `Route::inertia` | `inertia` (the component name) |
 
 ### Inline component pages

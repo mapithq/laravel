@@ -1,6 +1,9 @@
 <script setup>
+import { Form } from '@inertiajs/vue3'
 </script>
 
 <template>
-  <h1>Billing</h1>
+  <Form action="/orders" method="post">
+    <button type="submit">Pay</button>
+  </Form>
 </template>

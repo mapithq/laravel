@@ -1,0 +1,83 @@
+<?php
+
+use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
+
+function reactElements(string $source): array
+{
+    return array_map(fn ($e) => "{$e->kind} {$e->method} {$e->targetKind} {$e->target} | {$e->label} | L{$e->line}", ReactReader::read($source));
+}
+
+it('reads a plain .jsx page with a fragment, an apostrophe in the text and a typed generic', function () {
+    $source = <<<'JSX'
+    import { Link, router } from '@inertiajs/react'
+
+    export default function Page() {
+        const [rows, setRows] = useState<Array<string>>([])
+        return (
+            <>
+                <p>Don't click: it's a trap.</p>
+                <Link href="/orders">Orders</Link>
+                <button onClick={() => router.post('/orders')}>Order</button>
+            </>
+        )
+    }
+    JSX;
+
+    expect(reactElements($source))->toBe([
+        'link GET literal /orders | Orders | L8',
+        'button POST literal /orders | Order | L9',
+    ]);
+});
+
+it('takes a condition from `&&` and from a ternary, also on an ancestor', function () {
+    $source = <<<'JSX'
+    export default function Page({ user }) {
+        return (
+            <div>
+                {user.admin && (
+                    <section>
+                        <Link href="/admin">Admin</Link>
+                    </section>
+                )}
+                {user.vip ? <Link href="/vip">VIP</Link> : null}
+            </div>
+        )
+    }
+    JSX;
+
+    $elements = ReactReader::read($source);
+
+    expect(array_map(fn ($e) => array_column($e->conditions, 'expr'), $elements))->toBe([['user.admin'], ['user.vip']])
+        ->and($elements[0]->conditions[0]['line'])->toBe(4);
+});
+
+it('reads verbs taken out of useForm and a handler written inline', function () {
+    $source = <<<'JSX'
+    export default function Page() {
+        const { post, put: update } = useForm({})
+        return (
+            <form onSubmit={(e) => { e.preventDefault(); post('/orders') }}>
+                <button>Save</button>
+            </form>
+        )
+    }
+    JSX;
+
+    expect(reactElements($source))->toBe(['form POST literal /orders | Save | L4']);
+});
+
+it('skips an element whose props are spread and one with an absolute link', function () {
+    $source = <<<'JSX'
+    export default function Page(props) {
+        return (
+            <div>
+                <Link {...props}>Spread</Link>
+                <Link href="https://example.com">Out</Link>
+                <Link href={`/orders/${props.id}`}>One</Link>
+            </div>
+        )
+    }
+    JSX;
+
+    expect(reactElements($source))->toBe(['link GET pattern /orders/{} | One | L6']);
+});

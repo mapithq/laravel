@@ -87,6 +87,27 @@ final class AccuracyReport
             .$this->differences();
     }
 
+    /**
+     * One more fixture below the shop's, narrowed to the layers its EXPECTED.md states in full.
+     *
+     * @param  list<string>  $edgeTypes
+     * @param  list<string>  $nodeTypes
+     */
+    public function section(string $heading, string $note, array $edgeTypes, array $nodeTypes): string
+    {
+        $edges = array_intersect_key($this->edges, array_flip($edgeTypes));
+        $nodes = array_intersect_key($this->nodes, array_flip($nodeTypes));
+        $wrong = [];
+        foreach ($edges as ['expected' => $expected, 'actual' => $actual]) {
+            $wrong = [...$wrong, ...array_diff($actual, $expected)];
+        }
+        sort($wrong, SORT_STRING);
+
+        return "\n# {$heading}\n\n{$note}\n\n## Edges\n\n".$this->table($edges)
+            ."\n## Nodes\n\n".$this->table($nodes)
+            ."\n## Wrong edges\n\n".($wrong === [] ? "None.\n" : implode('', array_map(static fn (string $id): string => "- `{$id}`\n", $wrong)));
+    }
+
     /** @param  array<string, array{expected: list<string>, actual: list<string>, inferred: int}>  $groups */
     private function table(array $groups): string
     {
