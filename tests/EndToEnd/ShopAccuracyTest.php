@@ -16,6 +16,28 @@ function shopAccuracy(): AccuracyReport
     );
 }
 
+const E2E_INERTIA_VUE = __DIR__.'/../Fixtures/apps/inertia-vue';
+
+/** The client half of Inertia, which `inertia-vue`'s EXPECTED.md states in full: elements and what they reach. */
+function inertiaVueAccuracy(): string
+{
+    $report = AccuracyReport::compare(
+        ExpectedGraph::fromFile(E2E_INERTIA_VUE.'/EXPECTED.md'),
+        Scanner::staticOnly()->scan(E2E_INERTIA_VUE)->graph,
+    );
+
+    return $report->section(
+        'Accuracy on the `inertia-vue` fixture',
+        "The same scan, for the Vue 3 and Vue 2 client of Inertia, compared with\n"
+        ."[EXPECTED.md](../tests/Fixtures/apps/inertia-vue/EXPECTED.md). Only the UI layer is scored here: the\n"
+        ."`ui_element` nodes and the edges they have (`contains`, `navigates_to`, `submits_to`,\n"
+        ."`authorized_by`). Every page was read by the PHP scanner (`meta.scan = php`); on the\n"
+        .'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).',
+        ['contains', 'navigates_to', 'submits_to', 'authorized_by'],
+        ['ui_element'],
+    );
+}
+
 it('reads every expected edge and node from EXPECTED.md', function () {
     $report = shopAccuracy();
 
@@ -33,7 +55,7 @@ it('emits no edge or node the ground truth does not have', function () {
 });
 
 it('keeps docs/accuracy.md current', function () {
-    $markdown = shopAccuracy()->toMarkdown();
+    $markdown = shopAccuracy()->toMarkdown().inertiaVueAccuracy();
     fwrite(STDOUT, "\n".$markdown);
 
     if (getenv('MAPIT_UPDATE_ACCURACY')) {

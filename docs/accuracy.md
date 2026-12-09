@@ -63,3 +63,32 @@ expected items that were emitted; `—` means there was nothing to divide by.
 ## Wrong edges
 
 None.
+
+# Accuracy on the `inertia-vue` fixture
+
+The same scan, for the Vue 3 and Vue 2 client of Inertia, compared with
+[EXPECTED.md](../tests/Fixtures/apps/inertia-vue/EXPECTED.md). Only the UI layer is scored here: the
+`ui_element` nodes and the edges they have (`contains`, `navigates_to`, `submits_to`,
+`authorized_by`). Every page was read by the PHP scanner (`meta.scan = php`); on the
+Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).
+
+## Edges
+
+| Type | Expected | Emitted | Correct | Wrong | Missed | Inferred | Precision | Recall |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| `authorized_by` | 1 | 1 | 1 | 0 | 0 | 1 | 100.0% | 100.0% |
+| `contains` | 17 | 17 | 17 | 0 | 0 | 0 | 100.0% | 100.0% |
+| `navigates_to` | 10 | 10 | 10 | 0 | 0 | 1 | 100.0% | 100.0% |
+| `submits_to` | 7 | 7 | 7 | 0 | 0 | 0 | 100.0% | 100.0% |
+| **Total** | 35 | 35 | 35 | 0 | 0 | 2 | 100.0% | 100.0% |
+
+## Nodes
+
+| Type | Expected | Emitted | Correct | Wrong | Missed | Inferred | Precision | Recall |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| `ui_element` | 17 | 17 | 17 | 0 | 0 | 0 | 100.0% | 100.0% |
+| **Total** | 17 | 17 | 17 | 0 | 0 | 0 | 100.0% | 100.0% |
+
+## Wrong edges
+
+None.

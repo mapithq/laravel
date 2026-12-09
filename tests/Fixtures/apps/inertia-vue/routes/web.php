@@ -22,3 +22,5 @@ Route::get('/account', [AccountController::class, 'edit'])->name('account.edit')
 Route::get('/account/billing', [AccountController::class, 'billing'])->name('account.billing');
 Route::get('/account/export', [AccountController::class, 'export'])->name('account.export');
 Route::get('/account/tab', [AccountController::class, 'tab'])->name('account.tab');
+Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+Route::get('/orders/{order}/invoice', fn () => response('invoice'))->name('orders.invoice');

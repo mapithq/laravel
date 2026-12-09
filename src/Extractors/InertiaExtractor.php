@@ -2,15 +2,23 @@
 
 namespace AbdullahDheir\Mapit\Extractors;
 
+use AbdullahDheir\Mapit\Controllers\ClassKinds;
 use AbdullahDheir\Mapit\Detect\Stack;
 use AbdullahDheir\Mapit\Graph\Confidence;
+use AbdullahDheir\Mapit\Graph\Edge;
+use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Graph\Evidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\Node;
 use AbdullahDheir\Mapit\Graph\NodeType;
 use AbdullahDheir\Mapit\Inertia\AliasMap;
 use AbdullahDheir\Mapit\Inertia\PageResolver;
+use AbdullahDheir\Mapit\Inertia\RoutePattern;
+use AbdullahDheir\Mapit\Inertia\Scan\ClientElement;
+use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
+use AbdullahDheir\Mapit\Inertia\Scan\VueReader;
 use AbdullahDheir\Mapit\Inertia\SharedProps;
+use AbdullahDheir\Mapit\Routes\ClassLocator;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
 
 /**
@@ -42,7 +50,131 @@ final class InertiaExtractor implements Extractor
     public function extract(ProjectFiles $files, Graph $graph): void
     {
         $this->pages($files, $graph);
-        $this->sharedProps($files, $graph);
+        $shared = $this->sharedProps($files, $graph);
+        $this->clients($files, $graph, $shared);
+    }
+
+    /**
+     * The links, forms and buttons of every page whose component is a Vue file (ADR 0026).
+     *
+     * @param  array<string, array{ability: string, model: string}>  $abilities  `share()` keys that hold `can('x', Model::class)`
+     */
+    private function clients(ProjectFiles $files, Graph $graph, array $abilities): void
+    {
+        $locator = new ClassLocator($files);
+        $kinds = new ClassKinds($locator, $files);
+        $routes = $this->routes($graph);
+
+        foreach ($graph->nodes() as $page) {
+            if ($page->type !== NodeType::Page || ! str_starts_with($page->id, self::PREFIX) || $page->file === null || ! str_ends_with($page->file, '.vue')) {
+                continue;
+            }
+            $component = substr($page->id, strlen(self::PREFIX));
+            $elements = VueReader::read($files->read($page->file));
+            $graph->addNode(new Node($page->id, NodeType::Page, $component, $page->file, $page->line, [...$page->meta, 'scan' => 'php'], Confidence::Certain, $page->evidence));
+
+            $seen = [];
+            foreach ($elements as $element) {
+                $key = "{$element->kind}:{$element->method}:{$element->target}";
+                $seen[$key] = ($seen[$key] ?? 0) + 1;
+                $id = "ui_element:inertia::{$component}:{$key}".($seen[$key] > 1 ? "~{$seen[$key]}" : '');
+                $this->element($files, $graph, $page, $component, $id, $element, $routes, $abilities, $locator, $kinds);
+            }
+        }
+    }
+
+    /**
+     * @param  list<array{id: string, uri: string, methods: list<string>}>  $routes
+     * @param  array<string, array{ability: string, model: string}>  $abilities
+     */
+    private function element(ProjectFiles $files, Graph $graph, Node $page, string $component, string $id, ClientElement $element, array $routes, array $abilities, ClassLocator $locator, ClassKinds $kinds): void
+    {
+        $file = (string) $page->file;
+        $visible = implode(' && ', array_column($element->conditions, 'expr'));
+        $lines = array_values(array_unique([$element->line, ...$element->lines]));
+        sort($lines);
+        $evidence = array_map(fn (int $line): Evidence => $this->evidence($files, $file, $line), $lines);
+
+        $graph->addNode(new Node(
+            $id, NodeType::UiElement, $element->label, $file, $element->line,
+            array_filter([
+                'page' => $component, 'client' => $page->meta['client'] ?? null, 'kind' => $element->kind, 'method' => $element->method,
+                'target' => $element->target, 'target_kind' => $element->targetKind, 'visible_if' => $visible,
+            ], static fn ($value): bool => $value !== null && $value !== ''),
+            Confidence::Certain, $evidence,
+        ));
+        $graph->addEdge(new Edge($page->id, $id, EdgeType::Contains, Confidence::Certain, [$evidence[0]]));
+
+        $type = $element->kind === 'form' || $element->method !== 'GET' ? EdgeType::SubmitsTo : EdgeType::NavigatesTo;
+        $meta = $element->only === [] ? [] : ['only' => $element->only];
+        $target = $this->path($element->target);
+        if ($element->targetKind === ScriptCall::LITERAL && $target !== null) {
+            $route = $element->method === 'GET' ? "route:?:{$target}" : "route:?:{$element->method}:{$target}";
+            $graph->addNode(new Node(
+                $route, NodeType::Route, $target, null, null,
+                array_filter(['uri' => $target, 'method' => $element->method === 'GET' ? null : $element->method]),
+                Confidence::Certain, $evidence,
+            ));
+            $graph->addEdge(new Edge($id, $route, $type, Confidence::Certain, $evidence, $meta));
+        } elseif ($element->targetKind === ScriptCall::PATTERN && $target !== null) {
+            $matches = array_values(array_filter($routes, static fn (array $route): bool => in_array($element->method, $route['methods'], true) && RoutePattern::matches($target, $route['uri'])));
+            if (count($matches) === 1) {
+                $graph->addEdge(new Edge($id, $matches[0]['id'], $type, Confidence::Inferred, $evidence, [...$meta, 'via' => 'url-pattern']));
+            }
+        }
+
+        foreach ($element->conditions as $condition) {
+            if (preg_match_all('/\bprops\.([A-Za-z_][\w.]*)/', $condition['expr'], $paths) === 0) {
+                continue;
+            }
+            foreach ($paths[1] as $path) {
+                if (isset($abilities[$path])) {
+                    $this->authorizedBy($files, $graph, $id, $file, $condition['line'], $abilities[$path], $locator, $kinds);
+                }
+            }
+        }
+    }
+
+    /** The URL path of a literal or pattern target: no query, no fragment, no trailing slash, and it has to start with `/`. */
+    private function path(string $target): ?string
+    {
+        $path = preg_split('/[?#]/', $target, 2)[0];
+        if (! str_starts_with($path, '/')) {
+            return null;
+        }
+
+        return strlen($path) > 1 ? rtrim($path, '/') : $path;
+    }
+
+    /** @return list<array{id: string, uri: string, methods: list<string>}> */
+    private function routes(Graph $graph): array
+    {
+        $routes = [];
+        foreach ($graph->nodes() as $node) {
+            if ($node->type === NodeType::Route && ! str_starts_with($node->id, 'route:?:') && isset($node->meta['uri']) && ! isset($node->meta['domain'])) {
+                $routes[] = ['id' => $node->id, 'uri' => (string) $node->meta['uri'], 'methods' => array_values($node->meta['methods'] ?? [])];
+            }
+        }
+
+        return $routes;
+    }
+
+    /** @param  array{ability: string, model: string}  $can */
+    private function authorizedBy(ProjectFiles $files, Graph $graph, string $element, string $file, int $line, array $can, ClassLocator $locator, ClassKinds $kinds): void
+    {
+        $policy = $locator->declaration($can['model']) === null ? null : $kinds->policyFor($can['model']);
+        if ($policy === null) {
+            return; // no policy to point at: the `visible_if` on the element is what is known
+        }
+        $class = $policy['class'];
+        $declared = $locator->declaration($class);
+        $evidence = $this->evidence($files, $file, $line);
+        $graph->addNode(new Node(
+            "policy:{$class}", NodeType::Policy, substr(strrchr('\\'.$class, '\\'), 1),
+            $declared['file'] ?? null, $declared === null ? null : $declared['node']->name->getStartLine(),
+            [], Confidence::Inferred, [$evidence],
+        ));
+        $graph->addEdge(new Edge($element, "policy:{$class}", EdgeType::AuthorizedBy, Confidence::Inferred, [$evidence], ['ability' => $can['ability'], 'via' => 'shared-prop']));
     }
 
     private function pages(ProjectFiles $files, Graph $graph): void
@@ -122,15 +254,20 @@ final class InertiaExtractor implements Extractor
         };
     }
 
-    private function sharedProps(ProjectFiles $files, Graph $graph): void
+    /** @return array<string, array{ability: string, model: string}> */
+    private function sharedProps(ProjectFiles $files, Graph $graph): array
     {
+        $abilities = [];
         foreach ((new SharedProps($files))->all() as $shared) {
+            $abilities = [...$abilities, ...$shared['abilities']];
             $graph->addNode(new Node(
                 "middleware:{$shared['class']}", NodeType::Middleware, $shared['class'], $shared['file'], $shared['line'],
                 array_filter(['inertia' => true, 'shared_props' => $shared['paths']], static fn ($value): bool => $value !== []),
                 Confidence::Certain, [$this->evidence($files, $shared['file'], $shared['share'])],
             ));
         }
+
+        return $abilities;
     }
 
     private function evidence(ProjectFiles $files, string $file, int $line): Evidence

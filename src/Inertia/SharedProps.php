@@ -22,7 +22,7 @@ final class SharedProps
 
     public function __construct(private readonly ProjectFiles $files) {}
 
-    /** @return list<array{class: string, file: string, line: int, share: int, paths: list<string>}> */
+    /** @return list<array{class: string, file: string, line: int, share: int, paths: list<string>, abilities: array<string, array{ability: string, model: string}>}> */
     public function all(): array
     {
         $found = [];
@@ -39,7 +39,7 @@ final class SharedProps
                 if ($share !== null) {
                     $found[] = [
                         'class' => $class->namespacedName->toString(), 'file' => $file, 'line' => $class->name?->getStartLine() ?? $class->getStartLine(),
-                        'share' => $share['line'], 'paths' => $share['paths'],
+                        'share' => $share['line'], 'paths' => $share['paths'], 'abilities' => $share['abilities'],
                     ];
                 }
             }
@@ -48,7 +48,7 @@ final class SharedProps
         return $found;
     }
 
-    /** @return array{line: int, paths: list<string>}|null */
+    /** @return array{line: int, paths: list<string>, abilities: array<string, array{ability: string, model: string}>}|null */
     private function share(Stmt\Class_ $class): ?array
     {
         $method = $class->getMethod('share');
@@ -56,10 +56,10 @@ final class SharedProps
             return null;
         }
 
-        $paths = [];
+        $paths = $abilities = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Stmt\Return_::class) as $return) {
             foreach ($this->arrays($return->expr) as $array) {
-                foreach ($this->paths($array, '', 1) as $path) {
+                foreach ($this->paths($array, '', 1, $abilities) as $path) {
                     $paths[$path] = true;
                 }
             }
@@ -67,7 +67,7 @@ final class SharedProps
         $paths = array_keys($paths);
         sort($paths, SORT_STRING);
 
-        return ['line' => $method->name->getStartLine(), 'paths' => $paths];
+        return ['line' => $method->name->getStartLine(), 'paths' => $paths, 'abilities' => $abilities];
     }
 
     /** `return [...]` and `return array_merge(parent::share($request), [...])`. @return list<Expr\Array_> */
@@ -86,8 +86,11 @@ final class SharedProps
         return [];
     }
 
-    /** @return list<string> */
-    private function paths(Expr\Array_ $array, string $prefix, int $depth): array
+    /**
+     * @param  array<string, array{ability: string, model: string}>  $abilities  filled with `can('ability', Model::class)` values
+     * @return list<string>
+     */
+    private function paths(Expr\Array_ $array, string $prefix, int $depth, array &$abilities): array
     {
         $paths = [];
         foreach ($array->items as $item) {
@@ -97,10 +100,31 @@ final class SharedProps
             $path = $prefix === '' ? $item->key->value : $prefix.'.'.$item->key->value;
             $paths[] = $path;
             if ($item->value instanceof Expr\Array_ && $depth < self::MAX_DEPTH) {
-                array_push($paths, ...$this->paths($item->value, $path, $depth + 1));
+                array_push($paths, ...$this->paths($item->value, $path, $depth + 1, $abilities));
+            } elseif (($can = $this->can($item->value)) !== null) {
+                $abilities[$path] = $can;
             }
         }
 
         return $paths;
+    }
+
+    /** `$request->user()?->can('update', Order::class)`: a literal ability on a literal class. */
+    private function can(Expr $expr): ?array
+    {
+        if (! ($expr instanceof Expr\MethodCall || $expr instanceof Expr\NullsafeMethodCall)
+            || ! $expr->name instanceof Node\Identifier || strtolower($expr->name->name) !== 'can') {
+            return null;
+        }
+        $ability = $expr->args[0] ?? null;
+        $model = $expr->args[1] ?? null;
+        if (! $ability instanceof Node\Arg || ! $ability->value instanceof String_
+            || ! $model instanceof Node\Arg || ! $model->value instanceof Expr\ClassConstFetch
+            || ! $model->value->class instanceof Node\Name || ! $model->value->name instanceof Node\Identifier
+            || strtolower($model->value->name->name) !== 'class') {
+            return null;
+        }
+
+        return ['ability' => $ability->value->value, 'model' => ltrim($model->value->class->toString(), '\\')];
     }
 }

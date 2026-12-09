@@ -12,6 +12,11 @@ class AccountController
         return inertia('Account/Edit', ['mustVerify' => true]);
     }
 
+    public function update()
+    {
+        return redirect()->route('account.edit');
+    }
+
     public function billing()
     {
         return inertia()->render('Account/Billing');

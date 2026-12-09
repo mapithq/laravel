@@ -86,7 +86,7 @@ it('points the evidence at the call that names the page', function () {
 
     expect([$show->file, $show->line])->toBe(['app/Http/Controllers/OrderController.php', 32])
         ->and($show->snippet)->toContain("Inertia::render('Orders/Show'")
-        ->and([$helper->file, $helper->line])->toBe(['app/Http/Controllers/AccountController.php', 17])
+        ->and([$helper->file, $helper->line])->toBe(['app/Http/Controllers/AccountController.php', 22])
         ->and([$route->file, $route->line])->toBe(['routes/web.php', 9])
         ->and($edges['route:GET:/about>page:inertia::About']->meta['via'])->toBe('Route::inertia');
 });
