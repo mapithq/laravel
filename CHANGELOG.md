@@ -9,6 +9,7 @@ All notable changes to `mapit` will be documented in this file.
 - Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).
 
 ### Changed
+- A script route name is first looked up in the app's own alias map (a literal PHP array of short names to route names), so `route('company.dashboard')` reaches `web.company.dashboard` even when an `api.` route ends alike; the edge is `inferred`, `resolved_by: alias` (ADR 0028).
 - The package moved to the `mapithq` organization and is now `mapithq/laravel`; issue templates come from the organization.
 
 ### Added
