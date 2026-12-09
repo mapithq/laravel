@@ -13,12 +13,16 @@ final readonly class UnresolvedReference
 
     public const DANGLING_EDGE = 'dangling_edge';
 
-    /** @param  list<Evidence>  $evidence */
+    /**
+     * @param  list<Evidence>  $evidence
+     * @param  array{by: string, value: string, method?: string}|null  $target  what was looked for: a route `name`, `uri` or `action`, or a `view`
+     */
     public function __construct(
         public string $kind,
         public string $id,
         public array $evidence,
         public ?string $missing = null,
+        public ?array $target = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -28,6 +32,7 @@ final readonly class UnresolvedReference
             'kind' => $this->kind,
             'id' => $this->id,
             'missing' => $this->missing,
+            'target' => $this->target,
             'evidence' => array_values(array_unique(array_map(
                 static fn (Evidence $e): string => "{$e->file}:{$e->line}",
                 $this->evidence,
