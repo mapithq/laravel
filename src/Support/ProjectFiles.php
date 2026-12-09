@@ -124,6 +124,24 @@ final class ProjectFiles
         return $this->list('resources/js', ['.vue', '.jsx', '.tsx', '.svelte', '.js', '.ts', '.mjs', '.mts'], blade: false);
     }
 
+    /**
+     * The language files: `lang/` and `resources/lang/` (Laravel, `.json` and `.php`), and the
+     * `.json` files of a client's locale folders under `resources/js` (`locales`, `lang`, `i18n`).
+     *
+     * @return list<string>
+     */
+    public function translations(): array
+    {
+        $client = array_filter(
+            $this->list('resources/js', '.json', blade: false),
+            static fn (string $file): bool => preg_match('#/(?:locales?|lang|i18n|translations)/#', $file) === 1,
+        );
+        $found = [...$this->list('lang', ['.json', '.php'], blade: false), ...$this->list('resources/lang', ['.json', '.php'], blade: false), ...$client];
+        sort($found, SORT_STRING);
+
+        return $found;
+    }
+
     /** @return list<string> every file above, sorted */
     public function all(): array
     {

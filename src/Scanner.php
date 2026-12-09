@@ -19,9 +19,11 @@ use AbdullahDheir\Mapit\Extractors\RouteExtractor;
 use AbdullahDheir\Mapit\Extractors\ScheduleExtractor;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Resolve\ExternalUsage;
+use AbdullahDheir\Mapit\Resolve\LabelTranslator;
 use AbdullahDheir\Mapit\Resolve\Resolver;
 use AbdullahDheir\Mapit\Resolve\UnresolvedReference;
 use AbdullahDheir\Mapit\Support\ProjectFiles;
+use AbdullahDheir\Mapit\Support\Translations;
 use Composer\InstalledVersions;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -95,10 +97,11 @@ final class Scanner
             }
         }
         $resolved = $this->resolver->resolve($graph, $files);
-        (new ExternalUsage)->apply($resolved->graph, $files);
+        $labelled = (new LabelTranslator)->apply($resolved->graph, Translations::for($files));
+        (new ExternalUsage)->apply($labelled, $files);
         sort($ran, SORT_STRING);
 
-        return new ScanResult($resolved->graph, [
+        return new ScanResult($labelled, [
             'app_name' => $appName !== null && $appName !== '' ? $appName : basename($files->root()),
             'laravel_version' => $stack->laravelVersion ?? 'unknown',
             'php_version' => PHP_VERSION,

@@ -40,7 +40,7 @@ function el(tag, attrs, ...children) {
 }
 const $ = id => document.getElementById(id);
 const dot = type => el('span', { class: 'dot', style: 'background:' + (COLORS[type] || '#888'), title: type });
-const label = node => el('bdi', { dir: 'auto' }, node.label);
+const label = node => el('bdi', { dir: 'auto', title: node.meta.label_key ? 'Text for the key ' + node.meta.label_key : node.meta.label_expr ? 'Text built in code: ' + node.meta.label_expr : null }, node.label);
 const nodeLink = (id, extra) => {
   const n = nodes.get(id);
   return el('button', { type: 'button', class: 'link ' + dim(id) + (n.confidence === 'inferred' ? 'inferred ' : '') + (extra || ''), 'data-id': id, title: n.type + ' · ' + id, onclick: () => select(id) }, label(n));
@@ -351,6 +351,7 @@ function renderSteps() {
   if (!state.trace) return;
   box.replaceChildren(
     el('button', { type: 'button', onclick: () => { state.trace = null; renderSteps(); renderGraph(); } }, 'Close trace'),
+    el('p', { class: 'muted' }, 'What this triggers, in order: each line is the next thing reached, indented under the one that reaches it.'),
     el('ol', {}, state.trace.map(s => {
       const n = nodes.get(s.id);
       return el('li', { style: `padding-inline-start:${s.level * 16}px` },
@@ -451,6 +452,9 @@ function apply(id) {
   state.drawAnyway = null;
   for (const link of $('tree').querySelectorAll('.link')) link.classList.toggle('selected', link.dataset.id === state.selected);
   $('trace').disabled = !state.selected || !TRACEABLE.includes(nodes.get(state.selected).type);
+  $('trace').title = $('trace').disabled
+    ? 'Select a page, button, route or controller action first, then Trace follows what it triggers.'
+    : 'Follow what this triggers, step by step, down to the database: route, controller, form request, service, model, table.';
   showDetail(state.selected);
   renderSteps();
   renderGraph();
@@ -483,7 +487,7 @@ let matches = [], active = 0;
 function search() {
   const query = $('search').value.trim().toLowerCase().replace(/\s+/g, ' ');
   matches = !query ? [] : data.nodes.filter(n => shown(n.id)).map(n => {
-    const fields = [n.label, n.id.slice(n.type.length + 1), n.meta.uri, n.meta.name, n.meta.class, n.meta.table];
+    const fields = [n.label, n.meta.label_key, n.id.slice(n.type.length + 1), n.meta.uri, n.meta.name, n.meta.class, n.meta.table];
     return { n, rank: Math.max(...fields.map(f => typeof f === 'string' ? score(query, f) : 0)) };
   }).filter(m => m.rank > 0).sort((a, b) => b.rank - a.rank).slice(0, 30).map(m => m.n);
   active = 0;
