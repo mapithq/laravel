@@ -22,6 +22,8 @@ final class StackDetector
 
         [$version, $major] = $this->version('laravel/framework', $composer, $lock);
         [, $filament] = $this->version('filament/filament', $composer, $lock);
+        [, $inertia] = $this->version('inertiajs/inertia-laravel', $composer, $lock);
+        $clients = $this->inertiaClients($js);
 
         return new Stack(
             laravelVersion: $version,
@@ -33,7 +35,40 @@ final class StackDetector
             hasReact: isset($js['react']) || isset($js['@inertiajs/react']),
             frontendTool: $this->frontendTool($js),
             filamentMajor: $filament,
+            hasInertiaServer: isset($php['inertiajs/inertia-laravel']),
+            inertiaMajor: $inertia,
+            hasSvelte: isset($js['svelte']) || in_array('svelte', $clients, true),
+            inertiaClients: $clients,
         );
+    }
+
+    /**
+     * Which Inertia client packages `package.json` lists, current and legacy names.
+     *
+     * @param  array<string, true>  $js
+     * @return list<string>
+     */
+    private function inertiaClients(array $js): array
+    {
+        $packages = [
+            'vue3' => ['@inertiajs/vue3'],
+            'vue2' => ['@inertiajs/vue2', '@inertiajs/inertia-vue'],
+            'react' => ['@inertiajs/react', '@inertiajs/inertia-react'],
+            'svelte' => ['@inertiajs/svelte', '@inertiajs/inertia-svelte'],
+        ];
+
+        $found = [];
+        foreach ($packages as $client => $names) {
+            foreach ($names as $name) {
+                if (isset($js[$name])) {
+                    $found[] = $client;
+
+                    break;
+                }
+            }
+        }
+
+        return $found;
     }
 
     /** @return array{0: ?string, 1: ?int} */
