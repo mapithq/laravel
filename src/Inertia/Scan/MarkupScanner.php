@@ -5,7 +5,8 @@ namespace AbdullahDheir\Mapit\Inertia\Scan;
 /**
  * Reads the elements of an HTML-like template: Vue's `<template>`, a Svelte file's markup. It
  * keeps what the readers need and nothing else: each element's name, attributes, the line of
- * its tag, its parent and the text inside it.
+ * its tag, its offset, its parent and the text inside it. An attribute value that opens with `{`
+ * (Svelte: `href={url}`, `onclick={() => go('/x')}`) is read to its balanced `}` and kept with its braces.
  *
  * An element is `['name', 'attrs', 'line', 'parent', 'text', 'index']`; an attribute without a
  * value is `true`.
@@ -14,7 +15,7 @@ final class MarkupScanner
 {
     private const VOID = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'];
 
-    /** @return list<array{name: string, attrs: array<string, string|true>, line: int, parent: int|null, text: string, index: int}> */
+    /** @return list<array{name: string, attrs: array<string, string|true>, line: int, parent: int|null, text: string, index: int, start: int}> */
     public static function elements(string $html, int $firstLine = 1): array
     {
         $elements = [];
@@ -84,6 +85,16 @@ final class MarkupScanner
                     $i++;
                     break;
                 }
+                if (($html[$i] ?? '') === '{' && ($close = JsxScanner::closing($html, $i)) !== null) { // Svelte `{...props}`
+                    $inner = trim(substr($html, $i + 1, $close - $i - 1));
+                    if (str_starts_with($inner, '...')) {
+                        $attrs['{...}'] = trim(substr($inner, 3));
+                    }
+                    $line += substr_count($html, "\n", $i, $close - $i);
+                    $i = $close + 1;
+
+                    continue;
+                }
                 if (! preg_match('/\G([^\s=>\/][^\s=>]*)/', $html, $attr, 0, $i)) {
                     $i++;
 
@@ -94,7 +105,10 @@ final class MarkupScanner
                 if (($html[$i] ?? '') === '=') {
                     $i++;
                     $quote = $html[$i] ?? '';
-                    if ($quote === '"' || $quote === "'") {
+                    if ($quote === '{' && ($close = JsxScanner::closing($html, $i)) !== null) {
+                        $value = substr($html, $i, $close - $i + 1);
+                        $i = $close + 1;
+                    } elseif ($quote === '"' || $quote === "'") {
                         $end = strpos($html, $quote, $i + 1);
                         $end = $end === false ? $length : $end;
                         $value = substr($html, $i + 1, $end - $i - 1);
@@ -111,7 +125,7 @@ final class MarkupScanner
             }
 
             $index = count($elements);
-            $elements[] = ['name' => $name, 'attrs' => $attrs, 'line' => $tagLine, 'parent' => $open === [] ? null : $open[count($open) - 1], 'text' => '', 'index' => $index];
+            $elements[] = ['name' => $name, 'attrs' => $attrs, 'line' => $tagLine, 'parent' => $open === [] ? null : $open[count($open) - 1], 'text' => '', 'index' => $index, 'start' => $lt];
             if (! $selfClosing && ! in_array($name, self::VOID, true)) {
                 $open[] = $index;
             }

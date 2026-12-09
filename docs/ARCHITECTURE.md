@@ -98,6 +98,7 @@ extractor runs after them to define each page at its component file.
 | `Inertia\Scan\JsLexer`, `ScriptScanner`, `ScriptCall` | A small JavaScript lexer and, over it, the `router` / `Inertia` / `$inertia` / `useForm` calls of a script: method, URL (`literal`, `pattern` or `dynamic`), `only`, line and the function each is in. |
 | `Inertia\Scan\MarkupScanner`, `VueReader`, `ClientElement` | The elements of a template and, for Vue, the links, forms and buttons that visit a URL, with their `v-if` conditions (ADR 0026). |
 | `Inertia\Scan\JsxScanner`, `ReactReader` | The same for `.jsx` / `.tsx`: tags and their `{...}` attributes read from text, `{cond && (` and `{cond ? (` as conditions, `onClick` / `onSubmit` handlers followed into the script, and verbs taken out of `useForm()` (`const { post } = useForm()`). |
+| `Inertia\Scan\SvelteReader` | The same for `.svelte` (Svelte 4 and 5): the markup without its script block, `on:click` / `onclick` handlers, `<a use:inertia>`, `{#if}` / `{:else if}` / `{:else}` blocks as conditions, and the `$form` store. |
 | `Inertia\RoutePattern` | Matches `/orders/{}/invoice` against route URIs; an edge only when exactly one fits. |
 | `Inertia\AliasMap` | `@/` and friends, from `vite.config.*` and `tsconfig.json` / `jsconfig.json`; also resolves relative imports. |
 | `Inertia\PropReader` | Literal prop keys and their `defer` / `optional` / `lazy` / `always` / `merge` flags. |

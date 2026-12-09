@@ -7,7 +7,8 @@ final readonly class ClientElement
 {
     /**
      * @param  string  $kind  `link`, `button` or `form`
-     * @param  string  $targetKind  `literal`, `pattern` or `dynamic`
+     * @param  string  $targetKind  `literal`, `pattern`, `route`, `action` or `dynamic`
+     * @param  bool  $methodGuessed  the method in the id is not the one the code states (a Wayfinder action: the route has it)
      * @param  list<int>  $lines  other lines that prove it: where the handler makes the call
      * @param  list<string>  $only
      * @param  list<array{expr: string, line: int}>  $conditions  the `v-if` / `{#if}` it sits under, outermost first
@@ -22,5 +23,6 @@ final readonly class ClientElement
         public array $lines = [],
         public array $only = [],
         public array $conditions = [],
+        public bool $methodGuessed = false,
     ) {}
 }

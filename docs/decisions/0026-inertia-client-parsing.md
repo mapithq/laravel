@@ -60,6 +60,15 @@ cannot hide a call: the lexer ends a string at the end of its line.
 The Node comparison was not repeated: no React app and no `typescript` were at hand, so React is
 measured on its fixture and unit tests only (known issue I18).
 
+### Svelte
+
+The markup is the file without its `<script>` and `<style>` blocks (kept as blank lines, so
+line numbers hold) and goes through the same `MarkupScanner` as Vue, which now reads an attribute
+that opens with `{` to its balanced `}`. `{#if}` blocks are found in the text and replayed up to
+each element for its conditions. Svelte 4 (`on:submit|preventDefault`, `export let`, the `$form`
+store) and Svelte 5 (`onsubmit`, `$props()`) are both in the fixture. Like React, it is measured on
+its fixture and unit tests only (known issue I21).
+
 ## Consequences
 
 - Same output on every machine, no process to spawn, nothing to time out. Nothing new to test on

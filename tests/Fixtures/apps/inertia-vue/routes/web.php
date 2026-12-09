@@ -24,3 +24,4 @@ Route::get('/account/export', [AccountController::class, 'export'])->name('accou
 Route::get('/account/tab', [AccountController::class, 'tab'])->name('account.tab');
 Route::put('/account', [AccountController::class, 'update'])->name('account.update');
 Route::get('/orders/{order}/invoice', fn () => response('invoice'))->name('orders.invoice');
+Route::inertia('/dashboard', 'Dashboard')->name('dashboard');

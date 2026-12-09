@@ -24,7 +24,7 @@ it('finds the page files and the client of each page', function () {
 
     foreach (inertiaReactExpected()->rows('page_meta') as [$id, $client, $via, $scan]) {
         $meta = scanInertiaReact()->node($id)->meta;
-        expect([$meta['client'] ?? null, $meta['file_via'] ?? null, $meta['scan'] ?? null])->toBe([$client, $via, $scan], $id);
+        expect([$meta['client'] ?? null, $meta['file_via'] ?? null, $meta['scan'] ?? null])->toBe([$client, $via === '—' ? null : $via, $scan], $id);
     }
 });
 
@@ -43,7 +43,7 @@ it('emits the expected edges', function (string $type) {
     $report = ExpectedGraph::diff($type, inertiaReactExpected()->edgeIds($type), ExpectedGraph::actualEdgeIds(scanInertiaReact(), $type));
 
     expect($report)->toBe('', "\n".$report);
-})->with(['renders', 'navigates_to', 'submits_to', 'contains', 'authorized_by']);
+})->with(['renders', 'navigates_to', 'submits_to', 'contains', 'authorized_by', 'includes']);
 
 it('marks as inferred only the edges that come from a pattern or a JavaScript condition', function () {
     $actual = [];
@@ -89,4 +89,17 @@ it('does not make an element of an absolute link', function () {
     $ids = ExpectedGraph::actualNodeIds(scanInertiaReact(), 'ui_element');
 
     expect(array_filter($ids, fn (string $id) => str_contains($id, 'example.com')))->toBe([]);
+});
+
+it('tells a layout from a component, how an include was made, and how a URL was read', function () {
+    foreach (inertiaReactExpected()->rows('component_kind') as [$id, $kind]) {
+        expect(scanInertiaReact()->node($id)?->meta['kind'] ?? null)->toBe($kind, $id);
+    }
+    $edges = collect(scanInertiaReact()->edges());
+    foreach (inertiaReactExpected()->rows('includes') as [$from, $to, $via]) {
+        expect($edges->first(fn ($e) => $e->from === $from && $e->to === $to)?->meta['via'] ?? null)->toBe($via, $from);
+    }
+    foreach (inertiaReactExpected()->rows('url_kind') as [$id, $kind]) {
+        expect(scanInertiaReact()->node($id)?->meta['target_kind'] ?? null)->toBe($kind, $id);
+    }
 });

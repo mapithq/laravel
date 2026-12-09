@@ -28,18 +28,24 @@ function inertiaClientAccuracy(string $fixture, string $client, string $note): s
     return $report->section(
         "Accuracy on the `{$fixture}` fixture",
         "The same scan, for the {$client} client of Inertia, compared with\n"
-        ."[EXPECTED.md](../tests/Fixtures/apps/{$fixture}/EXPECTED.md). Only the UI layer is scored here: the\n"
-        ."`ui_element` nodes and the edges they have (`contains`, `navigates_to`, `submits_to`,\n"
-        ."`authorized_by`). Every page was read by the PHP scanner (`meta.scan = php`); on the\n"
+        ."[EXPECTED.md](../tests/Fixtures/apps/{$fixture}/EXPECTED.md). Only the Inertia layer is scored here: the\n"
+        ."`page` and `ui_element` nodes and the edges between them and to routes (`contains`, `includes`,\n"
+        ."`navigates_to`, `submits_to`, `authorized_by`). Every file was read by the PHP scanner\n"
+        ."(`meta.scan = php`); on the\n"
         .$note,
-        ['contains', 'navigates_to', 'submits_to', 'authorized_by'],
-        ['ui_element'],
+        ['contains', 'includes', 'navigates_to', 'submits_to', 'authorized_by'],
+        ['page', 'ui_element'],
     );
 }
 
 function inertiaVueAccuracy(): string
 {
     return inertiaClientAccuracy('inertia-vue', 'Vue 3 and Vue 2', 'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).');
+}
+
+function inertiaSvelteAccuracy(): string
+{
+    return inertiaClientAccuracy('inertia-svelte', 'Svelte 4 and 5', 'Node parser see [ADR 0026](decisions/0026-inertia-client-parsing.md).');
 }
 
 function inertiaReactAccuracy(): string
@@ -64,7 +70,7 @@ it('emits no edge or node the ground truth does not have', function () {
 });
 
 it('keeps docs/accuracy.md current', function () {
-    $markdown = shopAccuracy()->toMarkdown().inertiaVueAccuracy().inertiaReactAccuracy();
+    $markdown = shopAccuracy()->toMarkdown().inertiaVueAccuracy().inertiaReactAccuracy().inertiaSvelteAccuracy();
     fwrite(STDOUT, "\n".$markdown);
 
     if (getenv('MAPIT_UPDATE_ACCURACY')) {

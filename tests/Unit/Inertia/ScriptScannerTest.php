@@ -30,7 +30,10 @@ it('classifies a URL as literal, pattern or dynamic', function (string $expressi
     'template with a hole' => ['`/orders/${id}/edit`', 'pattern', '/orders/{}/edit'],
     'concatenation' => ["'/orders/' + id", 'pattern', '/orders/{}'],
     'variable' => ['next', 'dynamic', 'next'],
-    'call' => ["route('orders.index')", 'dynamic', "route('orders.index')"],
+    'call' => ['fn(1)', 'dynamic', 'fn(1)'],
+    'ziggy' => ["route('orders.index')", 'route', 'orders.index'],
+    'ziggy with a parameter' => ["route('orders.show', order.id)", 'route', 'orders.show'],
+    'ziggy with a variable name' => ['route(name)', 'dynamic', 'route(name)'],
 ]);
 
 it('reads the verb, the options and the owner of a call', function () {

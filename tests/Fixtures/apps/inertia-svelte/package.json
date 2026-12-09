@@ -1,0 +1,4 @@
+{
+    "dependencies": { "@inertiajs/svelte": "^2.0", "svelte": "^5.0" },
+    "devDependencies": { "vite": "^6.0", "laravel-vite-plugin": "^1.0", "@sveltejs/vite-plugin-svelte": "^5.0" }
+}
