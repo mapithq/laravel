@@ -131,7 +131,7 @@ final class VueReader
      * @param  list<array{expr: string, line: int}>  $conditions
      * @return list<ClientElement>
      */
-    private static function emit(string $kind, string $method, array $target, string $label, int $line, array $lines, array $only, array $conditions): array
+    public static function emit(string $kind, string $method, array $target, string $label, int $line, array $lines, array $only, array $conditions): array
     {
         [$targetKind, $url] = $target;
         if ($targetKind !== ScriptCall::DYNAMIC && preg_match('~^(?:[a-z][a-z0-9+.-]*:|//|#)~i', $url)) {
