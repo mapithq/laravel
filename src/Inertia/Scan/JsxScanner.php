@@ -118,6 +118,10 @@ final class JsxScanner
                 if ($end === null) {
                     return null;
                 }
+                $inner = trim(substr($source, $i + 1, $end - $i - 1));
+                if (str_starts_with($inner, '...')) {
+                    $attrs['...'] = ['spread', trim(substr($inner, 3))];
+                }
                 $i = $end + 1;
 
                 continue;

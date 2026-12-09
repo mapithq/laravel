@@ -12,6 +12,11 @@ final class ReactReader
     /** @return list<ClientElement> */
     public static function read(string $source): array
     {
+        return self::analyze($source)->elements;
+    }
+
+    public static function analyze(string $source): ClientFile
+    {
         $scan = ScriptScanner::scan($source);
         $elements = JsxScanner::elements($source);
 
@@ -20,38 +25,62 @@ final class ReactReader
             array_push($found, ...self::element($element, $elements, $source, $scan));
         }
 
-        return $found;
+        // `Page.layout = AppLayout` and `Page.layout = (page) => <AppLayout>{page}</AppLayout>`.
+        $layouts = ScriptScanner::layouts($source);
+        if (preg_match_all('/\.layout\s*=\s*([^\n;]*)/', $source, $assigned, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($assigned as $match) {
+                $line = substr_count($source, "\n", 0, $match[0][1]) + 1;
+                preg_match_all('/<([A-Z][\w]*)/', $match[1][0], $tags);
+                foreach ($tags[1] as $tag) {
+                    $layouts[] = ['local' => $tag, 'spec' => null, 'line' => $line];
+                }
+            }
+        }
+
+        return new ClientFile(
+            $found, $scan['imports'],
+            array_map(static fn (array $element): array => ['name' => $element['name'], 'line' => $element['line']], $elements),
+            $layouts,
+        );
     }
 
     /**
      * @param  array<string, mixed>  $element
      * @param  list<array<string, mixed>>  $all
-     * @param  array{functions: array<string, list<ScriptCall>>, forms: list<string>, bare: list<string>}  $scan
+     * @param  array{functions: array<string, list<ScriptCall>>, forms: list<string>, bare: list<string>, imports: array<string, array{imported: string, spec: string, line: int}>}  $scan
      * @return list<ClientElement>
      */
     private static function element(array $element, array $all, string $source, array $scan): array
     {
         $name = $element['name'];
+        $imports = $scan['imports'];
         $conditions = self::conditions($element, $all, $source);
 
         if (in_array($name, ['Link', 'InertiaLink'], true)) {
-            $href = self::attribute($element, 'href');
+            $href = self::attribute($element, 'href', $imports);
             if ($href === null) {
                 return [];
             }
-            $method = strtoupper(self::attribute($element, 'method')[1] ?? 'get');
-            $as = self::attribute($element, 'as')[1] ?? 'a';
+            $explicit = self::attribute($element, 'method', $imports) !== null;
+            $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? 'get');
+            $as = self::attribute($element, 'as', $imports)[1] ?? 'a';
             preg_match_all('/[\'"]([^\'"]+)[\'"]/', ($element['attrs']['only'] ?? [1 => ''])[1], $only);
 
-            return VueReader::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, $element['text'], $element['line'], [], $only[1], $conditions);
+            return VueReader::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, $element['text'], $element['line'], [], $only[1], $conditions, $explicit);
         }
         if ($name === 'Form') {
-            $action = self::attribute($element, 'action');
+            $action = self::attribute($element, 'action', $imports);
+            $explicit = self::attribute($element, 'method', $imports) !== null;
+            if ($action === null && isset($element['attrs']['...'])) { // Wayfinder: <Form {...store.form()}>
+                $action = ScriptScanner::url($element['attrs']['...'][1], $element['line'], $imports);
+                $explicit = isset($action[2]) && $action[2] !== 'form';
+            }
             if ($action === null) {
                 return [];
             }
+            $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? (isset($action[2]) && $action[2] !== 'form' ? $action[2] : ($action[0] === ScriptCall::ACTION ? 'post' : 'get')));
 
-            return VueReader::emit('form', strtoupper(self::attribute($element, 'method')[1] ?? 'get'), $action, self::formLabel($element, $all), $element['line'], [], [], $conditions);
+            return VueReader::emit('form', $method, $action, self::formLabel($element, $all), $element['line'], [], [], $conditions, $explicit);
         }
 
         $attribute = match ($name) {
@@ -64,7 +93,7 @@ final class ReactReader
             return [];
         }
 
-        $handler = ScriptScanner::expression($expression[1], $element['line'], $scan['forms'], $scan['bare']);
+        $handler = ScriptScanner::expression($expression[1], $element['line'], $scan['forms'], $scan['bare'], $imports);
         $calls = $handler['calls'];
         if ($calls === [] && $handler['handler'] !== null) {
             $calls = $scan['functions'][$handler['handler']] ?? [];
@@ -74,7 +103,7 @@ final class ReactReader
 
         $found = [];
         foreach ($calls as $call) {
-            array_push($found, ...VueReader::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], [$call->line], $call->only, $conditions));
+            array_push($found, ...VueReader::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], [$call->line], $call->only, $conditions, $call->explicit));
         }
 
         return $found;
@@ -84,15 +113,16 @@ final class ReactReader
      * A string attribute is a literal; `{expr}` is an expression.
      *
      * @param  array<string, mixed>  $element
-     * @return array{0: string, 1: string}|null `[kind, value]`
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string}|null `[kind, value]`
      */
-    private static function attribute(array $element, string $name): ?array
+    private static function attribute(array $element, string $name, array $imports = []): ?array
     {
         $attribute = $element['attrs'][$name] ?? null;
 
         return match ($attribute[0] ?? null) {
             'str' => [ScriptCall::LITERAL, trim($attribute[1])],
-            'expr' => ScriptScanner::url($attribute[1], $element['line']),
+            'expr' => ScriptScanner::url($attribute[1], $element['line'], $imports),
             default => null,
         };
     }

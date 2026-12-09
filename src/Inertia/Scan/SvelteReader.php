@@ -14,12 +14,19 @@ final class SvelteReader
     /** @return list<ClientElement> */
     public static function read(string $source): array
     {
-        $forms = $bare = $functions = [];
+        return self::analyze($source)->elements;
+    }
+
+    public static function analyze(string $source): ClientFile
+    {
+        $forms = $bare = $functions = $imports = $layouts = [];
         preg_match_all('#<script\b[^>]*>(.*?)</script>#s', $source, $scripts, PREG_OFFSET_CAPTURE);
         foreach ($scripts[1] as [$code, $offset]) {
             $scan = ScriptScanner::scan($code, substr_count($source, "\n", 0, $offset) + 1);
             $forms = [...$forms, ...$scan['forms']];
             $bare = [...$bare, ...$scan['bare']];
+            $imports = [...$imports, ...$scan['imports']];
+            $layouts = [...$layouts, ...ScriptScanner::layouts($code, substr_count($source, "\n", 0, $offset) + 1)];
             foreach ($scan['functions'] as $name => $calls) {
                 $functions[$name] = [...($functions[$name] ?? []), ...$calls];
             }
@@ -30,12 +37,23 @@ final class SvelteReader
         $elements = MarkupScanner::elements($markup);
         $blocks = self::blocks($markup);
 
-        $found = [];
-        foreach ($elements as $element) {
-            array_push($found, ...self::element($element, $elements, self::conditions($blocks, $element['start']), $forms, $bare, $functions));
+        // `export { default as layout } from './AppLayout.svelte'`
+        if (preg_match_all('/export\s*\{\s*default\s+as\s+layout\s*\}\s*from\s*[\'"]([^\'"]+)[\'"]/', $source, $exports, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($exports as $match) {
+                $layouts[] = ['local' => null, 'spec' => $match[1][0], 'line' => substr_count($source, "\n", 0, $match[0][1]) + 1];
+            }
         }
 
-        return $found;
+        $found = [];
+        foreach ($elements as $element) {
+            array_push($found, ...self::element($element, $elements, self::conditions($blocks, $element['start']), $forms, $bare, $functions, $imports));
+        }
+
+        return new ClientFile(
+            $found, $imports,
+            array_map(static fn (array $element): array => ['name' => $element['name'], 'line' => $element['line']], $elements),
+            $layouts,
+        );
     }
 
     /**
@@ -45,26 +63,36 @@ final class SvelteReader
      * @param  list<string>  $forms
      * @param  list<string>  $bare
      * @param  array<string, list<ScriptCall>>  $functions
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return list<ClientElement>
      */
-    private static function element(array $element, array $all, array $conditions, array $forms, array $bare, array $functions): array
+    private static function element(array $element, array $all, array $conditions, array $forms, array $bare, array $functions, array $imports): array
     {
         $name = $element['name'];
         $label = self::text($element['text']);
 
         if ($name === 'Link') {
-            $href = self::attribute($element, 'href');
+            $href = self::attribute($element, 'href', $imports);
 
-            return $href === null ? [] : self::link($element, $href, $label, $conditions);
+            return $href === null ? [] : self::link($element, $href, $label, $conditions, $imports);
         }
         if ($name === 'Form') {
-            $action = self::attribute($element, 'action');
+            $action = self::attribute($element, 'action', $imports);
+            $explicit = self::attribute($element, 'method', $imports) !== null;
+            if ($action === null && isset($element['attrs']['{...}'])) { // Wayfinder: <Form {...store.form()}>
+                $action = ScriptScanner::url($element['attrs']['{...}'], $element['line'], $imports);
+                $explicit = isset($action[2]) && $action[2] !== 'form';
+            }
+            if ($action === null) {
+                return [];
+            }
+            $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? (isset($action[2]) && $action[2] !== 'form' ? $action[2] : ($action[0] === ScriptCall::ACTION ? 'post' : 'get')));
 
-            return $action === null ? [] : VueReader::emit('form', strtoupper(self::attribute($element, 'method')[1] ?? 'get'), $action, self::formLabel($element, $all), $element['line'], [], [], $conditions);
+            return VueReader::emit('form', $method, $action, self::formLabel($element, $all), $element['line'], [], [], $conditions, $explicit);
         }
         if (in_array($name, ['a', 'button'], true) && self::useInertia($element) !== null) {
             $options = self::useInertia($element);
-            $href = self::attribute($element, 'href') ?? (isset($options['href']) ? [ScriptCall::LITERAL, $options['href']] : null);
+            $href = self::attribute($element, 'href', $imports) ?? (isset($options['href']) ? [ScriptCall::LITERAL, $options['href']] : null);
 
             return $href === null ? [] : VueReader::emit($name === 'button' ? 'button' : 'link', strtoupper($options['method'] ?? 'get'), $href, $label, $element['line'], [], [], $conditions);
         }
@@ -84,7 +112,7 @@ final class SvelteReader
             return [];
         }
 
-        $handler = ScriptScanner::expression($expression, $element['line'], $forms, $bare);
+        $handler = ScriptScanner::expression($expression, $element['line'], $forms, $bare, $imports);
         $calls = $handler['calls'];
         if ($calls === [] && $handler['handler'] !== null) {
             $calls = $functions[$handler['handler']] ?? [];
@@ -94,7 +122,7 @@ final class SvelteReader
 
         $found = [];
         foreach ($calls as $call) {
-            array_push($found, ...VueReader::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], [$call->line], $call->only, $conditions));
+            array_push($found, ...VueReader::emit($kind, $call->method, [$call->urlKind, $call->url], $label, $element['line'], [$call->line], $call->only, $conditions, $call->explicit));
         }
 
         return $found;
@@ -104,35 +132,38 @@ final class SvelteReader
      * @param  array<string, mixed>  $element
      * @param  array{0: string, 1: string}  $href
      * @param  list<array{expr: string, line: int}>  $conditions
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
      * @return list<ClientElement>
      */
-    private static function link(array $element, array $href, string $label, array $conditions): array
+    private static function link(array $element, array $href, string $label, array $conditions, array $imports): array
     {
-        $method = strtoupper(self::attribute($element, 'method')[1] ?? 'get');
-        $as = self::attribute($element, 'as')[1] ?? 'a';
+        $explicit = self::attribute($element, 'method', $imports) !== null;
+        $method = strtoupper(self::attribute($element, 'method', $imports)[1] ?? 'get');
+        $as = self::attribute($element, 'as', $imports)[1] ?? 'a';
         $only = [];
         if (is_string($element['attrs']['only'] ?? null)) {
             preg_match_all('/[\'"]([^\'"]+)[\'"]/', $element['attrs']['only'], $keys);
             $only = $keys[1];
         }
 
-        return VueReader::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, $label, $element['line'], [], $only, $conditions);
+        return VueReader::emit(strtolower((string) $as) === 'button' ? 'button' : 'link', $method, $href, $label, $element['line'], [], $only, $conditions, $explicit);
     }
 
     /**
      * `href="/x"` is a literal, `href="/x/{id}"` a pattern and `href={expr}` an expression.
      *
      * @param  array<string, mixed>  $element
-     * @return array{0: string, 1: string}|null `[kind, value]`
+     * @param  array<string, array{imported: string, spec: string, line: int}>  $imports
+     * @return array{0: string, 1: string, 2?: string}|null `[kind, value]`
      */
-    private static function attribute(array $element, string $name): ?array
+    private static function attribute(array $element, string $name, array $imports = []): ?array
     {
         $value = $element['attrs'][$name] ?? null;
         if (! is_string($value)) {
             return null;
         }
         if (self::isMustache($value)) {
-            return ScriptScanner::url(substr($value, 1, -1), $element['line']);
+            return ScriptScanner::url(substr($value, 1, -1), $element['line'], $imports);
         }
         if (str_contains($value, '{')) {
             return [ScriptCall::PATTERN, preg_replace('/\{[^}]*\}/', '{}', trim($value))];

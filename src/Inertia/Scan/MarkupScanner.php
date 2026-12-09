@@ -85,6 +85,16 @@ final class MarkupScanner
                     $i++;
                     break;
                 }
+                if (($html[$i] ?? '') === '{' && ($close = JsxScanner::closing($html, $i)) !== null) { // Svelte `{...props}`
+                    $inner = trim(substr($html, $i + 1, $close - $i - 1));
+                    if (str_starts_with($inner, '...')) {
+                        $attrs['{...}'] = trim(substr($inner, 3));
+                    }
+                    $line += substr_count($html, "\n", $i, $close - $i);
+                    $i = $close + 1;
+
+                    continue;
+                }
                 if (! preg_match('/\G([^\s=>\/][^\s=>]*)/', $html, $attr, 0, $i)) {
                     $i++;
 

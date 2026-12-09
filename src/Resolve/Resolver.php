@@ -32,9 +32,11 @@ final class Resolver
         $unlinked = [];
         /** @var array<string, true> $byName canonical placeholder ids matched by route name */
         $byName = [];
+        /** @var array<string, true> $bySuffix canonical placeholder ids matched by the end of a route name */
+        $bySuffix = [];
         $unresolved = [];
 
-        $this->routes($graph, $nodes, $renames, $unlinked, $byName, $unresolved);
+        $this->routes($graph, $nodes, $renames, $unlinked, $byName, $bySuffix, $unresolved);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
@@ -80,6 +82,10 @@ final class Resolver
                 $confidence = ($meta['via'] ?? null) === 'ternary' ? $confidence : Confidence::Certain;
                 $meta['resolved_by'] = 'name';
             }
+            if (isset($bySuffix[$from]) || isset($bySuffix[$to])) {
+                $confidence = Confidence::Inferred;
+                $meta['resolved_by'] = 'name-suffix';
+            }
             if (isset($unlinked[$from]) || isset($unlinked[$to])) {
                 $confidence = Confidence::Inferred;
             }
@@ -94,9 +100,11 @@ final class Resolver
 
     /**
      * `route:?:` placeholders, by route name, handling action, or method and URI.
-     * Exactly one match rewrites it; none or several leaves the placeholder in place.
+     * Exactly one match rewrites it; none or several leaves the placeholder in place. A
+     * placeholder that says `suffix` (a name from a script, where the app may build its own
+     * prefix) may also match the one route whose name ends with `.` and that name: inferred.
      */
-    private function routes(Graph $graph, array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$unresolved): void
+    private function routes(Graph $graph, array &$nodes, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$unresolved): void
     {
         $names = $uris = $actions = [];
         foreach ($graph->edges() as $edge) {
@@ -143,6 +151,20 @@ final class Resolver
                 }
 
                 continue;
+            }
+            if ($matches === [] && ($node->meta['suffix'] ?? false) === true && isset($node->meta['name'])) {
+                $ending = array_values(array_filter(array_keys($names), static fn (string $name): bool => str_ends_with($name, '.'.$node->meta['name'])));
+                $ids = [];
+                foreach ($ending as $name) {
+                    array_push($ids, ...$names[$name]);
+                }
+                $ids = array_values(array_unique($ids));
+                if (count($ids) === 1) {
+                    $renames[$key] = $ids[0];
+                    $bySuffix[$key] = true;
+
+                    continue;
+                }
             }
 
             $nodes[$key] = $this->placeholder($node);

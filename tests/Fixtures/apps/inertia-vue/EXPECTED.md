@@ -34,6 +34,10 @@ gets `~2`. External links are not elements.
 | `page:inertia::Legal/Terms` | — |
 | `page:inertia::Orders/Index` | `resources/js/pages/Orders/Index.vue:1` |
 | `page:inertia::Orders/Show` | `resources/js/pages/Orders/Show.vue:1` |
+| `page:inertia::Dashboard` | `resources/js/pages/Dashboard.vue:1` |
+| `page:inertia::@/Layouts/AppLayout.vue` | `resources/js/Layouts/AppLayout.vue:1` |
+| `page:inertia::@/Components/OrderRow.vue` | `resources/js/Components/OrderRow.vue:1` |
+| `page:inertia::@/Components/StatusBadge.vue` | `resources/js/Components/StatusBadge.vue:1` |
 
 ### `page_meta`
 
@@ -47,6 +51,10 @@ gets `~2`. External links are not elements.
 | `page:inertia::Legal/Terms` | — | — | — |
 | `page:inertia::Orders/Index` | `vue3` | `resolver` | `php` |
 | `page:inertia::Orders/Show` | `vue3` | `resolver` | `php` |
+| `page:inertia::Dashboard` | `vue3` | `resolver` | `php` |
+| `page:inertia::@/Layouts/AppLayout.vue` | `vue3` | — | `php` |
+| `page:inertia::@/Components/OrderRow.vue` | `vue3` | — | `php` |
+| `page:inertia::@/Components/StatusBadge.vue` | `vue3` | — | `php` |
 
 ### `props`
 
@@ -84,6 +92,14 @@ Keys are literal array keys only. Flags: `deferred`, `optional`, `lazy`, `always
 | `ui_element:inertia::Orders/Index:link:GET:/account` | `Account` | `resources/js/pages/Orders/Index.vue:26` |
 | `ui_element:inertia::Orders/Show:button:DELETE:/orders/{}` | `Delete order` | `resources/js/pages/Orders/Show.vue:20` |
 | `ui_element:inertia::Orders/Show:button:GET:/orders/{}/invoice` | `Invoice` | `resources/js/pages/Orders/Show.vue:21` |
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `All orders` | `resources/js/pages/Dashboard.vue:16` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `My account` | `resources/js/pages/Dashboard.vue:17` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `New order` | `resources/js/pages/Dashboard.vue:18` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `Place order` | `resources/js/pages/Dashboard.vue:19` |
+| `ui_element:inertia::Dashboard:link:GET:{route(name)}` | `Dynamic route` | `resources/js/pages/Dashboard.vue:22` |
+| `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:home` | `Home` | `resources/js/Layouts/AppLayout.vue:7` |
+| `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:orders.index` | `Orders` | `resources/js/Layouts/AppLayout.vue:8` |
+| `ui_element:inertia::@/Components/OrderRow.vue:link:GET:route:orders.show` | `order.name` | `resources/js/Components/OrderRow.vue:10` |
 
 ### `middleware`
 
@@ -119,6 +135,7 @@ Dotted paths of the literal arrays `share()` returns, three levels at most. The 
 | `controller_action:App\Http\Controllers\OrderController@show` | `page:inertia::Orders/Show` |
 | `controller_action:App\Http\Controllers\AccountController@edit` | `page:inertia::Account/Edit` |
 | `controller_action:App\Http\Controllers\AccountController@billing` | `page:inertia::Account/Billing` |
+| `route:GET:/dashboard` | `page:inertia::Dashboard` |
 
 ### `navigates_to`
 
@@ -136,6 +153,11 @@ Dotted paths of the literal arrays `share()` returns, three levels at most. The 
 | `ui_element:inertia::Orders/Index:link:GET:/orders/archive` | `route:GET:/orders/archive` |
 | `ui_element:inertia::Orders/Index:link:GET:/account` | `route:GET:/account` |
 | `ui_element:inertia::Orders/Show:button:GET:/orders/{}/invoice` | `route:GET:/orders/{order}/invoice` |
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `route:GET:/orders` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `route:GET:/account` |
+| `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:home` | `route:GET:/` |
+| `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:orders.index` | `route:GET:/orders` |
+| `ui_element:inertia::@/Components/OrderRow.vue:link:GET:route:orders.show` | `route:GET:/orders/{order}` |
 
 ### `submits_to`
 
@@ -148,6 +170,8 @@ Dotted paths of the literal arrays `share()` returns, three levels at most. The 
 | `ui_element:inertia::Account/Edit:button:POST:/orders` | `route:POST:/orders` |
 | `ui_element:inertia::Orders/Index:form:GET:/orders` | `route:GET:/orders` |
 | `ui_element:inertia::Orders/Index:button:POST:/orders` | `route:POST:/orders` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `route:POST:/orders` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `route:POST:/orders` |
 
 ### `contains`
 
@@ -170,6 +194,14 @@ Dotted paths of the literal arrays `share()` returns, three levels at most. The 
 | `page:inertia::Orders/Index` | `ui_element:inertia::Orders/Index:link:GET:/account` |
 | `page:inertia::Orders/Show` | `ui_element:inertia::Orders/Show:button:DELETE:/orders/{}` |
 | `page:inertia::Orders/Show` | `ui_element:inertia::Orders/Show:button:GET:/orders/{}/invoice` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:route:orders.index` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:route:account.edit` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:{route(name)}` |
+| `page:inertia::@/Layouts/AppLayout.vue` | `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:home` |
+| `page:inertia::@/Layouts/AppLayout.vue` | `ui_element:inertia::@/Layouts/AppLayout.vue:link:GET:route:orders.index` |
+| `page:inertia::@/Components/OrderRow.vue` | `ui_element:inertia::@/Components/OrderRow.vue:link:GET:route:orders.show` |
 
 ### `authorized_by`
 
@@ -205,3 +237,35 @@ Partial reloads (`only: [...]`) are kept on the edge.
 |---|---|
 | `ui_element:inertia::Orders/Index:link:GET:/account` | `$page.props.auth.can.update_orders` |
 
+### `includes`
+
+A layout named by `defineOptions({ layout })` and a component imported and used as a tag. A
+component's own links and buttons belong to the component, not to each page that uses it.
+
+| from | to | via |
+|---|---|---|
+| `page:inertia::Dashboard` | `page:inertia::@/Layouts/AppLayout.vue` | `layout` |
+| `page:inertia::Dashboard` | `page:inertia::@/Components/OrderRow.vue` | `component` |
+| `page:inertia::@/Components/OrderRow.vue` | `page:inertia::@/Components/StatusBadge.vue` | `component` |
+
+### `component_kind`
+
+| id | kind |
+|---|---|
+| `page:inertia::@/Layouts/AppLayout.vue` | `layout` |
+| `page:inertia::@/Components/OrderRow.vue` | `component` |
+| `page:inertia::@/Components/StatusBadge.vue` | `component` |
+
+### `url_kind`
+
+How a target was read: a Ziggy `route('name')` or a Wayfinder named route is `route`, a
+Wayfinder controller action is `action` (its method in the id is the one the call makes, or
+`POST` for `.form()`, and is marked `method_guessed` when the call does not say).
+
+| id | target kind |
+|---|---|
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `route` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `route` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `action` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `action` |
+| `ui_element:inertia::Dashboard:link:GET:{route(name)}` | `dynamic` |

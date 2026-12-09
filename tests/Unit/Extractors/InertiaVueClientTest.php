@@ -47,7 +47,7 @@ it('defines each element at its tag and gives it the label a user sees', functio
 it('emits the expected edges', function (string $type) {
     $report = ExpectedGraph::diff($type, inertiaVueClientExpected()->edgeIds($type), ExpectedGraph::actualEdgeIds(scanInertiaVueClient(), $type));
     expect($report)->toBe('', "\n".$report);
-})->with(['navigates_to', 'submits_to', 'contains', 'authorized_by']);
+})->with(['navigates_to', 'submits_to', 'contains', 'authorized_by', 'includes']);
 
 it('marks as inferred only the edges that come from a pattern or a JavaScript condition', function () {
     $actual = [];
@@ -105,4 +105,32 @@ it('leaves no unresolved route placeholder behind', function () {
     $result = Scanner::staticOnly()->scan(INERTIA_VUE_CLIENT_FIXTURE);
 
     expect($result->metadata['unresolved'])->toBe([]);
+});
+
+it('tells a layout from a component, and how an include was made', function () {
+    foreach (inertiaVueClientExpected()->rows('component_kind') as [$id, $kind]) {
+        expect(scanInertiaVueClient()->node($id)?->meta['kind'] ?? null)->toBe($kind, $id);
+    }
+
+    $edges = inertiaVueClientEdges();
+    foreach (inertiaVueClientExpected()->rows('includes') as [$from, $to, $via]) {
+        expect($edges["{$from}|includes|{$to}"]->meta['via'] ?? null)->toBe($via, $from);
+    }
+});
+
+it('says how a URL was read: Ziggy and Wayfinder names, Wayfinder actions, or an expression', function () {
+    foreach (inertiaVueClientExpected()->rows('url_kind') as [$id, $kind]) {
+        expect(scanInertiaVueClient()->node($id)?->meta['target_kind'] ?? null)->toBe($kind, $id);
+    }
+});
+
+it('puts a component link on the component, once, whichever page includes it', function () {
+    $owners = [];
+    foreach (scanInertiaVueClient()->edges() as $edge) {
+        if ($edge->type->value === 'contains' && str_contains($edge->to, 'OrderRow.vue:link')) {
+            $owners[] = $edge->from;
+        }
+    }
+
+    expect($owners)->toBe(['page:inertia::@/Components/OrderRow.vue']);
 });

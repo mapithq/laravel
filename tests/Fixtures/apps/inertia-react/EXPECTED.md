@@ -24,6 +24,10 @@ Left to a later PR: Wayfinder and Ziggy URLs, imported child components and layo
 | `page:inertia::Home` | `resources/js/Pages/Home.tsx:1` |
 | `page:inertia::Orders/Index` | `resources/js/Pages/Orders/Index.tsx:1` |
 | `page:inertia::Orders/Show` | `resources/js/Pages/Orders/Show.tsx:1` |
+| `page:inertia::Dashboard` | `resources/js/Pages/Dashboard.tsx:1` |
+| `page:inertia::@/Layouts/AppLayout.tsx` | `resources/js/Layouts/AppLayout.tsx:1` |
+| `page:inertia::@/Components/OrderRow.tsx` | `resources/js/Components/OrderRow.tsx:1` |
+| `page:inertia::@/Components/StatusBadge.tsx` | `resources/js/Components/StatusBadge.tsx:1` |
 
 ### `page_meta`
 
@@ -34,6 +38,10 @@ Left to a later PR: Wayfinder and Ziggy URLs, imported child components and layo
 | `page:inertia::Home` | `react` | `resolver` | `php` |
 | `page:inertia::Orders/Index` | `react` | `resolver` | `php` |
 | `page:inertia::Orders/Show` | `react` | `resolver` | `php` |
+| `page:inertia::Dashboard` | `react` | `resolver` | `php` |
+| `page:inertia::@/Layouts/AppLayout.tsx` | `react` | — | `php` |
+| `page:inertia::@/Components/OrderRow.tsx` | `react` | — | `php` |
+| `page:inertia::@/Components/StatusBadge.tsx` | `react` | — | `php` |
 
 ### `ui_element`
 
@@ -52,6 +60,14 @@ Left to a later PR: Wayfinder and Ziggy URLs, imported child components and layo
 | `ui_element:inertia::Account/Edit:form:PUT:/account` | `Save changes` | `resources/js/Pages/Account/Edit.tsx:13` |
 | `ui_element:inertia::Account/Edit:button:POST:/orders` | `Reorder` | `resources/js/Pages/Account/Edit.tsx:17` |
 | `ui_element:inertia::Account/Billing:form:POST:/orders` | `Pay` | `resources/js/Pages/Account/Billing.tsx:5` |
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `All orders` | `resources/js/Pages/Dashboard.tsx:14` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `My account` | `resources/js/Pages/Dashboard.tsx:15` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `New order` | `resources/js/Pages/Dashboard.tsx:16` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `Place order` | `resources/js/Pages/Dashboard.tsx:17` |
+| `ui_element:inertia::Dashboard:link:GET:{route(name)}` | `Dynamic route` | `resources/js/Pages/Dashboard.tsx:20` |
+| `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:home` | `Home` | `resources/js/Layouts/AppLayout.tsx:7` |
+| `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:orders.index` | `Orders` | `resources/js/Layouts/AppLayout.tsx:8` |
+| `ui_element:inertia::@/Components/OrderRow.tsx:link:GET:route:orders.show` | `order.name` | `resources/js/Components/OrderRow.tsx:7` |
 
 ## Edges
 
@@ -64,6 +80,7 @@ Left to a later PR: Wayfinder and Ziggy URLs, imported child components and layo
 | `controller_action:App\Http\Controllers\OrderController@index` | `page:inertia::Orders/Index` |
 | `controller_action:App\Http\Controllers\OrderController@show` | `page:inertia::Orders/Show` |
 | `controller_action:App\Http\Controllers\AccountController@edit` | `page:inertia::Account/Edit` |
+| `route:GET:/dashboard` | `page:inertia::Dashboard` |
 
 ### `navigates_to`
 
@@ -80,6 +97,11 @@ The first three are `redirect()->route()` in a controller.
 | `ui_element:inertia::Orders/Index:link:GET:/orders/{}` | `route:GET:/orders/{order}` |
 | `ui_element:inertia::Orders/Index:link:GET:/account` | `route:GET:/account` |
 | `ui_element:inertia::Orders/Show:button:GET:/orders/{}/invoice` | `route:GET:/orders/{order}/invoice` |
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `route:GET:/orders` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `route:GET:/account` |
+| `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:home` | `route:GET:/` |
+| `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:orders.index` | `route:GET:/orders` |
+| `ui_element:inertia::@/Components/OrderRow.tsx:link:GET:route:orders.show` | `route:GET:/orders/{order}` |
 
 ### `submits_to`
 
@@ -91,6 +113,8 @@ The first three are `redirect()->route()` in a controller.
 | `ui_element:inertia::Account/Edit:form:PUT:/account` | `route:PUT:/account` |
 | `ui_element:inertia::Account/Edit:button:POST:/orders` | `route:POST:/orders` |
 | `ui_element:inertia::Account/Billing:form:POST:/orders` | `route:POST:/orders` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `route:POST:/orders` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `route:POST:/orders` |
 
 ### `contains`
 
@@ -109,6 +133,14 @@ The first three are `redirect()->route()` in a controller.
 | `page:inertia::Account/Edit` | `ui_element:inertia::Account/Edit:form:PUT:/account` |
 | `page:inertia::Account/Edit` | `ui_element:inertia::Account/Edit:button:POST:/orders` |
 | `page:inertia::Account/Billing` | `ui_element:inertia::Account/Billing:form:POST:/orders` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:route:orders.index` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:route:account.edit` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` |
+| `page:inertia::Dashboard` | `ui_element:inertia::Dashboard:link:GET:{route(name)}` |
+| `page:inertia::@/Layouts/AppLayout.tsx` | `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:home` |
+| `page:inertia::@/Layouts/AppLayout.tsx` | `ui_element:inertia::@/Layouts/AppLayout.tsx:link:GET:route:orders.index` |
+| `page:inertia::@/Components/OrderRow.tsx` | `ui_element:inertia::@/Components/OrderRow.tsx:link:GET:route:orders.show` |
 
 ### `authorized_by`
 
@@ -143,3 +175,32 @@ Partial reloads (`only: [...]`) are kept on the edge.
 | id | expression |
 |---|---|
 | `ui_element:inertia::Orders/Index:link:GET:/account` | `auth.can.update_orders` |
+
+### `includes`
+
+The layout the page names and the components it uses as tags. A component's own links belong
+to the component, once.
+
+| from | to | via |
+|---|---|---|
+| `page:inertia::Dashboard` | `page:inertia::@/Layouts/AppLayout.tsx` | `layout` |
+| `page:inertia::Dashboard` | `page:inertia::@/Components/OrderRow.tsx` | `component` |
+| `page:inertia::@/Components/OrderRow.tsx` | `page:inertia::@/Components/StatusBadge.tsx` | `component` |
+
+### `component_kind`
+
+| id | kind |
+|---|---|
+| `page:inertia::@/Layouts/AppLayout.tsx` | `layout` |
+| `page:inertia::@/Components/OrderRow.tsx` | `component` |
+| `page:inertia::@/Components/StatusBadge.tsx` | `component` |
+
+### `url_kind`
+
+| id | target kind |
+|---|---|
+| `ui_element:inertia::Dashboard:link:GET:route:orders.index` | `route` |
+| `ui_element:inertia::Dashboard:link:GET:route:account.edit` | `route` |
+| `ui_element:inertia::Dashboard:button:POST:action:App\Http\Controllers\OrderController@store` | `action` |
+| `ui_element:inertia::Dashboard:form:POST:action:App\Http\Controllers\OrderController@store` | `action` |
+| `ui_element:inertia::Dashboard:link:GET:{route(name)}` | `dynamic` |
