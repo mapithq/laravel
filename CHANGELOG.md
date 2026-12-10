@@ -2,6 +2,10 @@
 
 All notable changes to `mapit` will be documented in this file.
 
+## Unreleased
+
+- Fix: `mapit:scan --open` passes a backslash path to the Windows file handler.
+
 ## 0.1.0
 
 First release. Requires PHP 8.3+ and Laravel 11, 12 or 13.
