@@ -2,6 +2,8 @@
 
 namespace AbdullahDheir\Mapit\Output;
 
+use AbdullahDheir\Mapit\Impact\ImpactRules;
+
 /**
  * Builds the viewer as one self-contained HTML file: the sources in
  * resources/viewer/ and the graph are inlined, so it works offline from file://.
@@ -21,7 +23,7 @@ final class HtmlWriter
 
     public function render(string $graphJson, string $appRoot): string
     {
-        $context = json_encode(['root' => $appRoot], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $context = json_encode(['root' => $appRoot, 'impact' => ImpactRules::toArray()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
         // strtr replaces in one pass: placeholder-like text inside the graph stays as it is.
         return strtr($this->asset('template.html'), [

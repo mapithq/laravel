@@ -25,7 +25,8 @@ when its content hash changes.
 | Path | Role |
 |---|---|
 | `src/Scanner.php` | The pipeline: detect → files → extractors → resolver |
-| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`), `DoctorCommand` (`php artisan mapit:doctor [--json] [--severity=]`) |
+| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`), `DoctorCommand` (`php artisan mapit:doctor [--json] [--severity=]`), `ImpactCommand` (`php artisan mapit:impact {target} [--json] [--certain]`) |
+| `src/Impact/` | The backwards walk: `TargetResolver`, `ImpactAnalyzer`, `ImpactReport`, `ImpactRules` (ADR 0033) |
 | `src/Doctor/` | Problem checks over the resolved graph (ADR 0032) |
 | `src/Graph/` | Graph value objects, no I/O |
 | `src/Detect/` | Stack detection (`StackDetector`, `Stack`, `FrontendTool`) |
@@ -294,6 +295,10 @@ into `template.html` and writes `index.html` next to `graph.json`
 
 A **Problems** tab next to Map lists `metadata.problems` with severity toggles, a text filter, editor
 links and "Show on map". `#problems` in the address opens it; it is hidden for graphs written before it.
+
+**What depends on this?** lists, for the selected node, the affected pages, elements, routes and
+background tasks with the chain to each, and draws them. It is the same walk as `mapit:impact`,
+from the rules `HtmlWriter` embeds ([ADR 0033](decisions/0033-impact.md)).
 
 `viewer.js` has one trace engine, following [graph-schema.md](graph-schema.md)
 section 9, used by both the tree and the Trace button. The centre graph shows the

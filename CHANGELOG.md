@@ -5,6 +5,7 @@ All notable changes to `mapit` will be documented in this file.
 ## Unreleased
 
 ### Added
+- `php artisan mapit:impact {target}` and a "What depends on this?" button in the viewer: walks the graph backwards from a class, `Class@method`, model, table, route name or file and lists the affected pages and their elements, routes no page links to, and background tasks, each with the chain to the target. Method-aware; `--json` and `--certain` options (ADR 0033).
 - `php artisan mapit:doctor` and a Problems tab in the viewer: links and forms naming a route that does not exist (high), forms without `@csrf`, a route without the access middleware all its controller's other routes have, missing views and route names, models without a migration (medium), and routes nothing links to, controller methods no route calls, tables no model uses, run-time route names (low). Each has a severity, message, `file:line` and suggested fix, in `metadata.problems`. The command exits 1 when a problem is high severity, for CI; `--json` and `--severity=` filter the output (ADR 0032).
 - A Blade form that posts without `@csrf`, a `_token` input or `csrf_field()` carries `meta.csrf: false`.
 

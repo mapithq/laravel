@@ -7,6 +7,7 @@
  */
 
 use AbdullahDheir\Mapit\Commands\DoctorCommand;
+use AbdullahDheir\Mapit\Commands\ImpactCommand;
 use AbdullahDheir\Mapit\Commands\ScanCommand;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\EdgeType;
@@ -53,7 +54,7 @@ $files = [
         'to' => $values($type->allowedTo()),
     ], EdgeType::cases()),
     'confidence' => $values(Confidence::cases()),
-    'cli' => [$describe(ScanCommand::class), $describe(DoctorCommand::class)],
+    'cli' => [$describe(ScanCommand::class), $describe(DoctorCommand::class), $describe(ImpactCommand::class)],
     'schema' => ['schema_version' => Graph::SCHEMA_VERSION],
 ];
 

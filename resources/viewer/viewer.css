@@ -29,8 +29,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220p
 #tree { border-inline-end: 1px solid var(--border); }
 #detail { border-inline-start: 1px solid var(--border); overflow-wrap: anywhere; }
 #center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.toolbar { display: flex; gap: 12px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 .toolbar label { display: flex; gap: 6px; align-items: center; }
+.toolbar button { white-space: nowrap; }
 #graph-note, .muted { color: var(--muted); }
 #graph { flex: 1; min-height: 0; text-align: left; }
 #hub { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; }
@@ -57,6 +58,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220p
 #steps { max-height: 45%; overflow: auto; border-top: 1px solid var(--border); padding: 6px 10px; }
 #steps ol { margin: 4px 0; padding: 0; list-style-position: inside; }
 #steps li { padding-block: 2px; }
+#steps h3 { font-size: 12px; margin: 8px 0 2px; }
+#steps ul { margin: 0; padding-inline-start: 14px; list-style: none; }
+.chain { padding-inline-start: 14px; }
 ul.tree { list-style: none; margin: 0; padding: 0; }
 ul.tree ul { list-style: none; margin: 0; padding-inline-start: 16px; }
 .row { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
