@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Detect;
+namespace Mapit\Detect;
 
 enum FrontendTool: string
 {

@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
 
 it('requires the id prefix to match the type', function () {
     makeNode('route:GET:/x', NodeType::Model);

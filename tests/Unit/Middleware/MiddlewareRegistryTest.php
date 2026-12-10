@@ -1,10 +1,10 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Middleware\MiddlewareRegistry;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Middleware\MiddlewareRegistry;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\ExpectedGraph;
 
 function registryFor(string $app): MiddlewareRegistry
 {

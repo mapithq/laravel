@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Output\JsonWriter;
-use AbdullahDheir\Mapit\Scanner;
+use Mapit\Output\JsonWriter;
+use Mapit\Scanner;
 
 const SCANNER_SHOP = __DIR__.'/../Fixtures/apps/shop';
 

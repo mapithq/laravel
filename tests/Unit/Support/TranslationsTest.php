@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Support\Translations;
+use Mapit\Support\ProjectFiles;
+use Mapit\Support\Translations;
 
 const TRANSLATIONS_APP = __DIR__.'/../../Fixtures/apps/translations';
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Impact;
+namespace Mapit\Impact;
 
 /** A short class name that more than one class has. Never guess which was meant. */
 final class AmbiguousTarget extends \RuntimeException

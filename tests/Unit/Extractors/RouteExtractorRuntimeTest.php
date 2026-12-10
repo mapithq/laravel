@@ -1,15 +1,15 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Routes\RouteDefinition;
-use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\Runtime\RuntimeComponent;
-use AbdullahDheir\Mapit\Tests\Support\Runtime\RuntimeController;
 use Illuminate\Routing\Controller;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Routes\RouteDefinition;
+use Mapit\Routes\RuntimeRouteReader;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\Runtime\RuntimeComponent;
+use Mapit\Tests\Support\Runtime\RuntimeController;
 
 /*
  * Runtime mode: the booted Router is the source of truth. The scanned "app" here is

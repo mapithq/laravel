@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
+use Mapit\Scanner;
 
 it('links a conditional form action to every route it names, as inferred', function () {
     $root = sys_get_temp_dir().'/mapit-ternary-'.bin2hex(random_bytes(6));

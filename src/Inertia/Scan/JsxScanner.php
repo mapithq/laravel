@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * Finds the JSX elements in a `.jsx` / `.tsx` file. It does not parse JavaScript: it looks for

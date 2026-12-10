@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
 use Illuminate\Support\Facades\Artisan;
+use Mapit\Scanner;
 
 beforeEach(function () {
     // The fixture is not the booted application, so its router must not be read.

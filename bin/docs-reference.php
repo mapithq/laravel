@@ -6,14 +6,14 @@
  * Usage: composer docs:reference   (or: php bin/docs-reference.php [directory])
  */
 
-use AbdullahDheir\Mapit\Commands\DoctorCommand;
-use AbdullahDheir\Mapit\Commands\ImpactCommand;
-use AbdullahDheir\Mapit\Commands\ScanCommand;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
 use Illuminate\Console\Parser;
+use Mapit\Commands\DoctorCommand;
+use Mapit\Commands\ImpactCommand;
+use Mapit\Commands\ScanCommand;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
 
 require dirname(__DIR__).DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'autoload.php';
 

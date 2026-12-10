@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Output;
+namespace Mapit\Output;
 
-use AbdullahDheir\Mapit\Graph\Graph;
+use Mapit\Graph\Graph;
 
 /**
  * Writes the graph as deterministic JSON (docs/graph-schema.md section 11):

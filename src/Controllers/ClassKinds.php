@@ -1,10 +1,10 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Policies\PolicyRegistry;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Policies\PolicyRegistry;
+use Mapit\Routes\ClassLocator;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;

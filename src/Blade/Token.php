@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /** An opening tag, a closing tag or a `@directive`, with where it starts and ends. */
 final readonly class Token

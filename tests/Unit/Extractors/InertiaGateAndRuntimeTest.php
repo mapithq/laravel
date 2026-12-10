@@ -1,11 +1,11 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Support\Facades\Route;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Routes\RuntimeRouteReader;
+use Mapit\Scanner;
+use Mapit\Support\ProjectFiles;
 
 /** @param  array<string, string>  $files */
 function inertiaGateApp(array $files): string

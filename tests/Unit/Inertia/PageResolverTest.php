@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\AliasMap;
-use AbdullahDheir\Mapit\Inertia\PageResolver;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Inertia\AliasMap;
+use Mapit\Inertia\PageResolver;
+use Mapit\Support\ProjectFiles;
 
 /**
  * Builds a throwaway app from `path => contents` and resolves page names in it.

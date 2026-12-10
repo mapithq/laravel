@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 
 /**
  * The import aliases of the front end (`@/` is `resources/js/`), read from

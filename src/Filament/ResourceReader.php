@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Filament;
+namespace Mapit\Filament;
 
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Controllers\MethodAnalyzer;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
 use Illuminate\Support\Str;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Controllers\MethodAnalyzer;
+use Mapit\Routes\ClassLocator;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;

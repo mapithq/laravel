@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Graph;
+namespace Mapit\Graph;
 
 enum Confidence: string
 {

@@ -1,13 +1,13 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor\Checks;
+namespace Mapit\Doctor\Checks;
 
-use AbdullahDheir\Mapit\Doctor\GraphIndex;
-use AbdullahDheir\Mapit\Doctor\Problem;
-use AbdullahDheir\Mapit\Doctor\Severity;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Resolve\UnresolvedReference;
+use Mapit\Doctor\GraphIndex;
+use Mapit\Doctor\Problem;
+use Mapit\Doctor\Severity;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\NodeType;
+use Mapit\Resolve\UnresolvedReference;
 
 /**
  * `metadata.unresolved` in plain words. A route name used by a link or form is

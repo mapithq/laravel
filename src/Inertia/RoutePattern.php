@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
 /**
  * Matches a URL with holes (`/orders/{}/invoice`, from a template string) against route URIs

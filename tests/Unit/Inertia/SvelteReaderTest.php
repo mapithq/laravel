@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\Scan\SvelteReader;
+use Mapit\Inertia\Scan\SvelteReader;
 
 function svelteElements(string $source): array
 {

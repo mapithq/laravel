@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor;
+namespace Mapit\Doctor;
 
 /** How much a problem matters. `high` fails `mapit:doctor` (ADR 0032). */
 enum Severity: string

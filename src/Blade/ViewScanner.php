@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 use PhpParser\Node\Expr;
 

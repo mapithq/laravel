@@ -1,12 +1,12 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Resolve\LabelTranslator;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Support\Translations;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Resolve\LabelTranslator;
+use Mapit\Support\ProjectFiles;
+use Mapit\Support\Translations;
 
 function translatedLabels(array $labels): array
 {

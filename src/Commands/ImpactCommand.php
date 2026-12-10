@@ -1,13 +1,13 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Commands;
+namespace Mapit\Commands;
 
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Impact\AmbiguousTarget;
-use AbdullahDheir\Mapit\Impact\ImpactAnalyzer;
-use AbdullahDheir\Mapit\Impact\TargetResolver;
-use AbdullahDheir\Mapit\Scanner;
 use Illuminate\Console\Command;
+use Mapit\Graph\Graph;
+use Mapit\Impact\AmbiguousTarget;
+use Mapit\Impact\ImpactAnalyzer;
+use Mapit\Impact\TargetResolver;
+use Mapit\Scanner;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /** Scans the app and lists everything that depends on one thing (ADR 0033). Writes nothing. */

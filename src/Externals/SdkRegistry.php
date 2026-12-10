@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Externals;
+namespace Mapit\Externals;
 
 /** The SDK classes Mapit knows to reach a service. Nothing outside this list is guessed. */
 final class SdkRegistry

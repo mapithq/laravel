@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Blade\BladeSource;
-use AbdullahDheir\Mapit\Blade\LabelResolver;
-use AbdullahDheir\Mapit\Blade\TargetParser;
+use Mapit\Blade\BladeSource;
+use Mapit\Blade\LabelResolver;
+use Mapit\Blade\TargetParser;
 
 it('hides comments and php blocks without moving lines', function () {
     $original = "{{-- a\nb --}}\n@php\n  \$x = '<a>';\n@endphp\n<a>";

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * A small JavaScript / TypeScript lexer: enough to tell code from strings, comments, template

@@ -1,10 +1,10 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
-use AbdullahDheir\Mapit\Scanner;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Routes\RuntimeRouteReader;
+use Mapit\Scanner;
 
 const SCAN_MODE_SHOP = __DIR__.'/../Fixtures/apps/shop';
 

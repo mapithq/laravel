@@ -1,16 +1,16 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Commands;
+namespace Mapit\Commands;
 
-use AbdullahDheir\Mapit\Doctor\Doctor;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Output\AtomicFile;
-use AbdullahDheir\Mapit\Output\HtmlWriter;
-use AbdullahDheir\Mapit\Output\JsonWriter;
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Support\BrowserOpener;
 use Illuminate\Console\Command;
+use Mapit\Doctor\Doctor;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Graph;
+use Mapit\Output\AtomicFile;
+use Mapit\Output\HtmlWriter;
+use Mapit\Output\JsonWriter;
+use Mapit\Scanner;
+use Mapit\Support\BrowserOpener;
 
 class ScanCommand extends Command
 {

@@ -1,9 +1,9 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\RoutePattern;
-use AbdullahDheir\Mapit\Inertia\Scan\JsLexer;
-use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
-use AbdullahDheir\Mapit\Inertia\Scan\ScriptScanner;
+use Mapit\Inertia\RoutePattern;
+use Mapit\Inertia\Scan\JsLexer;
+use Mapit\Inertia\Scan\ScriptCall;
+use Mapit\Inertia\Scan\ScriptScanner;
 
 it('does not read a call inside a string, a comment or a template literal', function () {
     $code = "// router.get('/a')\n/* router.get('/b') */\nconst s = \"router.get('/c')\"\nconst t = `router.get('/d')`\nrouter.get('/real')";

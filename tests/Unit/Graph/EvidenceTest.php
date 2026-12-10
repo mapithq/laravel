@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Evidence;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Evidence;
 
 it('collapses whitespace and trims the snippet to one line', function () {
     $e = new Evidence('a.php', 3, 'RouteExtractor', "  Route::get(\n\t'/x'  )  ");

@@ -1,9 +1,9 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Graph\Edge;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
 
 function accessGraph(string $app = 'middleware'): Graph
 {

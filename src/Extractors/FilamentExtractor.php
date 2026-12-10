@@ -1,25 +1,25 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Extractors;
+namespace Mapit\Extractors;
 
-use AbdullahDheir\Mapit\Controllers\ChainWalker;
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Filament\FilamentAction;
-use AbdullahDheir\Mapit\Filament\PanelReader;
-use AbdullahDheir\Mapit\Filament\ResourceReader;
-use AbdullahDheir\Mapit\Filament\SchemaReader;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Evidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Livewire\ComponentActions;
-use AbdullahDheir\Mapit\Routes\MiddlewareUse;
-use AbdullahDheir\Mapit\Routes\RouteDefinition;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Support\Str;
+use Mapit\Controllers\ChainWalker;
+use Mapit\Detect\Stack;
+use Mapit\Filament\FilamentAction;
+use Mapit\Filament\PanelReader;
+use Mapit\Filament\ResourceReader;
+use Mapit\Filament\SchemaReader;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Evidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Livewire\ComponentActions;
+use Mapit\Routes\MiddlewareUse;
+use Mapit\Routes\RouteDefinition;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;

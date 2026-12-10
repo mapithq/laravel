@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /**
  * One pass over a view: tags with their attributes, and directives with their

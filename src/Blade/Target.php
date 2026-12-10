@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /** Where a link or form points, as far as the source says. */
 final readonly class Target

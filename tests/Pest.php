@@ -1,12 +1,12 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Evidence;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Tests\TestCase;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Evidence;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Tests\TestCase;
 
 uses(TestCase::class)->in(__DIR__);
 

@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\PropReader;
-use AbdullahDheir\Mapit\Support\PhpParserFactory;
+use Mapit\Inertia\PropReader;
+use Mapit\Support\PhpParserFactory;
 use PhpParser\Node\Stmt\Return_;
 
 /** The props argument of `return <expr>;` in a file that imports `Inertia\Inertia`. */

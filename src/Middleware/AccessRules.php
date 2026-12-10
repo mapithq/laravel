@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Middleware;
+namespace Mapit\Middleware;
 
-use AbdullahDheir\Mapit\Routes\ClassLocator;
+use Mapit\Routes\ClassLocator;
 use PhpParser\Node\Stmt;
 
 /**

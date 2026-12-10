@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Tests\Support;
+namespace Mapit\Tests\Support;
 
-use AbdullahDheir\Mapit\Graph\Graph;
+use Mapit\Graph\Graph;
 
 /**
  * Reads the tables of a fixture's EXPECTED.md (the hand-written ground truth) and

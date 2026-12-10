@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Scanner;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const CLASS_ACTIONS_FIXTURE = __DIR__.'/../../Fixtures/apps/class-actions';
 

@@ -1,10 +1,10 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Extractors;
+namespace Mapit\Extractors;
 
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Detect\Stack;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
 
 /**
  * One layer of the map (routes, controllers, models, ...). Extractors are

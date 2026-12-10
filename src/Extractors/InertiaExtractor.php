@@ -1,29 +1,29 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Extractors;
+namespace Mapit\Extractors;
 
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Evidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Inertia\AliasMap;
-use AbdullahDheir\Mapit\Inertia\ComponentFiles;
-use AbdullahDheir\Mapit\Inertia\PageResolver;
-use AbdullahDheir\Mapit\Inertia\RoutePattern;
-use AbdullahDheir\Mapit\Inertia\Scan\ClientElement;
-use AbdullahDheir\Mapit\Inertia\Scan\ClientFile;
-use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
-use AbdullahDheir\Mapit\Inertia\Scan\ScriptCall;
-use AbdullahDheir\Mapit\Inertia\Scan\SvelteReader;
-use AbdullahDheir\Mapit\Inertia\Scan\VueReader;
-use AbdullahDheir\Mapit\Inertia\SharedProps;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Detect\Stack;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Evidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Inertia\AliasMap;
+use Mapit\Inertia\ComponentFiles;
+use Mapit\Inertia\PageResolver;
+use Mapit\Inertia\RoutePattern;
+use Mapit\Inertia\Scan\ClientElement;
+use Mapit\Inertia\Scan\ClientFile;
+use Mapit\Inertia\Scan\ReactReader;
+use Mapit\Inertia\Scan\ScriptCall;
+use Mapit\Inertia\Scan\SvelteReader;
+use Mapit\Inertia\Scan\VueReader;
+use Mapit\Inertia\SharedProps;
+use Mapit\Routes\ClassLocator;
+use Mapit\Support\ProjectFiles;
 
 /**
  * The Inertia layer (ADR 0025). The server side is read where it already is: `Route::inertia()`

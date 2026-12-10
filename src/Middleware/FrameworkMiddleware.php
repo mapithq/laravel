@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Middleware;
+namespace Mapit\Middleware;
 
 /** What Laravel 11+ registers by itself (`Foundation\Configuration\Middleware`). */
 final class FrameworkMiddleware

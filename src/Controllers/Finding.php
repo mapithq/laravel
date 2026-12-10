@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
 
 /** One fact a method body states: the edge to draw and where it says so. */
 final readonly class Finding

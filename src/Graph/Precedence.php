@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Graph;
+namespace Mapit\Graph;
 
 /**
  * Extractor precedence used when merging (docs/graph-schema.md section 10):

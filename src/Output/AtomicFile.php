@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Output;
+namespace Mapit\Output;
 
 final class AtomicFile
 {

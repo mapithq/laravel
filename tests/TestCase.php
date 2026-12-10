@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Tests;
+namespace Mapit\Tests;
 
-use AbdullahDheir\Mapit\MapitServiceProvider;
+use Mapit\MapitServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra

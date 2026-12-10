@@ -1,10 +1,10 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\BladeExtractor;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Extractors\BladeExtractor;
+use Mapit\Graph\Edge;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\ExpectedGraph;
 
 it('reads the shop views', function () {
     $root = __DIR__.'/../../Fixtures/apps/shop';

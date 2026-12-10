@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Impact;
+namespace Mapit\Impact;
 
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\NodeType;
 
 /**
  * What "depends on" means, edge by edge (ADR 0033). The viewer receives the same

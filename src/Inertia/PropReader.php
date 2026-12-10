@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;

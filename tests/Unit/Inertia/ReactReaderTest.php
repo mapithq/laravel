@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\Scan\ReactReader;
+use Mapit\Inertia\Scan\ReactReader;
 
 function reactElements(string $source): array
 {

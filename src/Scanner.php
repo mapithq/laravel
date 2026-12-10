@@ -1,33 +1,33 @@
 <?php
 
-namespace AbdullahDheir\Mapit;
+namespace Mapit;
 
-use AbdullahDheir\Mapit\Detect\StackDetector;
-use AbdullahDheir\Mapit\Doctor\Doctor;
-use AbdullahDheir\Mapit\Doctor\Problem;
-use AbdullahDheir\Mapit\Extractors\BladeExtractor;
-use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
-use AbdullahDheir\Mapit\Extractors\EventExtractor;
-use AbdullahDheir\Mapit\Extractors\Extractor;
-use AbdullahDheir\Mapit\Extractors\FilamentExtractor;
-use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
-use AbdullahDheir\Mapit\Extractors\InertiaExtractor;
-use AbdullahDheir\Mapit\Extractors\JobExtractor;
-use AbdullahDheir\Mapit\Extractors\MigrationExtractor;
-use AbdullahDheir\Mapit\Extractors\ModelExtractor;
-use AbdullahDheir\Mapit\Extractors\NotificationExtractor;
-use AbdullahDheir\Mapit\Extractors\PolicyExtractor;
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Extractors\ScheduleExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Resolve\ExternalUsage;
-use AbdullahDheir\Mapit\Resolve\LabelTranslator;
-use AbdullahDheir\Mapit\Resolve\Resolver;
-use AbdullahDheir\Mapit\Resolve\UnresolvedReference;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Support\Translations;
 use Composer\InstalledVersions;
 use Illuminate\Contracts\Foundation\Application;
+use Mapit\Detect\StackDetector;
+use Mapit\Doctor\Doctor;
+use Mapit\Doctor\Problem;
+use Mapit\Extractors\BladeExtractor;
+use Mapit\Extractors\ControllerExtractor;
+use Mapit\Extractors\EventExtractor;
+use Mapit\Extractors\Extractor;
+use Mapit\Extractors\FilamentExtractor;
+use Mapit\Extractors\FormRequestExtractor;
+use Mapit\Extractors\InertiaExtractor;
+use Mapit\Extractors\JobExtractor;
+use Mapit\Extractors\MigrationExtractor;
+use Mapit\Extractors\ModelExtractor;
+use Mapit\Extractors\NotificationExtractor;
+use Mapit\Extractors\PolicyExtractor;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Extractors\ScheduleExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Resolve\ExternalUsage;
+use Mapit\Resolve\LabelTranslator;
+use Mapit\Resolve\Resolver;
+use Mapit\Resolve\UnresolvedReference;
+use Mapit\Support\ProjectFiles;
+use Mapit\Support\Translations;
 
 /** The whole pipeline: detect the stack, run the extractors in order, resolve names. Writes nothing. */
 final class Scanner

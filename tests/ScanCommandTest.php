@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Support\BrowserOpener;
 use Illuminate\Support\Facades\Artisan;
+use Mapit\Scanner;
+use Mapit\Support\BrowserOpener;
 
 beforeEach(function () {
     $this->out = sys_get_temp_dir().'/mapit-test-'.bin2hex(random_bytes(6));

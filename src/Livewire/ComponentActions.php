@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Livewire;
+namespace Mapit\Livewire;
 
-use AbdullahDheir\Mapit\Controllers\ChainWalker;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Controllers\ChainWalker;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
 use PhpParser\Node\FunctionLike;
 
 /**

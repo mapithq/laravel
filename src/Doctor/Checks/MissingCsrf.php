@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor\Checks;
+namespace Mapit\Doctor\Checks;
 
-use AbdullahDheir\Mapit\Doctor\GraphIndex;
-use AbdullahDheir\Mapit\Doctor\Problem;
-use AbdullahDheir\Mapit\Doctor\Severity;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Doctor\GraphIndex;
+use Mapit\Doctor\Problem;
+use Mapit\Doctor\Severity;
+use Mapit\Graph\NodeType;
 
 /**
  * A Blade form that sends POST, PUT, PATCH or DELETE without `@csrf`, a `_token`

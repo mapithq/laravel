@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Support\PhpParserFactory;
+use Mapit\Support\PhpParserFactory;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;

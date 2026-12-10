@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Scalar\String_;

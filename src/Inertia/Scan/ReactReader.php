@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * The links, forms and buttons of a `.jsx` / `.tsx` Inertia page (ADR 0026): `<Link>`,

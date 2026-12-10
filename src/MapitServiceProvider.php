@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit;
+namespace Mapit;
 
-use AbdullahDheir\Mapit\Commands\DoctorCommand;
-use AbdullahDheir\Mapit\Commands\ImpactCommand;
-use AbdullahDheir\Mapit\Commands\ScanCommand;
 use Illuminate\Contracts\Foundation\Application;
+use Mapit\Commands\DoctorCommand;
+use Mapit\Commands\ImpactCommand;
+use Mapit\Commands\ScanCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 

@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Support\ProjectFiles;
 use Throwable;
 
 /**

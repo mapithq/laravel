@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Externals;
+namespace Mapit\Externals;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Scalar;
 use PhpParser\Node\Stmt;

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Detect;
+namespace Mapit\Detect;
 
 /**
  * Reads the target app's `composer.json`, `composer.lock` and `package.json` and

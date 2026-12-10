@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Detect\FrontendTool;
-use AbdullahDheir\Mapit\Detect\StackDetector;
+use Mapit\Detect\FrontendTool;
+use Mapit\Detect\StackDetector;
 
 const STACKS = __DIR__.'/../../Fixtures/stacks';
 const SHOP = __DIR__.'/../../Fixtures/apps/shop';

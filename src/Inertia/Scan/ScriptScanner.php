@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * Finds the Inertia visits in a script (ADR 0026): `router.get(url)`, `Inertia.post(url)`,

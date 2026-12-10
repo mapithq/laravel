@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * The links, forms and buttons of a Svelte 4 or 5 Inertia page (ADR 0026): `<Link>`, v2's

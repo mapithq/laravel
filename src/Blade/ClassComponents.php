@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
-use AbdullahDheir\Mapit\Routes\ClassLocator;
 use Illuminate\Support\Str;
+use Mapit\Routes\ClassLocator;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;

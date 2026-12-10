@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Resolve;
+namespace Mapit\Resolve;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;

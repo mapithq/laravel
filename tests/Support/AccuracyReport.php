@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Tests\Support;
+namespace Mapit\Tests\Support;
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
 
 /** Precision and recall of a scanned graph against a fixture's EXPECTED.md, per type. */
 final class AccuracyReport

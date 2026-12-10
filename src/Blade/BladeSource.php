@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /**
  * A view's text with everything that is not markup blanked out. Newlines and byte

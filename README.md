@@ -16,9 +16,6 @@ button → route → controller → FormRequest → service → model → table
 plus events, jobs, policies and calls to external APIs. No config, no annotations,
 no changes to your code, and nothing leaves your machine.
 
-<!-- GIF placeholder: art/demo.gif — run the scan, open the viewer, trace one button to its table. -->
-> _Demo GIF coming soon._
-
 ## Install
 
 ```bash
@@ -43,15 +40,6 @@ php artisan mapit:doctor          # broken links, unprotected routes, dead code
 ```
 
 More in [Getting started](docs/getting-started.md).
-
-## Screenshots
-
-<!-- Screenshot placeholders. Add the images under art/ (kept out of the Composer package). -->
-
-| | |
-|---|---|
-| _Trace: one button down to its tables_ | _What depends on this?_ |
-| _Problems tab_ | _View as role_ |
 
 ## How it works
 
@@ -81,7 +69,8 @@ to `storage/mapit/`. See [privacy](docs/privacy.md).
 | Events, listeners, jobs, notifications, mailables, scheduler | Yes |
 | External APIs (HTTP client, Guzzle, Stripe, Twilio, AWS, S3) | Yes |
 | Blade views, components, links and forms | Yes |
-| Inertia with Vue, React or Svelte | Yes |
+| Inertia with Vue | Yes |
+| Inertia with React or Svelte | experimental (tested on fixtures only) |
 | Filament 3+ panels | Yes |
 | Livewire | Partial: page components yes, `wire:click` not linked |
 

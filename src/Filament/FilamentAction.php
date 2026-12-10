@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Filament;
+namespace Mapit\Filament;
 
 use PhpParser\Node\FunctionLike;
 

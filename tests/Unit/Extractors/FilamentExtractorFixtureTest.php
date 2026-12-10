@@ -1,11 +1,11 @@
 <?php
 
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Detect\StackDetector;
-use AbdullahDheir\Mapit\Extractors\FilamentExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Detect\Stack;
+use Mapit\Detect\StackDetector;
+use Mapit\Extractors\FilamentExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Scanner;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const FILAMENT_FIXTURE = __DIR__.'/../../Fixtures/apps/filament-admin';
 

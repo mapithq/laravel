@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /** A visit a script makes: `router.post('/orders', data, { only: [...] })` and its spellings. */
 final readonly class ScriptCall

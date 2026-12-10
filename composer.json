@@ -34,7 +34,7 @@
     },
     "autoload": {
         "psr-4": {
-            "AbdullahDheir\\Mapit\\": "src/"
+            "Mapit\\": "src/"
         },
         "exclude-from-classmap": [
             "tests/Fixtures/"
@@ -42,7 +42,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "AbdullahDheir\\Mapit\\Tests\\": "tests/",
+            "Mapit\\Tests\\": "tests/",
             "Workbench\\App\\": "workbench/app/"
         }
     },
@@ -63,7 +63,7 @@
     "extra": {
         "laravel": {
             "providers": [
-                "AbdullahDheir\\Mapit\\MapitServiceProvider"
+                "Mapit\\MapitServiceProvider"
             ]
         }
     },

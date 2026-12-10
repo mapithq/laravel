@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
+use Mapit\Scanner;
 
 const DOCTOR_FIXTURE = __DIR__.'/../../Fixtures/apps/doctor';
 

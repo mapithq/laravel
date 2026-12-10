@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 
 function tempApp(array $files): string
 {

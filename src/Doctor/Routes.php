@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor;
+namespace Mapit\Doctor;
 
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Node;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Node;
 
 /** Small readings of `route` nodes shared by the checks. */
 final class Routes

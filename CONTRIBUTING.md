@@ -37,6 +37,7 @@ composer format     # Pint
 - [Conventional Commits](https://www.conventionalcommits.org/). Say *why* in the
   body.
 - Add a line to `CHANGELOG.md` under "Unreleased".
+- `CHANGELOG.md` is edited by hand.
 - Update `docs/ARCHITECTURE.md`. If you made a design decision, add a record in
   `docs/decisions/NNNN-title.md`.
 - If you changed node types, edge types or a command's options, run

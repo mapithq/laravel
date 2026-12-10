@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Support;
+namespace Mapit\Support;
 
 /** Opens a local file with the system's default application. No shell is involved. */
 class BrowserOpener

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Support;
+namespace Mapit\Support;
 
 use PhpParser\Error;
 use PhpParser\Node\Stmt;

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /** A link, form or button on an Inertia page, as a client reader found it. */
 final readonly class ClientElement

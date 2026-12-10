@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
 /** One middleware applied to a route, with the line that applies it. */
 final readonly class MiddlewareUse
