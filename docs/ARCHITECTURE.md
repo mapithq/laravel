@@ -17,8 +17,8 @@ mapit:scan
   └─ Output\JsonWriter / HtmlWriter   → storage/mapit/
 ```
 
-`Cache\FileHashCache` sits in front of the extractors: a file is re-parsed only
-when its content hash changes.
+There is no cache between runs yet: every scan parses the whole app
+(`metadata.stats.files_from_cache` is always 0).
 
 ## Folders
 
@@ -33,7 +33,6 @@ when its content hash changes.
 | `src/Support/` | Shared plumbing for extractors: `ProjectFiles`, `PhpParserFactory`, `ParsedFile` |
 | `src/Extractors/` | One class per layer, implements `Extractor` |
 | `src/Resolve/` | Cross-extractor name resolution |
-| `src/Cache/` | Per-file content-hash cache |
 | `src/Output/` | JSON + HTML writers |
 | `resources/viewer/` | Viewer source (`template.html`, `viewer.css`, `viewer.js`, vendored Cytoscape.js), inlined into one HTML file |
 | `tests/Fixtures/apps/` | Small fake Laravel apps used as extractor input |
