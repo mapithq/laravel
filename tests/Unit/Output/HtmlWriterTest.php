@@ -1,11 +1,11 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Impact\ImpactRules;
-use AbdullahDheir\Mapit\Output\HtmlWriter;
-use AbdullahDheir\Mapit\Output\JsonWriter;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
+use Mapit\Impact\ImpactRules;
+use Mapit\Output\HtmlWriter;
+use Mapit\Output\JsonWriter;
 
 function viewerScript(string $html, string $id): array
 {

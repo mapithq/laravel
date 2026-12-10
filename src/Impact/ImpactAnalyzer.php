@@ -1,14 +1,14 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Impact;
+namespace Mapit\Impact;
 
-use AbdullahDheir\Mapit\Doctor\GraphIndex;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Doctor\GraphIndex;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
 
 /**
  * Walks the graph backwards from the targets (ADR 0033). Breadth first, so the

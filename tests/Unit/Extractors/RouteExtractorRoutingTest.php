@@ -1,10 +1,10 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\RouteExtractor;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\ExpectedGraph;
 
 /* Static mode against the `routing` fixture: the patterns `shop` does not use. */
 

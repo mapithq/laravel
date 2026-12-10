@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * Reads the elements of an HTML-like template: Vue's `<template>`, a Svelte file's markup. It

@@ -1,13 +1,13 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor\Checks;
+namespace Mapit\Doctor\Checks;
 
-use AbdullahDheir\Mapit\Doctor\GraphIndex;
-use AbdullahDheir\Mapit\Doctor\Problem;
-use AbdullahDheir\Mapit\Doctor\Routes;
-use AbdullahDheir\Mapit\Doctor\Severity;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Doctor\GraphIndex;
+use Mapit\Doctor\Problem;
+use Mapit\Doctor\Routes;
+use Mapit\Doctor\Severity;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\NodeType;
 
 /**
  * An app route that nothing in the app leads to: no link, form, button, redirect

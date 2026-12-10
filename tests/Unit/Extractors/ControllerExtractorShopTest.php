@@ -1,11 +1,11 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Extractors\ControllerExtractor;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\ExpectedGraph;
 
 /*
  * Scores ControllerExtractor against the shop ground truth. Only rows that start in a

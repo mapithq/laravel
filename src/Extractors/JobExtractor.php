@@ -1,16 +1,16 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Extractors;
+namespace Mapit\Extractors;
 
-use AbdullahDheir\Mapit\Controllers\ChainWalker;
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Controllers\QueueMeta;
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Controllers\ChainWalker;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Controllers\QueueMeta;
+use Mapit\Detect\Stack;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 

@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Output;
+namespace Mapit\Output;
 
-use AbdullahDheir\Mapit\Impact\ImpactRules;
+use Mapit\Impact\ImpactRules;
 
 /**
  * Builds the viewer as one self-contained HTML file: the sources in

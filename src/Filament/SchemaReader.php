@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Filament;
+namespace Mapit\Filament;
 
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Controllers\MethodAnalyzer;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Controllers\MethodAnalyzer;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;

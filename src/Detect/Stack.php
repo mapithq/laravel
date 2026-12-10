@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Detect;
+namespace Mapit\Detect;
 
 /**
  * What the scanned app is built with, as far as its manifests say. Extractors use

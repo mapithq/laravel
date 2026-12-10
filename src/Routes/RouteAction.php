@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
 /**
  * What a route runs: a controller method, a closure, a full-page Livewire

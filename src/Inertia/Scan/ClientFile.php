@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /** What a client file holds that the graph needs: its elements, and what it pulls in. */
 final readonly class ClientFile

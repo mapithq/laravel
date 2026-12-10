@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Externals\SdkRegistry;
-use AbdullahDheir\Mapit\Graph\Confidence;
+use Mapit\Externals\SdkRegistry;
+use Mapit\Graph\Confidence;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;

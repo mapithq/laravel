@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;

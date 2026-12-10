@@ -1,10 +1,10 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Impact\ImpactAnalyzer;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
+use Mapit\Impact\ImpactAnalyzer;
 
 /**
  * @param  list<string>  $ids

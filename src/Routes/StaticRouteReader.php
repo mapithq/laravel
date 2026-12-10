@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
-use AbdullahDheir\Mapit\Inertia\PropReader;
-use AbdullahDheir\Mapit\Support\PhpParserFactory;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Support\Str;
+use Mapit\Inertia\PropReader;
+use Mapit\Support\PhpParserFactory;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Tests\Support\Runtime;
+namespace Mapit\Tests\Support\Runtime;
 
 class RuntimeController
 {

@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 
 /**
  * The app's own base URL, so a full link to it is not mistaken for an external one.

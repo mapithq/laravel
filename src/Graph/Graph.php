@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Graph;
+namespace Mapit\Graph;
 
 /**
  * Collects nodes and edges from independent extractors, merging duplicates as

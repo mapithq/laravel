@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Policies;
+namespace Mapit\Policies;
 
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;

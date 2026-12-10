@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor;
+namespace Mapit\Doctor;
 
 /** One thing `mapit:doctor` reports, as listed in `metadata.problems`. */
 final readonly class Problem

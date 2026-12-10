@@ -1,9 +1,9 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Impact\AmbiguousTarget;
-use AbdullahDheir\Mapit\Impact\TargetResolver;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
+use Mapit\Impact\AmbiguousTarget;
+use Mapit\Impact\TargetResolver;
 
 function targetGraph(): Graph
 {

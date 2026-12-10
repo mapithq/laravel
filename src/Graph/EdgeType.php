@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Graph;
+namespace Mapit\Graph;
 
 /** Edge catalogue: docs/graph-schema.md section 8. An edge outside it is a bug. */
 enum EdgeType: string

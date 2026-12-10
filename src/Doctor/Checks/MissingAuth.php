@@ -1,14 +1,14 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor\Checks;
+namespace Mapit\Doctor\Checks;
 
-use AbdullahDheir\Mapit\Doctor\GraphIndex;
-use AbdullahDheir\Mapit\Doctor\Problem;
-use AbdullahDheir\Mapit\Doctor\Routes;
-use AbdullahDheir\Mapit\Doctor\Severity;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Doctor\GraphIndex;
+use Mapit\Doctor\Problem;
+use Mapit\Doctor\Routes;
+use Mapit\Doctor\Severity;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
 
 /**
  * A route with no access middleware while every other route of the same

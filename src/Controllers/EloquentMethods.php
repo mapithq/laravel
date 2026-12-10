@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
 /** Which Eloquent method names read and which write. Names are compared lower-cased. */
 final class EloquentMethods

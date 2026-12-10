@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Graph\Graph;
+use Mapit\Scanner;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const EXTERNALS_FIXTURE = __DIR__.'/../../Fixtures/apps/externals';
 

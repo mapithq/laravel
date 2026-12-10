@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Commands;
+namespace Mapit\Commands;
 
-use AbdullahDheir\Mapit\Doctor\Doctor;
-use AbdullahDheir\Mapit\Doctor\Severity;
-use AbdullahDheir\Mapit\Scanner;
 use Illuminate\Console\Command;
+use Mapit\Doctor\Doctor;
+use Mapit\Doctor\Severity;
+use Mapit\Scanner;
 
 /**
  * Scans the app and lists likely mistakes (ADR 0032). Writes nothing. Exits 1 when

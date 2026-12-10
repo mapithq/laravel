@@ -1,12 +1,12 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Resolve\Resolver;
-use AbdullahDheir\Mapit\Resolve\RouteAliases;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
+use Mapit\Resolve\Resolver;
+use Mapit\Resolve\RouteAliases;
+use Mapit\Support\ProjectFiles;
 
 const ALIAS_APP = __DIR__.'/../../Fixtures/apps/route-aliases';
 const ALIAS_FROM = 'controller_action:App\Http\Controllers\A@show';

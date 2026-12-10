@@ -1,11 +1,11 @@
 <?php
 
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Detect\StackDetector;
-use AbdullahDheir\Mapit\Extractors\InertiaExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Detect\Stack;
+use Mapit\Detect\StackDetector;
+use Mapit\Extractors\InertiaExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Scanner;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const INERTIA_VUE_FIXTURE = __DIR__.'/../../Fixtures/apps/inertia-vue';
 

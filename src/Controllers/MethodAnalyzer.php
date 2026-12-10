@@ -1,13 +1,13 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Externals\SdkRegistry;
-use AbdullahDheir\Mapit\Externals\ServiceConfig;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Inertia\PropReader;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
+use Mapit\Externals\SdkRegistry;
+use Mapit\Externals\ServiceConfig;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\EdgeType;
+use Mapit\Inertia\PropReader;
+use Mapit\Routes\ClassLocator;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /** The text a person would use to name an element. */
 final class LabelResolver

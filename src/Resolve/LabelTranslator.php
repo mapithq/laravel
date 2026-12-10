@@ -1,11 +1,11 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Resolve;
+namespace Mapit\Resolve;
 
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Support\Translations;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Support\Translations;
 
 /**
  * Makes the label of a `ui_element` something a person can read. A label that is one translation

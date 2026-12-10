@@ -1,9 +1,9 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Output\JsonWriter;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
+use Mapit\Output\JsonWriter;
 
 function tmpPath(string $name = 'graph.json'): string
 {

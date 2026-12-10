@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Resolve;
+namespace Mapit\Resolve;
 
-use AbdullahDheir\Mapit\Graph\Evidence;
+use Mapit\Graph\Evidence;
 
 /** One name the resolver could not link, as listed in `metadata.unresolved`. */
 final readonly class UnresolvedReference

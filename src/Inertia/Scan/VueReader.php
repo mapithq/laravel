@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia\Scan;
+namespace Mapit\Inertia\Scan;
 
 /**
  * The links, forms and buttons of a Vue single-file component that Inertia follows (ADR 0026),

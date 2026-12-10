@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit;
+namespace Mapit;
 
-use AbdullahDheir\Mapit\Graph\Graph;
+use Mapit\Graph\Graph;
 
 final readonly class ScanResult
 {

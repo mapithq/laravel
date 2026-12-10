@@ -1,9 +1,9 @@
 <?php
 
-use AbdullahDheir\Mapit\Doctor\Doctor;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Doctor\Doctor;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Graph;
+use Mapit\Graph\NodeType;
 
 const AUTH_RULE = [['middleware' => 'middleware:auth', 'mode' => 'auth', 'roles' => [], 'abilities' => [], 'confidence' => 'certain', 'via' => 'framework']];
 

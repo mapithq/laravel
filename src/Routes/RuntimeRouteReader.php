@@ -1,10 +1,10 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
-use AbdullahDheir\Mapit\Inertia\PropReader;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Mapit\Inertia\PropReader;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;

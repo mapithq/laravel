@@ -1,12 +1,12 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\EventExtractor;
-use AbdullahDheir\Mapit\Extractors\JobExtractor;
-use AbdullahDheir\Mapit\Extractors\NotificationExtractor;
-use AbdullahDheir\Mapit\Extractors\ScheduleExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Extractors\EventExtractor;
+use Mapit\Extractors\JobExtractor;
+use Mapit\Extractors\NotificationExtractor;
+use Mapit\Extractors\ScheduleExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const EVENTS_FIXTURE = __DIR__.'/../../Fixtures/apps/events';
 

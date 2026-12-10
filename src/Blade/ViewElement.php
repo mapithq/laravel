@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
 /** An element found in a view, before it gets its id. */
 final readonly class ViewElement

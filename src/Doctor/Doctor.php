@@ -1,18 +1,18 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Doctor;
+namespace Mapit\Doctor;
 
-use AbdullahDheir\Mapit\Doctor\Checks\BrokenLinks;
-use AbdullahDheir\Mapit\Doctor\Checks\Check;
-use AbdullahDheir\Mapit\Doctor\Checks\MissingAuth;
-use AbdullahDheir\Mapit\Doctor\Checks\MissingCsrf;
-use AbdullahDheir\Mapit\Doctor\Checks\ModelsWithoutMigrations;
-use AbdullahDheir\Mapit\Doctor\Checks\OrphanedRoutes;
-use AbdullahDheir\Mapit\Doctor\Checks\TablesWithoutModels;
-use AbdullahDheir\Mapit\Doctor\Checks\UnresolvedReferences;
-use AbdullahDheir\Mapit\Doctor\Checks\UnroutedActions;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Doctor\Checks\BrokenLinks;
+use Mapit\Doctor\Checks\Check;
+use Mapit\Doctor\Checks\MissingAuth;
+use Mapit\Doctor\Checks\MissingCsrf;
+use Mapit\Doctor\Checks\ModelsWithoutMigrations;
+use Mapit\Doctor\Checks\OrphanedRoutes;
+use Mapit\Doctor\Checks\TablesWithoutModels;
+use Mapit\Doctor\Checks\UnresolvedReferences;
+use Mapit\Doctor\Checks\UnroutedActions;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
 
 /**
  * Reads the resolved graph for likely mistakes (ADR 0032). Runs after the

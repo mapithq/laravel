@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 
 /**
  * Which file an Inertia page name (`Orders/Index`) loads. The answer comes from the app's own

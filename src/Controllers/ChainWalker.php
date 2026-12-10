@@ -1,17 +1,17 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Externals\ServiceConfig;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Evidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Externals\ServiceConfig;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Evidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Routes\ClassLocator;
+use Mapit\Support\ProjectFiles;
 
 /**
  * Turns what `MethodAnalyzer` finds in an entry point (action, listener, job) into

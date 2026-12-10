@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Support;
+namespace Mapit\Support;
 
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\String_;

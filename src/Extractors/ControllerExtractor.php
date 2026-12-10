@@ -1,24 +1,24 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Extractors;
+namespace Mapit\Extractors;
 
-use AbdullahDheir\Mapit\Controllers\ChainWalker;
-use AbdullahDheir\Mapit\Controllers\ClassKinds;
-use AbdullahDheir\Mapit\Controllers\MethodAnalyzer;
-use AbdullahDheir\Mapit\Detect\Stack;
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\Evidence;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Graph\Node;
-use AbdullahDheir\Mapit\Graph\NodeType;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
-use AbdullahDheir\Mapit\Routes\RouteAction;
-use AbdullahDheir\Mapit\Routes\RouteSource;
-use AbdullahDheir\Mapit\Routes\RuntimeRouteReader;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
 use Illuminate\Contracts\Foundation\Application;
+use Mapit\Controllers\ChainWalker;
+use Mapit\Controllers\ClassKinds;
+use Mapit\Controllers\MethodAnalyzer;
+use Mapit\Detect\Stack;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\Evidence;
+use Mapit\Graph\Graph;
+use Mapit\Graph\Node;
+use Mapit\Graph\NodeType;
+use Mapit\Routes\ClassLocator;
+use Mapit\Routes\RouteAction;
+use Mapit\Routes\RouteSource;
+use Mapit\Routes\RuntimeRouteReader;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;

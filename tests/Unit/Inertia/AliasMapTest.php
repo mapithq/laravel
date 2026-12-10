@@ -1,6 +1,6 @@
 <?php
 
-use AbdullahDheir\Mapit\Inertia\AliasMap;
+use Mapit\Inertia\AliasMap;
 
 it('reads Vite aliases written as a path, path.resolve or a file URL', function () {
     $vite = <<<'JS'

@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\BladeExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Extractors\BladeExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
 
 function scanBladeRoles(): Graph
 {

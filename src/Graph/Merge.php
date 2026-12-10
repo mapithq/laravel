@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Graph;
+namespace Mapit\Graph;
 
 /** Merge helpers shared by Node and Edge (docs/graph-schema.md section 10). */
 final class Merge

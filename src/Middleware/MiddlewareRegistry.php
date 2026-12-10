@@ -1,9 +1,9 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Middleware;
+namespace Mapit\Middleware;
 
-use AbdullahDheir\Mapit\Detect\StackDetector;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Detect\StackDetector;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;

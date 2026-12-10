@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Scanner;
-use AbdullahDheir\Mapit\Tests\Support\AccuracyReport;
-use AbdullahDheir\Mapit\Tests\Support\ExpectedGraph;
+use Mapit\Scanner;
+use Mapit\Tests\Support\AccuracyReport;
+use Mapit\Tests\Support\ExpectedGraph;
 
 const E2E_SHOP = __DIR__.'/../Fixtures/apps/shop';
 

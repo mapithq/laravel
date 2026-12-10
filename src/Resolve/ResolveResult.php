@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Resolve;
+namespace Mapit\Resolve;
 
-use AbdullahDheir\Mapit\Graph\Graph;
+use Mapit\Graph\Graph;
 
 final readonly class ResolveResult
 {

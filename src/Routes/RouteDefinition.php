@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Routes;
+namespace Mapit\Routes;
 
 /** One route as a reader found it. Pure data; `id()` follows graph schema section 6. */
 final readonly class RouteDefinition

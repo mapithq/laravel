@@ -20,7 +20,7 @@ Output: a graph JSON + a self-contained interactive HTML viewer (tree + graph).
    never execute user code paths (reading `route:list --json` is allowed).
 
 ## Stack
-- PHP 8.3+, Laravel 11/12/13 support; namespace `AbdullahDheir\Mapit`
+- PHP 8.3+, Laravel 11/12/13 support; namespace `Mapit`
 - `nikic/php-parser` for PHP AST
 - Custom Blade scanner (regex + tokenizer) for `route()`, `url()`, `action=`,
   `href=`, `@can`, `wire:click`, `wire:submit`, `<x-...>` components, `@include`

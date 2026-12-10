@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Blade;
+namespace Mapit\Blade;
 
-use AbdullahDheir\Mapit\Support\PhpParserFactory;
+use Mapit\Support\PhpParserFactory;
 use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;

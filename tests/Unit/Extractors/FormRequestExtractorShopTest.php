@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Extractors\FormRequestExtractor;
-use AbdullahDheir\Mapit\Graph\Graph;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Extractors\FormRequestExtractor;
+use Mapit\Graph\Graph;
+use Mapit\Support\ProjectFiles;
 
 it('describes the shop StoreOrderRequest', function () {
     $graph = new Graph;

@@ -1,6 +1,6 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Support;
+namespace Mapit\Support;
 
 use PhpParser\ErrorHandler\Collecting;
 use PhpParser\NodeTraverser;

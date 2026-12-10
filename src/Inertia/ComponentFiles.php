@@ -1,8 +1,8 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Inertia;
+namespace Mapit\Inertia;
 
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Support\ProjectFiles;
 
 /** Turns the module an `import` names into the component file in the project, if there is one. */
 final class ComponentFiles

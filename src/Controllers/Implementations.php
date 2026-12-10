@@ -1,10 +1,10 @@
 <?php
 
-namespace AbdullahDheir\Mapit\Controllers;
+namespace Mapit\Controllers;
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Routes\ClassLocator;
-use AbdullahDheir\Mapit\Support\ProjectFiles;
+use Mapit\Graph\Confidence;
+use Mapit\Routes\ClassLocator;
+use Mapit\Support\ProjectFiles;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;

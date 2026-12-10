@@ -1,8 +1,8 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\Confidence;
-use AbdullahDheir\Mapit\Graph\Edge;
-use AbdullahDheir\Mapit\Graph\EdgeType;
+use Mapit\Graph\Confidence;
+use Mapit\Graph\Edge;
+use Mapit\Graph\EdgeType;
 
 it('builds a plain edge id', function () {
     $e = makeEdge('route:POST:/orders', 'controller_action:App\\C@store', EdgeType::HandledBy);

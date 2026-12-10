@@ -1,7 +1,7 @@
 <?php
 
-use AbdullahDheir\Mapit\Graph\EdgeType;
-use AbdullahDheir\Mapit\Graph\NodeType;
+use Mapit\Graph\EdgeType;
+use Mapit\Graph\NodeType;
 use Symfony\Component\Process\Process;
 
 beforeEach(function () {
