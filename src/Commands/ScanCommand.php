@@ -2,6 +2,7 @@
 
 namespace AbdullahDheir\Mapit\Commands;
 
+use AbdullahDheir\Mapit\Doctor\Doctor;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Output\AtomicFile;
@@ -62,6 +63,7 @@ class ScanCommand extends Command
                 ...$stats,
                 'certain_edges' => $certain,
                 'unresolved' => $unresolved,
+                'problems' => Doctor::counts($result->metadata['problems']),
                 'output' => $this->display($path),
                 'viewer' => $this->display($viewer),
                 ...array_intersect_key($result->metadata, ['scan_mode' => true, 'fallback_reason' => true]),
@@ -90,6 +92,10 @@ class ScanCommand extends Command
         }
         if ($unresolved > 0) {
             $this->components->warn("{$unresolved} reference(s) could not be resolved (see metadata.unresolved).");
+        }
+        $problems = Doctor::counts($result->metadata['problems']);
+        if (array_sum($problems) > 0) {
+            $this->components->warn("Problems: {$problems['high']} high, {$problems['medium']} medium, {$problems['low']} low. Run `php artisan mapit:doctor` or open the viewer's Problems tab.");
         }
         $this->components->info("Scanned {$stats['files_scanned']} files in {$milliseconds} ms → {$this->display($path)}");
 

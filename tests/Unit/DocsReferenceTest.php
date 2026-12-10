@@ -35,6 +35,14 @@ it('describes the scan command from its signature', function () {
         ->and(array_column($command['options'], 'takes_value'))->toBe([false, true, false]);
 });
 
+it('describes the doctor command from its signature', function () {
+    $command = referenceJson($this->out, 'cli')[1];
+
+    expect($command['name'])->toBe('mapit:doctor')
+        ->and(array_column($command['options'], 'name'))->toBe(['json', 'severity'])
+        ->and(array_column($command['options'], 'default'))->toBe([null, 'low']);
+});
+
 it('matches the committed files', function () {
     $committed = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'reference';
     $read = fn (string $path) => str_replace("\r\n", "\n", file_get_contents($path));

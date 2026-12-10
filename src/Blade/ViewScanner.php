@@ -50,10 +50,10 @@ final class ViewScanner
             match ($token->type) {
                 Token::DIRECTIVE => $this->directive($token),
                 Token::OPEN => $this->open($token, $index),
-                Token::CLOSE => $token->name === 'form' ? $this->closeForm() : null,
+                Token::CLOSE => $token->name === 'form' ? $this->closeForm($token->offset) : null,
             };
         }
-        $this->closeForm();
+        $this->closeForm(strlen($source->code));
         usort($this->elements, static fn (ViewElement $a, ViewElement $b): int => $a->offset <=> $b->offset);
     }
 
@@ -82,6 +82,7 @@ final class ViewScanner
             $name === 'section' => $this->section($args),
             in_array($name, ['endsection', 'stop', 'show', 'append', 'overwrite'], true) => array_pop($this->openSections),
             $name === 'method' => $this->spoof(Expressions::string($args[0] ?? null)),
+            $name === 'csrf' => $this->form === null ? null : $this->form['csrf'] = true,
             $name === 'livewire' => $this->livewireComponent(Expressions::string($args[0] ?? null)),
             default => $this->inclusion($token, $name, $args),
         };
@@ -293,7 +294,7 @@ final class ViewScanner
 
     private function openForm(Token $token, int $index): void
     {
-        $this->closeForm();
+        $this->closeForm($token->offset);
         $this->form = [
             'token' => $token,
             'line' => $this->source->line($token->offset),
@@ -302,11 +303,12 @@ final class ViewScanner
             'wire' => $this->wireAction($token, 'submit'),
             'buttons' => [],
             'hint' => null,
+            'csrf' => false,
             'guards' => $this->guards(),
             'section' => $this->openSections === [] ? null : end($this->openSections),
         ];
         if ($token->selfClosing) {
-            $this->closeForm();
+            $this->closeForm($token->end);
         }
     }
 
@@ -315,6 +317,8 @@ final class ViewScanner
         $type = strtolower($token->attributes['type'] ?? 'text');
         if (($token->attributes['name'] ?? '') === '_method') {
             $this->spoof($token->attributes['value'] ?? null);
+        } elseif (($token->attributes['name'] ?? '') === '_token' && $this->form !== null) {
+            $this->form['csrf'] = true;
         } elseif ($type === 'submit' || $type === 'image') {
             $this->submitter($token, $line, $this->labels->attribute($token->attributes));
         } elseif ($type !== 'hidden' && $this->form !== null) {
@@ -343,8 +347,12 @@ final class ViewScanner
         }
     }
 
-    /** A form is represented by its submit buttons, or by itself when it has none. */
-    private function closeForm(): void
+    /**
+     * A form is represented by its submit buttons, or by itself when it has none.
+     *
+     * @param  int  $end  where the form's body ends: its closing tag, the next form or the end of the view
+     */
+    private function closeForm(int $end): void
     {
         $form = $this->form;
         if ($form === null) {
@@ -353,7 +361,12 @@ final class ViewScanner
         $this->form = null;
         $token = $form['token'];
         $method = $form['spoof'] ?? $form['method'];
-        $spoofed = $form['spoof'] === null ? [] : ['spoofed' => true];
+        $flags = $form['spoof'] === null ? [] : ['spoofed' => true];
+        // Echoes are not tokens, so `{{ csrf_field() }}` is looked for in the body's text.
+        $body = substr($this->source->code, $token->end, max(0, $end - $token->end));
+        if ($method !== 'GET' && ! $form['csrf'] && preg_match('/\bcsrf_(?:field|token)\s*\(/', $body) !== 1) {
+            $flags['csrf'] = false;
+        }
         $first = $form['buttons'][0] ?? null;
 
         if ($form['wire'] !== null) {
@@ -386,7 +399,7 @@ final class ViewScanner
                 'button',
                 in_array($override, ['GET', 'POST'], true) ? $override : $method,
                 $target, $button['label'], $button['guards'],
-                [...$spoofed, 'section' => $button['section']],
+                [...$flags, 'section' => $button['section']],
             );
         }
 
@@ -395,7 +408,7 @@ final class ViewScanner
                 $token->offset, [$form['line']], 'form', $method, $action,
                 $this->labels->attribute($token->attributes, ['aria-label', 'title']) ?? $form['hint'] ?? $this->labels->attribute($token->attributes, ['name']),
                 $form['guards'],
-                [...$spoofed, 'section' => $form['section']],
+                [...$flags, 'section' => $form['section']],
             );
         }
     }

@@ -23,5 +23,24 @@
                 "default": null
             }
         ]
+    },
+    {
+        "name": "mapit:doctor",
+        "description": "Find broken links, unprotected routes, dead code and schema gaps in this Laravel app",
+        "arguments": [],
+        "options": [
+            {
+                "name": "json",
+                "description": "Print the problems as JSON",
+                "takes_value": false,
+                "default": null
+            },
+            {
+                "name": "severity",
+                "description": "Lowest severity to list: high, medium or low (the exit code always counts high ones)",
+                "takes_value": true,
+                "default": "low"
+            }
+        ]
     }
 ]

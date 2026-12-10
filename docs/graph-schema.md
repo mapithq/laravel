@@ -34,6 +34,7 @@ reasoning behind the main choices is in
 | `fallback_reason` | string | Only when `scan_mode` is `static`: why the router was not used. |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
 | `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
+| `problems` | object[] | What `mapit:doctor` reports (ADR 0032), most severe first: `code` (`broken_link`, `missing_csrf`, `missing_auth`, `orphaned_route`, `unrouted_action`, `model_without_migration`, `table_without_model`, `unresolved`), `severity` (`high`, `medium`, `low`), `message`, `fix`, and when known `file`, `line` (relative, 1-based) and `node` (the node it is about). |
 
 Metadata never contains absolute paths (they would leak the user's home folder).
 
@@ -103,6 +104,10 @@ A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 
 **`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
 when a `before()` method can bypass them.
+
+**Blade form `ui_element`:** `meta.spoofed: true` when `@method` / `_method` set the verb;
+`meta.csrf: false` when a form that is not `GET` has no `@csrf`, `_token` input or
+`csrf_field()` / `csrf_token()` (absent otherwise).
 
 **`ui_element` and `includes` access:** `meta.access` lists the Spatie Blade
 conditions around the element or include, in the route shape plus `match`
