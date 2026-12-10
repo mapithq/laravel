@@ -9,7 +9,8 @@ class BrowserOpener
     {
         $command = match (PHP_OS_FAMILY) {
             'Darwin' => ['open', $path],
-            'Windows' => ['rundll32', 'url.dll,FileProtocolHandler', $path],
+            // The Windows handler is unreliable with forward or mixed slashes.
+            'Windows' => ['rundll32', 'url.dll,FileProtocolHandler', str_replace('/', '\\', $path)],
             default => ['xdg-open', $path],
         };
         $null = ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'];
