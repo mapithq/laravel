@@ -110,9 +110,4 @@ final readonly class RouteAction
             default => null,
         };
     }
-
-    public function withLocation(?string $file, ?int $line): self
-    {
-        return new self($this->kind, $this->class, $this->method, $file, $line, $this->inferred, $this->target, $this->status, $this->props);
-    }
 }

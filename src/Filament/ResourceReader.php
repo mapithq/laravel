@@ -87,12 +87,6 @@ final class ResourceReader
         return $pages;
     }
 
-    /** The class behind `protected static string $resource` on a page. */
-    public function resourceOf(string $page): ?string
-    {
-        return ClassKinds::classConstant($this->property($page, 'resource'));
-    }
-
     /**
      * The `canX()` methods the resource overrides: a literal answer, or `custom`.
      *

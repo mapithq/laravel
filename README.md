@@ -1,72 +1,130 @@
-# Mapit — a zero-config living map of your Laravel app
+# Mapit
 
 [![Tests](https://github.com/mapithq/laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mapithq/laravel/actions?query=workflow%3Arun-tests+branch%3Amain)
 
-Mapit statically analyzes your Laravel app and maps how it fits together:
-UI element → route → controller → FormRequest → service → model → table, plus
-events, jobs, policies and external calls. Every link carries evidence (file and
-line). The result is a graph JSON and a self-contained interactive HTML viewer.
+**See what every button in your Laravel app actually does.**
 
-No config, no annotations, no changes to your code. Mapit never boots HTTP or
-touches your database, and writes only to `storage/mapit/`, which it keeps out of
-git with its own `.gitignore`.
+You open an app you did not write, or one you wrote a year ago. What happens when
+someone clicks "Cancel order"? Which pages break if you change the `orders` table?
 
-> Status: early development.
+One command answers both. Mapit reads your code and draws the whole path:
 
-## Requirements
+```
+button → route → controller → FormRequest → service → model → table
+```
 
-PHP 8.3+, Laravel 11, 12 or 13.
+plus events, jobs, policies and calls to external APIs. No config, no annotations,
+no changes to your code, and nothing leaves your machine.
 
-## Installation
+<!-- GIF placeholder: art/demo.gif — run the scan, open the viewer, trace one button to its table. -->
+> _Demo GIF coming soon._
+
+## Install
 
 ```bash
 composer require --dev mapithq/laravel
 ```
 
-## Usage
+PHP 8.3+ and Laravel 11, 12 or 13.
+
+## Use
 
 ```bash
-php artisan mapit:scan          # graph.json + index.html in storage/mapit/
-php artisan mapit:scan --json   # print the stats as JSON instead of tables
-php artisan mapit:scan --open   # open the viewer when done
-
-php artisan mapit:doctor        # list likely problems; exits 1 if one is high severity
-php artisan mapit:doctor --json --severity=medium
-
-php artisan mapit:impact "App\Models\Order"   # what depends on this?
-php artisan mapit:impact orders               # a table, route name or file works too
+php artisan mapit:scan --open
 ```
 
-`mapit:doctor` reports links and forms that name a missing route (high), forms
-without `@csrf`, a route left out of the `auth` its sibling routes have, missing
-views, models without a migration (medium), and routes nothing links to,
-controller methods no route calls and tables no model uses (low). Each problem
-has a `file:line` and a suggested fix. They are static guesses: check before
-deleting anything. The viewer shows the same list in its Problems tab.
+That builds `storage/mapit/index.html`, an interactive map that works offline.
 
-`mapit:impact` walks the map backwards from a class, `Class@method`, model, table,
-route name or file, and lists every page, button and route that depends on it, with
-the chain that connects them. `--json` prints it for scripts; `--certain` follows
-only links that are explicit in the code. In the viewer, select anything and press
-**What depends on this?**
-
-`index.html` is the viewer: one file that works offline. "Open in editor" links
-use VS Code; add `?editor=phpstorm` or `?editor=cursor` to the address to change
-that, and `?dir=rtl` to mirror the layout. The file contains your app's absolute
-path (for those links), so remove it before sharing the file.
-
-## Development
+Two more questions you can ask:
 
 ```bash
-composer test      # Pest
-composer format    # Pint
+php artisan mapit:impact orders   # what depends on this table, class, route or file?
+php artisan mapit:doctor          # broken links, unprotected routes, dead code
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/decisions/](docs/decisions/).
+More in [Getting started](docs/getting-started.md).
 
-## Changelog
+## Screenshots
 
-See [CHANGELOG](CHANGELOG.md).
+<!-- Screenshot placeholders. Add the images under art/ (kept out of the Composer package). -->
+
+| | |
+|---|---|
+| _Trace: one button down to its tables_ | _What depends on this?_ |
+| _Problems tab_ | _View as role_ |
+
+## How it works
+
+**Evidence first.** Mapit is static analysis, not guesswork:
+
+1. It parses your PHP, Blade, migrations and Inertia pages, and reads your route
+   list.
+2. Each layer adds what it finds to one graph.
+3. Names are then linked: `route('orders.store')` → the route → its controller
+   method.
+
+Every link carries its **evidence** (file and line) and a **confidence**:
+`certain` if it is written in your code, `inferred` if Mapit had to interpret it.
+If it cannot tell, it adds no link.
+
+It never sends a request to your app or queries your database, and it writes only
+to `storage/mapit/`. See [privacy](docs/privacy.md).
+
+## What it understands
+
+| Area | Support |
+|---|---|
+| Routes, controllers, FormRequests, middleware | Yes |
+| Services, interfaces bound to implementations | Yes |
+| Eloquent models and relations, migrations | Yes |
+| Policies, `can:` and Spatie roles and permissions | Yes |
+| Events, listeners, jobs, notifications, mailables, scheduler | Yes |
+| External APIs (HTTP client, Guzzle, Stripe, Twilio, AWS, S3) | Yes |
+| Blade views, components, links and forms | Yes |
+| Inertia with Vue, React or Svelte | Yes |
+| Filament 3+ panels | Yes |
+| Livewire | Partial: page components yes, `wire:click` not linked |
+
+## Limitations
+
+- **Static only.** Route names, view names or classes built at run time are not
+  followed.
+- Inline `$request->validate()`, calls on `auth()->user()` and queries through a
+  relation give no link yet.
+- Service nodes are per class, so a service can show more than the one method you
+  followed.
+- Front ends that call your API with `fetch` or Axios, outside Inertia, are not
+  mapped.
+- Every run scans the whole app; there is no cache yet.
+- [Accuracy](docs/accuracy.md) is measured on test fixtures, not on a large sample
+  of real apps. The React and Svelte readers have not been measured on a real app.
+- The viewer file contains your app's absolute path and source snippets. Do not
+  publish it.
+
+The full list is in [known issues](docs/known-issues.md).
+
+## Roadmap
+
+Planned, in no promised order:
+
+- Link Livewire actions to component methods.
+- Read inline validation, relation queries and authenticated-user calls.
+- Cache by file hash so only changed files are parsed again.
+- A shareable report with paths and snippets removed.
+- `Gate::define` and role checks written in PHP.
+
+## Documentation
+
+[Getting started](docs/getting-started.md) ·
+[Graph schema](docs/graph-schema.md) ·
+[Accuracy](docs/accuracy.md) ·
+[FAQ](docs/faq.md) ·
+[Privacy](docs/privacy.md)
+
+## Contributing
+
+See [CONTRIBUTING](CONTRIBUTING.md). Changes are listed in the
+[CHANGELOG](CHANGELOG.md).
 
 ## License
 
