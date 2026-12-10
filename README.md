@@ -69,7 +69,8 @@ to `storage/mapit/`. See [privacy](docs/privacy.md).
 | Events, listeners, jobs, notifications, mailables, scheduler | Yes |
 | External APIs (HTTP client, Guzzle, Stripe, Twilio, AWS, S3) | Yes |
 | Blade views, components, links and forms | Yes |
-| Inertia with Vue, React or Svelte | Yes |
+| Inertia with Vue | Yes |
+| Inertia with React or Svelte | experimental (tested on fixtures only) |
 | Filament 3+ panels | Yes |
 | Livewire | Partial: page components yes, `wire:click` not linked |
 
