@@ -2,6 +2,19 @@
 
 All notable changes to `mapit` will be documented in this file.
 
+## 0.1.1
+
+### Breaking
+- The root namespace is now `Mapit\` instead of `AbdullahDheir\Mapit\`. Only code that references Mapit's classes directly needs changing; `php artisan mapit:*` commands work as before.
+
+### Fixed
+- `mapit:scan`, `mapit:doctor` and `mapit:impact` raise PHP's memory limit to at least 512M, so large apps no longer stop at the default 128M. A higher or unlimited setting is kept.
+- `mapit:scan --open` passes a backslash path to the Windows file handler.
+
+### Changed
+- Laravel 11 is now tested in CI, on PHP 8.3. Supported versions are unchanged: Laravel 11, 12 or 13.
+- README: the React and Svelte Inertia readers are marked experimental (tested on fixtures only).
+
 ## 0.1.0
 
 First release. Requires PHP 8.3+ and Laravel 11, 12 or 13.
