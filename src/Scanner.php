@@ -26,6 +26,7 @@ use Mapit\Resolve\ExternalUsage;
 use Mapit\Resolve\LabelTranslator;
 use Mapit\Resolve\Resolver;
 use Mapit\Resolve\UnresolvedReference;
+use Mapit\Support\MemoryLimit;
 use Mapit\Support\ProjectFiles;
 use Mapit\Support\Translations;
 
@@ -81,6 +82,8 @@ final class Scanner
 
     public function scan(string $root, ?string $appName = null): ScanResult
     {
+        MemoryLimit::atLeast('512M');
+
         $started = hrtime(true);
         $stack = $this->detector->detect($root);
         $files = ProjectFiles::for($root);
