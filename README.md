@@ -32,6 +32,9 @@ php artisan mapit:scan --open   # open the viewer when done
 
 php artisan mapit:doctor        # list likely problems; exits 1 if one is high severity
 php artisan mapit:doctor --json --severity=medium
+
+php artisan mapit:impact "App\Models\Order"   # what depends on this?
+php artisan mapit:impact orders               # a table, route name or file works too
 ```
 
 `mapit:doctor` reports links and forms that name a missing route (high), forms
@@ -40,6 +43,12 @@ views, models without a migration (medium), and routes nothing links to,
 controller methods no route calls and tables no model uses (low). Each problem
 has a `file:line` and a suggested fix. They are static guesses: check before
 deleting anything. The viewer shows the same list in its Problems tab.
+
+`mapit:impact` walks the map backwards from a class, `Class@method`, model, table,
+route name or file, and lists every page, button and route that depends on it, with
+the chain that connects them. `--json` prints it for scripts; `--certain` follows
+only links that are explicit in the code. In the viewer, select anything and press
+**What depends on this?**
 
 `index.html` is the viewer: one file that works offline. "Open in editor" links
 use VS Code; add `?editor=phpstorm` or `?editor=cursor` to the address to change

@@ -51,7 +51,7 @@ const SHARED = 3;
 const sharedCount = id => includedBy.has(id) ? includedBy.get(id).size : 0;
 const isSharedPart = id => isPart(nodes.get(id)) && sharedCount(id) >= SHARED;
 
-const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, drawAnyway: null, role: '' };
+const state = { hidden: new Set(), certainOnly: false, selected: null, depth: 2, trace: null, impact: null, drawAnyway: null, role: '' };
 let dimmed = new Set();
 const dim = id => dimmed.has(id) ? 'dimmed ' : '';
 const usable = e => !state.certainOnly || e.confidence === 'certain';
@@ -333,14 +333,18 @@ function renderHub(around) {
 function renderGraph() {
   cy.elements().remove();
   $('graph-note').textContent = '';
-  const around = state.selected && !state.trace && state.drawAnyway !== state.selected ? neighborsOf(state.selected, state.selected) : null;
+  const around = state.selected && !state.trace && !state.impact && state.drawAnyway !== state.selected ? neighborsOf(state.selected, state.selected) : null;
   const listed = !!around && around.size > HUB;
   $('hub').hidden = !listed;
   $('graph').hidden = listed;
   if (listed) { renderHub(around); return; }
   if (!state.selected) { $('graph-note').textContent = 'Select a node to see its neighborhood.'; return; }
   let view;
-  if (state.trace) {
+  if (state.impact) {
+    const ids = new Set([...state.impact.ids].filter(id => id === state.impact.target || shown(id)).slice(0, MAX_NODES));
+    view = { ids, edges: state.impact.edges.filter(e => ids.has(e.from) && ids.has(e.to)) };
+    $('graph-note').textContent = state.impact.ids.size > MAX_NODES ? `Showing ${MAX_NODES} of ${state.impact.ids.size} affected nodes; the list below has them all.` : 'Showing what depends on the selected node.';
+  } else if (state.trace) {
     const ids = new Set([state.trace[0].id]), edges = new Set();
     for (const s of state.trace.slice(1)) { ids.add(s.id); edges.add(s.edge); }
     view = { ids, edges: [...edges].filter(e => ids.has(e.from) && ids.has(e.to)) };
@@ -355,8 +359,9 @@ function renderGraph() {
   cy.add(view.edges.map((e, i) => ({ group: 'edges', data: { id: 'edge ' + i, source: e.from, target: e.to, label: e.type }, classes: dim(e.from) + dim(e.to) + e.confidence })));
   cy.style(graphStyle());
   cy.resize();
-  cy.layout(state.trace
-    ? { name: 'breadthfirst', directed: true, direction: 'rightward', roots: [state.trace[0].id], spacingFactor: 0.9, nodeDimensionsIncludeLabels: true, padding: 30, animate: false }
+  const root = state.impact ? state.impact.target : state.trace && state.trace[0].id;
+  cy.layout(root
+    ? { name: 'breadthfirst', directed: !state.impact, direction: state.impact ? 'leftward' : 'rightward', roots: [root], spacingFactor: 0.9, nodeDimensionsIncludeLabels: true, padding: 30, animate: false }
     : { name: 'cose', animate: false, padding: 30, nodeDimensionsIncludeLabels: true, nodeRepulsion: 12000, idealEdgeLength: 90 }).run();
   if (cy.zoom() > 1.4) { cy.zoom(1.4); cy.center(); }
 }
@@ -381,7 +386,8 @@ function runTrace(id) {
 
 function renderSteps() {
   const box = $('steps');
-  box.hidden = !state.trace;
+  box.hidden = !state.trace && !state.impact;
+  if (state.impact) { renderImpact(box); return; }
   if (!state.trace) return;
   box.replaceChildren(
     el('button', { type: 'button', onclick: () => { state.trace = null; renderSteps(); renderGraph(); } }, 'Close trace'),
@@ -393,6 +399,122 @@ function renderSteps() {
         dot(n.type), ' ', el('button', { type: 'button', class: 'link ' + dim(s.id), onclick: () => showDetail(s.id) }, label(n)), ' ',
         s.edge ? location_(s.edge.evidence[0]) : location_(n));
     })));
+}
+
+/* ---------- impact: what depends on this? (same rules as mapit:impact, ADR 0033) ---------- */
+const RULES = context.impact;
+
+/* The edges that lead from a node to whatever depends on it. */
+function callers(state) {
+  const type = nodes.get(state.id).type;
+  const aware = state.method && RULES.method_aware.includes(type);
+  const calls = e => !aware || !e.meta.method || e.meta.method.toLowerCase() === state.method.toLowerCase();
+  const found = (inc.get(state.id) || [])
+    .filter(e => usable(e) && calls(e) && RULES.follow.includes(e.type) && !(e.type === 'navigates_to' && nodes.get(e.from).type === RULES.redirect_from))
+    .map(e => ({ id: e.from, method: e.meta.from_method || null, edge: e }));
+  if (type === 'listener') {
+    for (const e of out.get(state.id) || []) if (e.type === 'listens' && usable(e) && calls(e)) found.push({ id: e.to, method: null, edge: e });
+  }
+  return found;
+}
+
+/* Breadth first, so the chain kept for each node is a shortest one. */
+function impactOf(target) {
+  const first = { id: target, method: null, edge: null, parent: null, callers: 0 };
+  const queue = [first], seen = new Set([keyOf(first)]), reached = new Map();
+  for (let i = 0; i < queue.length; i++) {
+    const state = queue[i];
+    if (!reached.has(state.id)) reached.set(state.id, state);
+    for (const next of callers(state)) {
+      state.callers++;
+      if (seen.has(keyOf(next))) continue;
+      seen.add(keyOf(next));
+      queue.push({ ...next, parent: state, callers: 0 });
+    }
+  }
+
+  const pages = new Map(), routes = [], background = new Map(), edges = new Set();
+  const pageEntry = id => { if (!pages.has(id)) pages.set(id, { id, reason: null, elements: [] }); return pages.get(id); };
+  let elements = 0, routeCount = 0;
+  for (const state of reached.values()) {
+    const type = nodes.get(state.id).type;
+    if (state.edge) edges.add(state.edge);
+    if (type === 'page') {
+      pageEntry(state.id).reason = !state.edge ? 'is the target' : state.edge.type === 'includes' ? 'includes ' + nodes.get(state.edge.to).label : null;
+    } else if (type === 'ui_element') {
+      elements++;
+      for (const e of inc.get(state.id) || []) {
+        if (e.type !== 'contains' || !usable(e)) continue;
+        pageEntry(e.from).elements.push(state);
+        edges.add(e);
+      }
+    } else if (type === 'route') {
+      routeCount++;
+      const linked = (inc.get(state.id) || []).some(e => usable(e) && ['navigates_to', 'submits_to'].includes(e.type) && nodes.get(e.from).type === 'ui_element');
+      if (!linked) routes.push(state);
+    }
+  }
+  const shown_ = new Set();
+  for (const state of reached.values()) {
+    const shows = RULES.shows[nodes.get(state.id).type];
+    if (!shows || (state.edge && state.edge.type === 'registers')) continue;
+    for (const e of out.get(state.id) || []) {
+      if (e.type !== shows || !usable(e) || nodes.get(e.to).type !== 'page') continue;
+      if (!pages.has(e.to)) pageEntry(e.to).reason = 'displays ' + nodes.get(state.id).label;
+      shown_.add(e.to);
+      edges.add(e);
+    }
+  }
+  for (const state of queue) {
+    if (!state.callers && ['scheduler', 'command', 'event', 'listener', 'job'].includes(nodes.get(state.id).type) && !background.has(state.id)) background.set(state.id, state);
+  }
+
+  const byLabel = (a, b) => nodes.get(a.id).label.localeCompare(nodes.get(b.id).label);
+  const list = [...pages.values()].sort(byLabel);
+  for (const page of list) page.elements.sort(byLabel);
+  return {
+    target, pages: list, routes: routes.sort(byLabel), background: [...background.values()].sort(byLabel),
+    counts: { pages: list.length, elements, routes: routeCount },
+    ids: new Set([...reached.keys(), ...pages.keys(), ...shown_]), edges: [...edges],
+  };
+}
+
+/* The steps from an affected node down to the target. */
+function chainOf(state) {
+  const parts = [];
+  for (let s = state; s.parent; s = s.parent) {
+    const e = s.edge;
+    parts.push(el('span', { class: 'edge-type', title: e.type }, ` → ${edgeName(e.type)}${e.type === 'calls' && e.meta.method ? ' ' + e.meta.method + '()' : ''}${e.confidence === 'inferred' ? ' (inferred)' : ''} `),
+      nodeLinkHere(s.parent.id), ' ', location_(e.evidence[0]));
+  }
+  return el('div', { class: 'chain' }, parts);
+}
+/* Opens the details without leaving the list. */
+const nodeLinkHere = id => el('button', { type: 'button', class: 'link ' + dim(id), onclick: () => showDetail(id) }, label(nodes.get(id)));
+
+function renderImpact(box) {
+  const found = state.impact, target = nodes.get(found.target);
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const item = s => el('li', {}, dot(nodes.get(s.id).type), ' ', nodeLinkHere(s.id), ' ', location_(nodes.get(s.id)), chainOf(s));
+  const group = (title, states) => states.length ? [el('h3', {}, title), el('ul', {}, states.map(item))] : [];
+  box.replaceChildren(...[
+    el('button', { type: 'button', onclick: () => { state.impact = null; renderSteps(); renderGraph(); } }, 'Close'),
+    el('p', {}, el('strong', {}, 'What depends on ', label(target), ': '), `${count(found.counts.pages, 'page')}, ${count(found.counts.elements, 'UI element')}, ${count(found.counts.routes, 'route')}.`),
+    ...found.pages.map(page => el('section', {},
+      el('h3', {}, dot('page'), ' Page ', nodeLinkHere(page.id), page.reason ? el('span', { class: 'edge-type' }, ` ${page.reason}`) : null),
+      el('ul', {}, page.elements.map(item)))),
+    ...group('Routes no page links to', found.routes),
+    ...group('Background', found.background),
+    !found.pages.length && !found.routes.length && !found.background.length
+      ? el('p', { class: 'muted' }, 'No page, route or scheduled task was found that depends on it. Code Mapit cannot read statically is not counted.') : null,
+  ].filter(Boolean));
+}
+
+function showImpact() {
+  state.trace = null;
+  state.impact = impactOf(state.selected);
+  renderSteps();
+  renderGraph();
 }
 
 /* ---------- detail panel ---------- */
@@ -465,6 +587,7 @@ function showDetail(id) {
   box.replaceChildren(...[
     el('div', { class: 'muted' }, dot(n.type), ` ${n.type} · ${n.confidence}`, clientBadge(n) ? ` · ${clientBadge(n)}` : ''),
     el('h2', {}, label(n)),
+    el('button', { type: 'button', onclick: () => { if (state.selected === id) showImpact(); else { state.wantImpact = id; select(id); } } }, 'What depends on this?'),
     el('details', { class: 'advanced' }, el('summary', {}, 'Technical id'), el('code', {}, n.id), ' ', el('button', { type: 'button', onclick: () => { try { navigator.clipboard.writeText(n.id); } catch { /* clipboard may be blocked */ } } }, 'Copy')),
     dimmed.has(id) ? el('p', { class: 'edge-type' }, `Not reachable as ${state.role} (static estimate).`) : null,
     el('p', {}, n.file ? [location_(n), ' ', el('a', { href: editorUrl(n.file, n.line) }, 'Open in editor')] : el('span', { class: 'muted' }, 'No source file (vendor, framework or unresolved).')),
@@ -486,8 +609,10 @@ function select(id) {
 function apply(id) {
   state.selected = nodes.has(id) ? id : null;
   state.trace = null;
+  state.impact = null;
   state.drawAnyway = null;
   for (const link of $('tree').querySelectorAll('.link')) link.classList.toggle('selected', link.dataset.id === state.selected);
+  $('impact').disabled = !state.selected;
   $('trace').disabled = !state.selected || !TRACEABLE.includes(nodes.get(state.selected).type);
   $('trace').title = $('trace').disabled
     ? 'Select a page, button, route or controller action first, then Trace follows what it triggers.'
@@ -495,6 +620,8 @@ function apply(id) {
   showDetail(state.selected);
   renderSteps();
   renderGraph();
+  if (state.wantImpact && state.wantImpact === state.selected) showImpact();
+  state.wantImpact = null;
 }
 
 const fromHash = () => {
@@ -568,9 +695,10 @@ $('certain').addEventListener('change', e => { state.certainOnly = e.target.chec
 $('depth').addEventListener('input', e => {
   state.depth = Number(e.target.value);
   $('depth-value').textContent = e.target.value;
-  state.trace = null; renderSteps(); renderGraph();
+  state.trace = null; state.impact = null; renderSteps(); renderGraph();
 });
-$('trace').addEventListener('click', () => { state.trace = runTrace(state.selected); renderSteps(); renderGraph(); });
+$('trace').addEventListener('click', () => { state.impact = null; state.trace = runTrace(state.selected); renderSteps(); renderGraph(); });
+$('impact').addEventListener('click', showImpact);
 
 const roles = [...new Set([...data.nodes, ...data.edges].flatMap(item => rulesOf(item).filter(r => r.mode === 'role').flatMap(r => r.roles)))].sort();
 if (roles.length) {

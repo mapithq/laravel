@@ -3,6 +3,7 @@
 use AbdullahDheir\Mapit\Graph\EdgeType;
 use AbdullahDheir\Mapit\Graph\Graph;
 use AbdullahDheir\Mapit\Graph\NodeType;
+use AbdullahDheir\Mapit\Impact\ImpactRules;
 use AbdullahDheir\Mapit\Output\HtmlWriter;
 use AbdullahDheir\Mapit\Output\JsonWriter;
 
@@ -26,7 +27,7 @@ it('embeds the graph and the app root without letting labels break out', functio
     $html = (new HtmlWriter)->render($json, '/home/dev/shop');
 
     expect(viewerScript($html, 'mapit-graph'))->toBe(json_decode($json, true))
-        ->and(viewerScript($html, 'mapit-context'))->toBe(['root' => '/home/dev/shop'])
+        ->and(viewerScript($html, 'mapit-context'))->toBe(['root' => '/home/dev/shop', 'impact' => ImpactRules::toArray()])
         ->and($html)->not->toContain('</script><b>')
         ->and($json)->not->toContain('/home/dev/shop');
 });

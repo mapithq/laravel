@@ -317,6 +317,10 @@ Example: `OrderService` has `create` and `cancel`. A trace that arrived through
 `writes … from_method: "cancel"`, so `cancel`'s writes never show up under the
 checkout button.
 
+Walking **backwards** (`mapit:impact`, ADR 0033) mirrors the rule: from a method of
+a service, listener or job, only edges whose `meta.method` is that method (or is
+unset) count, and the walk continues in the caller's `from_method`.
+
 ## 10. Merging
 
 Extractors are independent. Each emits nodes and edges for what it sees. The

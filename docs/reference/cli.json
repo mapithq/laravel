@@ -42,5 +42,30 @@
                 "default": "low"
             }
         ]
+    },
+    {
+        "name": "mapit:impact",
+        "description": "List the pages, buttons and routes that depend on a class, table, route or file",
+        "arguments": [
+            {
+                "name": "target",
+                "description": "A class, Class@method, model, table, route name, file path or node id",
+                "required": true
+            }
+        ],
+        "options": [
+            {
+                "name": "json",
+                "description": "Print the result as JSON",
+                "takes_value": false,
+                "default": null
+            },
+            {
+                "name": "certain",
+                "description": "Follow only links that are explicit in the code",
+                "takes_value": false,
+                "default": null
+            }
+        ]
     }
 ]

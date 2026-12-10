@@ -3,6 +3,7 @@
 namespace AbdullahDheir\Mapit;
 
 use AbdullahDheir\Mapit\Commands\DoctorCommand;
+use AbdullahDheir\Mapit\Commands\ImpactCommand;
 use AbdullahDheir\Mapit\Commands\ScanCommand;
 use Illuminate\Contracts\Foundation\Application;
 use Spatie\LaravelPackageTools\Package;
@@ -15,7 +16,7 @@ class MapitServiceProvider extends PackageServiceProvider
         // Zero-config by design: no config file, migrations or views are published.
         $package
             ->name('mapit')
-            ->hasCommands([ScanCommand::class, DoctorCommand::class]);
+            ->hasCommands([ScanCommand::class, DoctorCommand::class, ImpactCommand::class]);
     }
 
     public function packageRegistered(): void
