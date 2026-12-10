@@ -500,7 +500,7 @@ function apply(id) {
 const fromHash = () => {
   try { return location.hash.startsWith('#node=') ? decodeURIComponent(location.hash.slice(6)) : null; } catch { return null; }
 };
-window.addEventListener('hashchange', () => apply(fromHash()));
+window.addEventListener('hashchange', route);
 const refresh = () => { renderTree(); apply(state.selected); };
 
 /* ---------- search ---------- */
@@ -632,6 +632,73 @@ if (unresolved.length) {
   $('unresolved').querySelector('ul').append(...unresolved.map(u => el('li', {}, ...unresolvedText(u), ' ', ...unresolvedSites(u))));
 }
 
+/* ---------- problems (mapit:doctor, ADR 0032) ---------- */
+const problems = Array.isArray(meta.problems) ? meta.problems : null;
+const SEVERITIES = ['high', 'medium', 'low'];
+const problemFilter = { severities: new Set(SEVERITIES), query: '' };
+
+function problemItems() {
+  const list = problems.filter(p => problemFilter.severities.has(p.severity)
+    && (!problemFilter.query || `${p.code} ${p.message} ${p.file || ''}`.toLowerCase().includes(problemFilter.query)));
+  if (!problems.length) return [el('p', {}, 'No problems found.')];
+  if (!list.length) return [el('p', { class: 'muted' }, 'No problems match.')];
+  return [el('ol', {}, list.map(p => el('li', {},
+    el('div', { class: 'problem-head' }, el('span', { class: 'sev sev-' + p.severity }, p.severity), ' ', el('span', { class: 'edge-type' }, p.code), ' ', p.file ? location_(p) : null),
+    el('p', {}, p.message),
+    el('p', { class: 'fix' }, 'Fix: ', p.fix),
+    p.node && nodes.has(p.node) ? el('p', {}, el('button', { type: 'button', onclick: () => select(p.node) }, 'Show on map')) : null)))];
+}
+
+/* Built once; filtering only redraws the list, so the filter box keeps its focus and caret. */
+function renderProblems() {
+  const box = $('problems');
+  if (box.childElementCount) return;
+  const items = el('div');
+  const redraw = () => items.replaceChildren(...problemItems());
+  const counts = Object.fromEntries(SEVERITIES.map(s => [s, problems.filter(p => p.severity === s).length]));
+  const toggle = severity => el('button', {
+    type: 'button', class: 'chip', 'aria-pressed': 'true',
+    onclick: e => {
+      const off = problemFilter.severities.delete(severity);
+      if (!off) problemFilter.severities.add(severity);
+      e.currentTarget.setAttribute('aria-pressed', String(!off));
+      redraw();
+    },
+  }, el('span', { class: 'sev sev-' + severity }, severity), ` ${counts[severity]}`);
+  box.append(
+    el('div', { class: 'bar' }, ...SEVERITIES.map(toggle),
+      el('input', { type: 'search', placeholder: 'Filter problems…', 'aria-label': 'Filter problems', oninput: e => { problemFilter.query = e.target.value.trim().toLowerCase(); redraw(); } })),
+    el('p', { class: 'muted' }, 'Found by reading the code, not by running it: check each one before acting. php artisan mapit:doctor lists the same problems and fails on high ones.'),
+    items);
+  redraw();
+}
+
+function showTab(tab) {
+  const onProblems = tab === 'problems' && !!problems;
+  $('center').classList.toggle('problems-mode', onProblems);
+  $('problems').hidden = !onProblems;
+  $('tab-map').setAttribute('aria-selected', String(!onProblems));
+  $('tab-problems').setAttribute('aria-selected', String(onProblems));
+  if (onProblems) renderProblems();
+}
+
+function route() {
+  if (location.hash === '#problems') { showTab('problems'); return; }
+  showTab('map');
+  apply(fromHash());
+}
+
+if (problems) {
+  const high = problems.filter(p => p.severity === 'high').length;
+  $('tab-problems').hidden = false;
+  $('tab-problems').append(el('span', { class: 'count' }, `${problems.length}${high ? ` (${high} high)` : ''}`));
+  $('tab-problems').addEventListener('click', () => { location.hash = 'problems'; });
+}
+$('tab-map').addEventListener('click', () => {
+  if (location.hash !== '#problems') return;
+  location.hash = state.selected ? 'node=' + encodeURIComponent(state.selected) : ''; // hashchange shows the map
+});
+
 renderTree();
-apply(fromHash());
+route();
 })();

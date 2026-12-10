@@ -12,6 +12,7 @@ mapit:scan
   └─ Detect\StackDetector      composer.json / package.json → enabled extractors
   └─ Extractors\*              one per layer; pure: parsed files in → nodes/edges out
   └─ Resolve\Resolver          links names to nodes (route name → route → action)
+  └─ Doctor\Doctor             reads the graph for likely mistakes → metadata.problems
   └─ Graph\Graph               pure data: Node, Edge, Evidence, Confidence
   └─ Output\JsonWriter / HtmlWriter   → storage/mapit/
 ```
@@ -24,7 +25,8 @@ when its content hash changes.
 | Path | Role |
 |---|---|
 | `src/Scanner.php` | The pipeline: detect → files → extractors → resolver |
-| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`) |
+| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`), `DoctorCommand` (`php artisan mapit:doctor [--json] [--severity=]`) |
+| `src/Doctor/` | Problem checks over the resolved graph (ADR 0032) |
 | `src/Graph/` | Graph value objects, no I/O |
 | `src/Detect/` | Stack detection (`StackDetector`, `Stack`, `FrontendTool`) |
 | `src/Support/` | Shared plumbing for extractors: `ProjectFiles`, `PhpParserFactory`, `ParsedFile` |
@@ -265,6 +267,18 @@ See [ADR 0011](decisions/0011-resolver-and-scanner.md).
 | `Resolve\Resolver` | Builds a new graph. Rewrites `route:?:` placeholders by route name, else by GET URI; locates `page` nodes in `resources/views`; moves a class reference to the node that defines the class; removes edges with a missing endpoint. What it cannot link goes to `metadata.unresolved`. |
 | `Commands\ScanCommand` | Writes `storage/mapit/graph.json` (or `--output`), adds a `*` `.gitignore` to the default folder, and prints nodes per type, edges per type with certain/inferred counts, and the time taken. `--json` prints the stats as JSON instead. A directory or unwritable `--output` ends in one error line and a failure exit code. |
 
+## Doctor (`src/Doctor`, `Commands\DoctorCommand`)
+
+See [ADR 0032](decisions/0032-doctor.md). `Scanner` runs `Doctor` after the resolver and stores the
+result in `metadata.problems`, so the viewer and `mapit:doctor` show the same list.
+
+| Class | Role |
+|---|---|
+| `Doctor\Doctor` | Runs every check, sorts the problems (severity, code, file, line). Never changes the graph. |
+| `Doctor\GraphIndex` | The graph with edges indexed in and out, `metadata.unresolved` and the `ProjectFiles`. |
+| `Doctor\Checks\*` | One class per problem `code`: `BrokenLinks` (high), `MissingCsrf`, `MissingAuth`, `ModelsWithoutMigrations`, `UnresolvedReferences` (medium or low), `OrphanedRoutes`, `UnroutedActions`, `TablesWithoutModels` (low). `UnroutedActions` reads `app/Http/Controllers` itself, since the graph holds routed actions only. |
+| `Commands\DoctorCommand` | Scans, prints each problem with its place and fix, writes nothing. Exit 1 when any problem is high, 2 for a bad `--severity`. |
+
 `tests/EndToEnd/ShopAccuracyTest.php` scores a whole scan of `shop` against `EXPECTED.md`
 and keeps [accuracy.md](accuracy.md) current.
 
@@ -277,6 +291,9 @@ See [ADR 0013](decisions/0013-html-viewer.md). There is no build step: at scan
 time `HtmlWriter` inlines the style, Cytoscape, the script and the graph JSON
 into `template.html` and writes `index.html` next to `graph.json`
 (`Output\AtomicFile`). `--open` hands it to `Support\BrowserOpener`.
+
+A **Problems** tab next to Map lists `metadata.problems` with severity toggles, a text filter, editor
+links and "Show on map". `#problems` in the address opens it; it is hidden for graphs written before it.
 
 `viewer.js` has one trace engine, following [graph-schema.md](graph-schema.md)
 section 9, used by both the tree and the Trace button. The centre graph shows the

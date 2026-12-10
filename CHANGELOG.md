@@ -4,6 +4,10 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Added
+- `php artisan mapit:doctor` and a Problems tab in the viewer: links and forms naming a route that does not exist (high), forms without `@csrf`, a route without the access middleware all its controller's other routes have, missing views and route names, models without a migration (medium), and routes nothing links to, controller methods no route calls, tables no model uses, run-time route names (low). Each has a severity, message, `file:line` and suggested fix, in `metadata.problems`. The command exits 1 when a problem is high severity, for CI; `--json` and `--severity=` filter the output (ADR 0032).
+- A Blade form that posts without `@csrf`, a `_token` input or `csrf_field()` carries `meta.csrf: false`.
+
 ### Fixed
 - A class whose name ends in `Policy` (such as an `ActivateFeePolicy` action) was never a service, so calls to it were dropped. Only classes in a `Policies` namespace or registered as a policy are excluded now.
 - Full-page Livewire components, Filament pages included, were reported as `livewire/livewire` package routes. Their routes now render the app's own component page (ADR 0023).

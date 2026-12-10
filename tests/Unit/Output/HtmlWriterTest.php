@@ -74,6 +74,12 @@ it('says in a sentence what could not be connected', function () {
         ->and($html)->toContain('was not found');
 });
 
+it('has a Problems tab that lists metadata.problems', function () {
+    $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{"problems":[]}}', '/app');
+
+    expect($html)->toContain('id="tab-problems"', 'id="problems"', 'function renderProblems', 'meta.problems', 'Show on map', 'No problems found.');
+});
+
 it('names every edge type in plain words', function () {
     $html = (new HtmlWriter)->render('{"nodes":[],"edges":[],"metadata":{}}', '/app');
 

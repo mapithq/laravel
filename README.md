@@ -29,7 +29,17 @@ composer require --dev mapithq/laravel
 php artisan mapit:scan          # graph.json + index.html in storage/mapit/
 php artisan mapit:scan --json   # print the stats as JSON instead of tables
 php artisan mapit:scan --open   # open the viewer when done
+
+php artisan mapit:doctor        # list likely problems; exits 1 if one is high severity
+php artisan mapit:doctor --json --severity=medium
 ```
+
+`mapit:doctor` reports links and forms that name a missing route (high), forms
+without `@csrf`, a route left out of the `auth` its sibling routes have, missing
+views, models without a migration (medium), and routes nothing links to,
+controller methods no route calls and tables no model uses (low). Each problem
+has a `file:line` and a suggested fix. They are static guesses: check before
+deleting anything. The viewer shows the same list in its Problems tab.
 
 `index.html` is the viewer: one file that works offline. "Open in editor" links
 use VS Code; add `?editor=phpstorm` or `?editor=cursor` to the address to change

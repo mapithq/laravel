@@ -26,6 +26,11 @@
 <main>
   <nav id="tree" aria-label="Tree"></nav>
   <section id="center">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button id="tab-map" type="button" role="tab" aria-selected="true">Map</button>
+      <button id="tab-problems" type="button" role="tab" aria-selected="false" hidden>Problems</button>
+    </div>
+    <div id="problems" role="tabpanel" aria-labelledby="tab-problems" hidden></div>
     <div class="toolbar">
       <label>Depth <input id="depth" type="range" min="1" max="4" value="2"> <output id="depth-value">2</output></label>
       <button id="trace" type="button" disabled>Trace</button>

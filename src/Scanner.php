@@ -3,6 +3,8 @@
 namespace AbdullahDheir\Mapit;
 
 use AbdullahDheir\Mapit\Detect\StackDetector;
+use AbdullahDheir\Mapit\Doctor\Doctor;
+use AbdullahDheir\Mapit\Doctor\Problem;
 use AbdullahDheir\Mapit\Extractors\BladeExtractor;
 use AbdullahDheir\Mapit\Extractors\ControllerExtractor;
 use AbdullahDheir\Mapit\Extractors\EventExtractor;
@@ -100,6 +102,8 @@ final class Scanner
         $labelled = (new LabelTranslator)->apply($resolved->graph, Translations::for($files));
         (new ExternalUsage)->apply($labelled, $files);
         sort($ran, SORT_STRING);
+        $unresolved = array_map(static fn (UnresolvedReference $u): array => $u->toArray(), $resolved->unresolved);
+        $problems = (new Doctor)->diagnose($labelled, $unresolved, $files);
 
         return new ScanResult($labelled, [
             'app_name' => $appName !== null && $appName !== '' ? $appName : basename($files->root()),
@@ -114,7 +118,8 @@ final class Scanner
                 'files_from_cache' => 0,
                 'files_scanned' => count($files->all()),
             ],
-            'unresolved' => array_map(static fn (UnresolvedReference $u): array => $u->toArray(), $resolved->unresolved),
+            'unresolved' => $unresolved,
+            'problems' => array_map(static fn (Problem $p): array => $p->toArray(), $problems),
         ]);
     }
 

@@ -2,10 +2,11 @@
 
 /**
  * Writes docs/reference/*.json from the code, for the docs site (ADR 0020).
- * Reads enums and the command signature only: no app is booted.
+ * Reads enums and the command signatures only: no app is booted.
  * Usage: composer docs:reference   (or: php bin/docs-reference.php [directory])
  */
 
+use AbdullahDheir\Mapit\Commands\DoctorCommand;
 use AbdullahDheir\Mapit\Commands\ScanCommand;
 use AbdullahDheir\Mapit\Graph\Confidence;
 use AbdullahDheir\Mapit\Graph\EdgeType;
@@ -17,8 +18,26 @@ require dirname(__DIR__).DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'autol
 
 $directory = $argv[1] ?? dirname(__DIR__).DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'reference';
 
-$command = (new ReflectionClass(ScanCommand::class))->getDefaultProperties();
-[$name, $arguments, $options] = Parser::parse($command['signature']);
+$describe = function (string $class): array {
+    $command = (new ReflectionClass($class))->getDefaultProperties();
+    [$name, $arguments, $options] = Parser::parse($command['signature']);
+
+    return [
+        'name' => $name,
+        'description' => $command['description'],
+        'arguments' => array_map(fn ($argument) => [
+            'name' => $argument->getName(),
+            'description' => $argument->getDescription(),
+            'required' => $argument->isRequired(),
+        ], $arguments),
+        'options' => array_map(fn ($option) => [
+            'name' => $option->getName(),
+            'description' => $option->getDescription(),
+            'takes_value' => $option->acceptValue(),
+            'default' => $option->acceptValue() ? $option->getDefault() : null,
+        ], $options),
+    ];
+};
 
 $values = fn (array $cases): array => array_map(fn ($case) => $case->value, $cases);
 
@@ -34,21 +53,7 @@ $files = [
         'to' => $values($type->allowedTo()),
     ], EdgeType::cases()),
     'confidence' => $values(Confidence::cases()),
-    'cli' => [[
-        'name' => $name,
-        'description' => $command['description'],
-        'arguments' => array_map(fn ($argument) => [
-            'name' => $argument->getName(),
-            'description' => $argument->getDescription(),
-            'required' => $argument->isRequired(),
-        ], $arguments),
-        'options' => array_map(fn ($option) => [
-            'name' => $option->getName(),
-            'description' => $option->getDescription(),
-            'takes_value' => $option->acceptValue(),
-            'default' => $option->acceptValue() ? $option->getDefault() : null,
-        ], $options),
-    ]],
+    'cli' => [$describe(ScanCommand::class), $describe(DoctorCommand::class)],
     'schema' => ['schema_version' => Graph::SCHEMA_VERSION],
 ];
 

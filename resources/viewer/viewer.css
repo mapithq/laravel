@@ -37,6 +37,23 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220p
 #hub input { width: min(320px, 100%); margin-block-end: 6px; }
 #hub ul { list-style: none; margin: 2px 0 8px; padding-inline-start: 14px; }
 #hub summary { cursor: pointer; font-weight: 600; }
+/* The Problems tab hides the map's parts without touching their own hidden state. */
+#center.problems-mode > :not(.tabs):not(#problems) { display: none !important; }
+.tabs { display: flex; gap: 2px; padding: 4px 10px 0; border-bottom: 1px solid var(--border); }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 4px 10px; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+.tabs .count { margin-inline-start: 4px; }
+#problems { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; }
+#problems .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-block-end: 8px; }
+#problems ol { list-style: none; margin: 0; padding: 0; }
+#problems li { padding: 7px 0; border-bottom: 1px solid var(--border); }
+#problems li p { margin: 3px 0 0; }
+.problem-head { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.sev { display: inline-block; min-width: 58px; text-align: center; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #fff; }
+.sev-high { background: #dc2626; }
+.sev-medium { background: #d97706; }
+.sev-low { background: #6b7280; }
+.fix { color: var(--muted); }
 #steps { max-height: 45%; overflow: auto; border-top: 1px solid var(--border); padding: 6px 10px; }
 #steps ol { margin: 4px 0; padding: 0; list-style-position: inside; }
 #steps li { padding-block: 2px; }
