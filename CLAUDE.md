@@ -14,7 +14,8 @@ Output: a graph JSON + a self-contained interactive HTML viewer (tree + graph).
 3. **Confidence on every edge**: `certain` (explicit in code) | `inferred`.
 4. **Never pollute the user's repo**: write output only to `storage/mapit/`
    (Mapit writes a `.gitignore` there). Never modify user files.
-5. **Incremental**: cache per file content hash; re-parse only changed files.
+5. **Incremental** (planned, not implemented): cache per file content hash; re-parse
+   only changed files.
 6. **Static analysis only** in v0.x — never boot HTTP, never hit the DB,
    never execute user code paths (reading `route:list --json` is allowed).
 
@@ -42,7 +43,7 @@ src/
     BladeExtractor.php
     EventExtractor.php / JobExtractor.php / PolicyExtractor.php (phase 2)
   Resolve/Resolver.php              # links names → nodes (route name → route → action)
-  Cache/FileHashCache.php
+  Cache/FileHashCache.php           # planned, not implemented
   Output/JsonWriter.php, HtmlWriter.php
 resources/viewer/                   # viewer source, built into one HTML template
 tests/Fixtures/apps/                # small fake Laravel apps used as test input
