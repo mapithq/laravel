@@ -1,6 +1,6 @@
 {
     "name": "mapithq/mapit-laravel",
-    "description": "Zero-config living map of your Laravel app",
+    "description": "Open-source tool that maps a Laravel app: every button traced to its route, controller, model and table.",
     "keywords": [
         "mapithq",
         "laravel",
