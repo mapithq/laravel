@@ -4,6 +4,8 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.4
+
 ### Fixed
 - A plain `.php` view (for example `resources/views/orders/partials/note_box.php`) is now found, as Laravel finds it: `@include('orders.partials.note_box')` and `view()` no longer report `View ... was not found`. A name resolves to `.blade.php` first, then `.php`. A `.php` view is not scanned for links or forms (it is not Blade); the page exists with `meta.plain_php`. `files_scanned` now also counts `.php` views. `.css` and `.html` views are still not found.
 
