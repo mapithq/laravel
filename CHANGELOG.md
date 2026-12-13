@@ -2,6 +2,11 @@
 
 All notable changes to `mapit` will be documented in this file.
 
+## 0.1.3
+
+### Changed
+- The author email in `composer.json` and `LICENSE.md` is now the public contact address `hello@mapithq.com`. No code changes.
+
 ## 0.1.2
 
 ### Changed
