@@ -34,6 +34,7 @@ const META_TEXT = {
   casts: 'Casts', interface: 'Interface', slug: 'Slug', model: 'Model', path: 'Path', features: 'Features', tasks: 'Tasks',
   authorize: 'Authorize', guarded: 'Guarded', morph_to: 'Morph relations', broadcasts: 'Broadcasts', method_guessed: 'HTTP verb guessed',
   livewire: 'Livewire component', filament: 'Filament', layout: 'Layout', sections: 'Sections', roles: 'Roles', group: 'Group',
+  plain_php: 'Plain PHP view (not scanned)',
 };
 const plainValue = value => value === true ? 'yes' : value === false ? 'no' : text(value);
 

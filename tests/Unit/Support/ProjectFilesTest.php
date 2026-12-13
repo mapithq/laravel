@@ -82,7 +82,8 @@ it('keeps Blade templates out of the PHP lists', function () {
     $files = ProjectFiles::for($root);
 
     expect($files->app())->toBe(['app/Real.php'])
-        ->and($files->views())->toBe(['resources/views/a.blade.php']);
+        ->and($files->views())->toBe(['resources/views/a.blade.php', 'resources/views/b.php'])
+        ->and($files->viewNames())->toBe(['a' => 'resources/views/a.blade.php', 'b' => 'resources/views/b.php']);
 
     removeTree($root);
 });

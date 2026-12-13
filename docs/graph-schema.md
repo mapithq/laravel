@@ -105,6 +105,8 @@ A `protected_by` edge from a route carries `meta.roles`, `meta.abilities` and
 **`policy` meta:** `abilities` (`{name, file, line}`, sorted by name) and `before: true`
 when a `before()` method can bypass them.
 
+**Plain PHP view `page`:** `meta.plain_php: true` for a `.php` view (no `.blade.php`). It is not read as Blade, so it has no `contains` or `includes` edges.
+
 **Blade form `ui_element`:** `meta.spoofed: true` when `@method` / `_method` set the verb;
 `meta.csrf: false` when a form that is not `GET` has no `@csrf`, `_token` input or
 `csrf_field()` / `csrf_token()` (absent otherwise).
