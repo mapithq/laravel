@@ -19,7 +19,7 @@ no changes to your code, and nothing leaves your machine.
 ## Install
 
 ```bash
-composer require --dev mapithq/laravel
+composer require --dev mapithq/mapit-laravel
 ```
 
 PHP 8.3+ and Laravel 11, 12 or 13.

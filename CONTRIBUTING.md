@@ -129,7 +129,7 @@ In the app's `composer.json`, add a path repository pointing at your clone:
 ```
 
 ```bash
-composer require --dev mapithq/laravel:@dev
+composer require --dev mapithq/mapit-laravel:@dev
 ```
 
 ```bash

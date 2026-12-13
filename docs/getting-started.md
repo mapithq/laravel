@@ -8,7 +8,7 @@
 ## Install
 
 ```bash
-composer require --dev mapithq/laravel
+composer require --dev mapithq/mapit-laravel
 ```
 
 There is nothing to publish or configure. The service provider is discovered
