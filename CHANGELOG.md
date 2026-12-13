@@ -2,6 +2,12 @@
 
 All notable changes to `mapit` will be documented in this file.
 
+## 0.1.2
+
+### Changed
+- The Composer package is now `mapithq/mapit-laravel` (was `mapithq/laravel`) and the GitHub repository is `mapithq/mapit-laravel`. Install with `composer require --dev mapithq/mapit-laravel`. The old package is marked abandoned on Packagist. Code and commands are unchanged; to switch, run `composer remove mapithq/laravel` then require the new package.
+- `mapit:scan` reports its version from the new package name, falling back to the old one.
+
 ## 0.1.1
 
 ### Breaking
