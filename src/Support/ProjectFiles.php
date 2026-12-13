@@ -107,10 +107,39 @@ final class ProjectFiles
         return $this->list('database/migrations', '.php', blade: false);
     }
 
-    /** @return list<string> resources/views/**.blade.php */
+    /**
+     * resources/views/**.blade.php and **.php: the first two extensions Laravel's view finder
+     * tries (`.css` and `.html` views are not read). Use `viewNames()` to map names to files.
+     *
+     * @return list<string>
+     */
     public function views(): array
     {
-        return $this->list('resources/views', '.blade.php', blade: true);
+        return $this->list('resources/views', ['.blade.php', '.php'], blade: true);
+    }
+
+    /**
+     * Dotted view name => file, with Laravel's precedence: `a/b.blade.php` wins over `a/b.php`.
+     *
+     * @return array<string, string>
+     */
+    public function viewNames(): array
+    {
+        $names = [];
+        foreach ($this->views() as $file) {
+            $name = str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen(self::isPlainView($file) ? '.php' : '.blade.php')));
+            if (! isset($names[$name]) || self::isPlainView($names[$name])) {
+                $names[$name] = $file;
+            }
+        }
+
+        return $names;
+    }
+
+    /** A `.php` view is plain PHP and HTML: Laravel does not compile it as Blade. */
+    public static function isPlainView(string $file): bool
+    {
+        return ! str_ends_with($file, '.blade.php');
     }
 
     /**

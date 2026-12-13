@@ -67,14 +67,29 @@ final class BladeExtractor implements Extractor
         $this->inline = [];
         $this->targets = new TargetParser(AppUrl::of($files));
 
-        $this->views = [];
-        foreach ($files->views() as $file) {
-            $this->views[str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen('.blade.php')))] = $file;
-        }
+        $this->views = $files->viewNames();
 
         foreach ($this->views as $view => $file) {
-            $this->page((string) $view, $file, new BladeSource($this->files->read($file)));
+            $source = new BladeSource($this->files->read($file));
+            if (ProjectFiles::isPlainView($file)) {
+                $this->plainPage((string) $view, $file, $source);
+
+                continue;
+            }
+            $this->page((string) $view, $file, $source);
         }
+    }
+
+    /**
+     * A `.php` view is not Blade, so it is not scanned: the page exists (an include of it resolves)
+     * but has no elements or includes. Reading it as PHP is a known gap (docs/known-issues.md, U7).
+     */
+    private function plainPage(string $view, string $file, BladeSource $source): void
+    {
+        $this->graph->addNode(new Node(
+            "page:{$view}", NodeType::Page, $view, $file, 1, ['plain_php' => true],
+            Confidence::Certain, [$this->evidence($source, $file, 1)],
+        ));
     }
 
     /** @param  int  $start  the line the template begins on: 1 unless it is inline in a class */

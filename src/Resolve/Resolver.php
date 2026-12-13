@@ -215,11 +215,7 @@ final class Resolver
     /** View names: `a/b` is `a.b`; an app view is located in `resources/views`. */
     private function pages(array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$unresolved): void
     {
-        $views = [];
-        foreach ($files->views() as $file) {
-            $name = str_replace('/', '.', substr($file, strlen('resources/views/'), -strlen('.blade.php')));
-            $views[$name] = $file;
-        }
+        $views = $files->viewNames();
 
         foreach ($nodes as $key => $node) {
             if ($node->type !== NodeType::Page || str_contains($node->id, '::')) {

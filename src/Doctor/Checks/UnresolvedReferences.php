@@ -61,7 +61,7 @@ final class UnresolvedReferences implements Check
 
         return match (true) {
             $kind === UnresolvedReference::DANGLING_EDGE => [Severity::Low, 'A link to '.(is_string($missing) ? $missing : $id).' was dropped: its target does not exist.', 'Usually a class that was renamed or removed; check the code at this line.'],
-            ($target['by'] ?? null) === 'view' => [Severity::Medium, "View \"{$value}\" was not found: rendering it throws InvalidArgumentException.", 'Create resources/views/'.str_replace('.', '/', $value).'.blade.php, or fix the view name.'],
+            ($target['by'] ?? null) === 'view' => [Severity::Medium, "View \"{$value}\" was not found: rendering it throws InvalidArgumentException.", 'Create resources/views/'.str_replace('.', '/', $value).'.blade.php (or .php), or fix the view name.'],
             ($target['by'] ?? null) === 'action' => [Severity::Medium, "No route uses {$value}.", 'Add a route for this action, or fix the action name.'],
             ($target['by'] ?? null) === 'uri' => [Severity::Low, 'No route for '.(($target['method'] ?? 'GET').' '.$value).'.', 'If it is a static file or another app, ignore this; otherwise add the route or use route() with its name.'],
             BrokenLinks::isDynamic($value) => [Severity::Low, "A route name built at run time{$method} cannot be checked statically.", 'Nothing to do if the name is always valid; a literal route() name lets Mapit check it.'],
