@@ -39,7 +39,7 @@ php artisan mapit:impact orders   # what depends on this table, class, route or 
 php artisan mapit:doctor          # broken links, unprotected routes, dead code
 ```
 
-More in [Getting started](docs/getting-started.md).
+More in [Getting started](https://docs.mapithq.com/getting-started/installation/).
 
 ## How it works
 
@@ -56,7 +56,7 @@ Every link carries its **evidence** (file and line) and a **confidence**:
 If it cannot tell, it adds no link.
 
 It never sends a request to your app or queries your database, and it writes only
-to `storage/mapit/`. See [privacy](docs/privacy.md).
+to `storage/mapit/`. See [privacy](https://docs.mapithq.com/how-it-works/privacy/).
 
 ## What it understands
 
@@ -85,12 +85,12 @@ to `storage/mapit/`. See [privacy](docs/privacy.md).
 - Front ends that call your API with `fetch` or Axios, outside Inertia, are not
   mapped.
 - Every run scans the whole app; there is no cache yet.
-- [Accuracy](docs/accuracy.md) is measured on test fixtures, not on a large sample
+- [Accuracy](https://docs.mapithq.com/accuracy/numbers/) is measured on test fixtures, not on a large sample
   of real apps. The React and Svelte readers have not been measured on a real app.
 - The viewer file contains your app's absolute path and source snippets. Do not
   publish it.
 
-The full list is in [known issues](docs/known-issues.md).
+The full list is in [known issues](https://docs.mapithq.com/accuracy/known-issues/).
 
 ## Roadmap
 
@@ -104,11 +104,13 @@ Planned, in no promised order:
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) ·
-[Graph schema](docs/graph-schema.md) ·
-[Accuracy](docs/accuracy.md) ·
-[FAQ](docs/faq.md) ·
-[Privacy](docs/privacy.md)
+[Getting started](https://docs.mapithq.com/getting-started/installation/) ·
+[Graph schema](https://docs.mapithq.com/reference/graph-schema/) ·
+[Accuracy](https://docs.mapithq.com/accuracy/numbers/) ·
+[FAQ](https://docs.mapithq.com/project/faq/) ·
+[Privacy](https://docs.mapithq.com/how-it-works/privacy/)
+
+Website: [mapithq.com](https://mapithq.com)
 
 ## Contributing
 
