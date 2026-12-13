@@ -2,6 +2,15 @@
 
 All notable changes to `mapit` will be documented in this file.
 
+## Unreleased
+
+### Changed
+- README: the first screen now has the install command, a screenshot of the viewer and a sample of each command's output. No code changes.
+- The Composer description now matches the GitHub repository description.
+
+### Added
+- `SECURITY.md` and issue templates for bug reports and feature requests.
+
 ## 0.1.3
 
 ### Changed
