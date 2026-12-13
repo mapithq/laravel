@@ -63,3 +63,13 @@ it('still reports a view that has no file in any extension', function () {
         ->and($missing[0]['message'])->toContain('orders.partials.gone')
         ->and($missing[0]['file'])->toBe('resources/views/orders/index.blade.php');
 });
+
+it('resolves a .php view whose file name has a hyphen', function () {
+    $graph = phpViewsScan()->graph;
+    $ids = array_map(static fn ($edge): string => $edge->id(), $graph->edges());
+
+    expect(ProjectFiles::for(PHP_VIEWS_FIXTURE)->viewNames())->toHaveKey('orders.partials.note-box')
+        ->and($ids)->toContain('page:orders.index|includes|page:orders.partials.note-box')
+        ->and($graph->node('page:orders.partials.note-box')->file)->toBe('resources/views/orders/partials/note-box.php')
+        ->and($graph->node('page:orders.partials.note-box')->meta['unresolved'] ?? false)->toBeFalse();
+});
