@@ -2,19 +2,11 @@
 
 [![Tests](https://github.com/mapithq/mapit-laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mapithq/mapit-laravel/actions?query=workflow%3Arun-tests+branch%3Amain)
 
-**See what every button in your Laravel app actually does.**
+Open-source tool that maps a Laravel app: every button traced to its route, controller, model and table.
 
-You open an app you did not write, or one you wrote a year ago. What happens when
-someone clicks "Cancel order"? Which pages break if you change the `orders` table?
+![The Mapit viewer tracing the "Confirm order" button of a demo shop app: it submits to POST /shop/orders, which OrderController@store handles, validated by StoreOrderRequest, through OrderService, to the Order model and the orders table.](docs/images/viewer-trace.png)
 
-One command answers both. Mapit reads your code and draws the whole path:
-
-```
-button → route → controller → FormRequest → service → model → table
-```
-
-plus events, jobs, policies and calls to external APIs. No config, no annotations,
-no changes to your code, and nothing leaves your machine.
+*The viewer, tracing the "Confirm order" button of a demo shop app down to the `orders` table. Every step shows the file and line it came from.*
 
 ## Install
 
@@ -22,24 +14,87 @@ no changes to your code, and nothing leaves your machine.
 composer require --dev mapithq/mapit-laravel
 ```
 
-PHP 8.3+ and Laravel 11, 12 or 13.
+PHP 8.3+ and Laravel 11, 12 or 13. There is nothing to publish or configure.
 
 ## Use
+
+Three commands. The samples below come from a small demo shop app (an `Order`
+model, a checkout form, a few routes), not from a real project. Output is trimmed.
+
+### Map the app
 
 ```bash
 php artisan mapit:scan --open
 ```
 
-That builds `storage/mapit/index.html`, an interactive map that works offline.
+```
++-------------------+-------+
+| Node type         | Nodes |
++-------------------+-------+
+| controller_action | 11    |
+| form_request      | 1     |
+| model             | 4     |
+| route             | 11    |
+| table             | 11    |
+| ui_element        | 5     |
+| Total             | 61    |
++-------------------+-------+
 
-Two more questions you can ask:
+ WARN  Problems: 0 high, 0 medium, 1 low. Run `php artisan mapit:doctor` or open the viewer's Problems tab.
 
-```bash
-php artisan mapit:impact orders   # what depends on this table, class, route or file?
-php artisan mapit:doctor          # broken links, unprotected routes, dead code
+ INFO  Scanned 34 files in 73 ms storage/mapit/graph.json.
+
+ Viewer: storage/mapit/index.html
 ```
 
+`index.html` is the interactive map shown above. It is one file and works offline.
+
+### Ask what a change would affect
+
+```bash
+php artisan mapit:impact orders   # a table, class, route name or file
+```
+
+```
+  Impact of orders: 1 page, 1 UI element, 1 route
+
+  Page checkout  resources/views/checkout.blade.php:1
+    Confirm order  resources/views/checkout.blade.php:14
+      → POST /shop/orders → OrderController@store → OrderService::create() → writes Order → orders
+```
+
+### Find likely problems
+
+```bash
+php artisan mapit:doctor
+```
+
+```
+  LOW orphaned_route routes/web.php:11
+    GET /health (health) is not linked, submitted to or redirected to from anywhere in the app.
+    Fix: If only outside callers use it (bookmarks, emails, webhooks), leave it. Otherwise remove the route and its action.
+
+ WARN  0 high, 0 medium, 1 low. Nothing high severity.
+```
+
+`mapit:doctor` exits with code 1 when it finds a high severity problem, so it can
+run in CI. These are static findings: check before you delete anything.
+
 More in [Getting started](https://docs.mapithq.com/getting-started/installation/).
+
+## Why
+
+You open an app you did not write, or one you wrote a year ago. What happens when
+someone clicks "Cancel order"? Which pages break if you change the `orders` table?
+
+Mapit reads your code and draws the whole path:
+
+```
+button → route → controller → FormRequest → service → model → table
+```
+
+plus events, jobs, policies and calls to external APIs. No config, no annotations,
+no changes to your code, and nothing leaves your machine.
 
 ## How it works
 
