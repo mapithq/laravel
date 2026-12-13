@@ -1,6 +1,6 @@
 # Mapit
 
-[![Tests](https://github.com/mapithq/laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mapithq/laravel/actions?query=workflow%3Arun-tests+branch%3Amain)
+[![Tests](https://github.com/mapithq/mapit-laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mapithq/mapit-laravel/actions?query=workflow%3Arun-tests+branch%3Amain)
 
 **See what every button in your Laravel app actually does.**
 
