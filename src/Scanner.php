@@ -128,8 +128,13 @@ final class Scanner
 
     private function version(): string
     {
-        $package = 'mapithq/laravel';
+        // The package was renamed from mapithq/laravel: look up the new name first, then the old one.
+        foreach (['mapithq/mapit-laravel', 'mapithq/laravel'] as $package) {
+            if (InstalledVersions::isInstalled($package)) {
+                return InstalledVersions::getPrettyVersion($package) ?? 'dev';
+            }
+        }
 
-        return InstalledVersions::isInstalled($package) ? (InstalledVersions::getPrettyVersion($package) ?? 'dev') : 'dev';
+        return 'dev';
     }
 }
