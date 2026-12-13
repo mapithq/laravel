@@ -37,14 +37,15 @@ php artisan mapit:scan --open
 | route             | 11    |
 | table             | 11    |
 | ui_element        | 5     |
+| ...               |       |
 | Total             | 61    |
 +-------------------+-------+
 
- WARN  Problems: 0 high, 0 medium, 1 low. Run `php artisan mapit:doctor` or open the viewer's Problems tab.
+   WARN  Problems: 0 high, 0 medium, 1 low. Run `php artisan mapit:doctor` or open the viewer's Problems tab.
 
- INFO  Scanned 34 files in 73 ms storage/mapit/graph.json.
+   INFO  Scanned 34 files in 87 ms → storage/mapit/graph.json.
 
- Viewer: storage/mapit/index.html
+  Viewer: storage/mapit/index.html
 ```
 
 `index.html` is the interactive map shown above. It is one file and works offline.
@@ -70,11 +71,11 @@ php artisan mapit:doctor
 ```
 
 ```
-  LOW orphaned_route routes/web.php:11
+   LOW  orphaned_route routes/web.php:11
     GET /health (health) is not linked, submitted to or redirected to from anywhere in the app.
     Fix: If only outside callers use it (bookmarks, emails, webhooks), leave it. Otherwise remove the route and its action.
 
- WARN  0 high, 0 medium, 1 low. Nothing high severity.
+   WARN  0 high, 0 medium, 1 low. Nothing high severity.
 ```
 
 `mapit:doctor` exits with code 1 when it finds a high severity problem, so it can
