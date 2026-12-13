@@ -3,7 +3,7 @@
 ## Set up
 
 ```bash
-git clone https://github.com/mapithq/laravel.git
+git clone https://github.com/mapithq/mapit-laravel.git
 cd laravel
 composer install
 ```

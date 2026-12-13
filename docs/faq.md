@@ -63,5 +63,5 @@ No. Every run scans the whole app.
 
 ### Where do I report a wrong link?
 
-[Open an issue](https://github.com/mapithq/laravel/issues) with the node or link id
+[Open an issue](https://github.com/mapithq/mapit-laravel/issues) with the node or link id
 from the viewer and the few lines of code it should have been read from.
