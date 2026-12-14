@@ -178,7 +178,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 |---|---|---|
 | `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>`, an Inertia page is `inertia::<Name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
 | `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
-| `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. | `route:POST:/orders`, `route:GET\|POST:/login` |
+| `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. A domain that is not a literal is written as the source says it (see "Domains, prefixes and relative links"). | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
 | `form_request`, `service`, `model`, `event`, `listener`, `job`, `notification`, `mailable`, `policy` | FQCN, no leading `\`. A closure listener is `closure@<file>:<line>`. | `model:App\Models\Order` |
 | `command` | The artisan name, without arguments. | `command:orders:prune` |
@@ -238,6 +238,27 @@ template is still a page: id `page:component::<name>`, where `<name>` is the tag
 without `x-` (`<x-forms.search>` gives `forms.search`). `file` is the class file
 and `line` is where the template starts, not 1. Elements and includes inside it
 work as in any view. `component` is a reserved view namespace here.
+
+### Domains, prefixes and relative links
+
+Specified by [ADR 0034](decisions/0034-domains-and-relative-links.md). All keys are optional and
+added, so `schema_version` stays 1. **Status: not written yet.** The changes that follow the ADR add
+them one by one; until then a scan does not emit these keys and still spells a non-literal domain the
+old way.
+
+A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
+`config(key)`, else `?` (`route:GET:env(REPORTS_DOMAIN)/reports`), in static and in runtime mode.
+
+| Where | Meta |
+|---|---|
+| `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
+| `navigates_to` / `submits_to` edge from a `ui_element` | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
+| placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
+| `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method` |
+
+A relative link does not change the `ui_element` id or the placeholder id: `href="contact-us"` keeps
+`ui_element:v2.products:link:GET:/contact-us` and `route:?:/contact-us`. Its edge is resolved by the
+page it is on, so one element in a layout can have one edge per base.
 
 ## 7. Edge IDs
 

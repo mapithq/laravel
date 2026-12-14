@@ -4,6 +4,9 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Added
+- ADR 0034 and a graph schema section for domain-aware routes and relative links (documentation only: a scan is unchanged), and the invented `multi-domain` test fixture with its hand-written `EXPECTED.md`. The code follows in separate changes.
+
 ## 0.1.4
 
 ### Fixed
