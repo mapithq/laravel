@@ -21,6 +21,10 @@ Unless a row says otherwise, `confidence` is `certain`.
 
 - A route id is `<METHODS>:<domain?><uri>`. A domain that is not a literal is written as the source says
   it: `env(REPORTS_DOMAIN)`. A wildcard domain keeps its parameter: `{tenant}.example.test`.
+- A group prefix that is not a literal (a function call, a constant) is never dropped and never read as
+  empty. Its place in the URI is the segment `{?}`: `route:GET:/{?}/offers`. The route has `meta.uri_unreadable`
+  and `meta.prefix_source`, and is never matched to a link by URI (it stays matchable by name). The id is the
+  same on every machine, in static and in runtime mode. Two such routes with the same tail share one id.
 - `Route::view` is `GET` only and `renders` the view's `page`.
 - `bootstrap/app.php` registers `routes/v2.php` through `withRouting(then:)` under the prefix `{locale}/v2`.
   That group has no domain.
@@ -39,11 +43,11 @@ Unless a row says otherwise, `confidence` is `certain`.
 
 | Node type | Count | | Edge type | Count |
 |---|---|---|---|---|
-| `route` | 14 | | `renders` | 14 |
-| `page` | 16 | | `includes` | 2 |
+| `route` | 15 | | `renders` | 15 |
+| `page` | 17 | | `includes` | 2 |
 | `ui_element` | 12 | | `contains` | 12 |
 | | | | `navigates_to` | 16 |
-| **Total** | **42** | | **Total** | **44** |
+| **Total** | **44** | | **Total** | **45** |
 
 Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`), listed below.
 
@@ -69,6 +73,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `route:GET:env(REPORTS_DOMAIN)/login` | `domain` env(REPORTS_DOMAIN), `domain_source` env:REPORTS_DOMAIN | `routes/web.php:27` |
 | `route:GET:{tenant}.example.test/dashboard` | `domain` {tenant}.example.test, `domain_source` literal, `domain_params` tenant | `routes/web.php:31` |
 | `route:GET:/{locale}/v2/faq` | no domain, read through `then:` | `routes/v2.php:5` |
+| `route:GET:/{?}/offers` | no domain, `uri_unreadable` true, `prefix_source` expression (the prefix is a function call) | `routes/web.php:35` |
 
 ### `route` placeholders (unresolved, `inferred`, no definition)
 
@@ -97,6 +102,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `page:reports-login` | `resources/views/reports-login.blade.php:1` |
 | `page:dashboard` | `resources/views/dashboard.blade.php:1` |
 | `page:orphan` | `resources/views/orphan.blade.php:1` |
+| `page:offers` | `resources/views/offers.blade.php:1` |
 
 ### `ui_element`
 
@@ -135,6 +141,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `route:GET:env(REPORTS_DOMAIN)/login` | `page:reports-login` |
 | `route:GET:{tenant}.example.test/dashboard` | `page:dashboard` |
 | `route:GET:/{locale}/v2/faq` | `page:v2.faq` |
+| `route:GET:/{?}/offers` | `page:offers` |
 
 ### `includes`
 
@@ -214,6 +221,8 @@ Why each row is what it is:
 7. An element for `https://other.test/login` (an external host).
 8. An edge from `/login` on `v2.products` to `route:GET:admin.example.test/login`.
 9. An edge from `orphan`'s `login` to any real route.
+10. A route for `/offers` at the bare URI (`route:GET:/offers`), or any link matched to the `{?}` route by its
+    URI.
 
 ## What v0.1.4 gets wrong
 
@@ -222,9 +231,6 @@ some of these; the last one deletes this section.
 
 - The route in `routes/v2.php` is missing: `then:` is not read, so `route:GET:/{locale}/v2/faq` does not
   exist and the layout's `faq` has one target instead of two.
-- The `env(REPORTS_DOMAIN)` routes lose their domain: `route:GET:/reports` and `route:GET:/login`. The second
-  one merges into the plain `/login` node, which is then defined at `routes/web.php:27` (the `env` route) and
-  renders the wrong view.
 - The relative links are matched as root paths: `contact-us` on `v2.products` reaches `route:GET:/contact-us`,
   and the layout's `faq` is `certain`.
 - Domains are ignored when matching: the `{tenant}.example.test` route is skipped (`/dashboard` stays
