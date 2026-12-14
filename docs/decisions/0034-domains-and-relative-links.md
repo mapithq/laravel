@@ -82,7 +82,9 @@ redirect's base is its own route.
 A group prefix that is not a literal (`prefix(Locale::prefix())`, a constant, `env()`, `config()`,
 `withRouting(apiPrefix: ...)`) is never dropped. Its place in the URI is a segment that says where it came
 from, chosen by the owner on 2026-12-14 so that two prefixes that differ do not collapse into one id:
-- `config('key')` gives `{config(key)}`, `env('KEY')` gives `{env(KEY)}`: a plain call with a literal key.
+- `config('key')` gives `{config(key)}`, `env('KEY')` gives `{env(KEY)}`: a plain call with a literal key of
+  letters, digits, `_`, `.` and `-`. The same rule gives a domain `env(KEY)` or `config(key)`; any other key is an
+  expression (`{?}` or `?`).
   `route:GET:/{config(admin.prefix)}/settings` and `route:GET:/{config(account.prefix)}/settings` are two
   nodes. The same source is on every machine, and the value is never read.
 - Any other expression (a function call, a constant, a variable) gives `{?}`: `route:GET:/{?}/offers`.
