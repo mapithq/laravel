@@ -266,6 +266,12 @@ runtime mode a route the static reader could not read keeps the URI the router r
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
 | `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method` |
 
+A route that `withRouting(then:)`, `withRouting(using:)` or a `RouteServiceProvider` registers is a `route`
+node like any other. Its `file` and `line` are where the route is written: a route file, or `bootstrap/app.php`
+when it is written inside the callback. The `protected_by` edge of a group that such a callback or provider
+applies has the `->middleware(...)` call as evidence and is `certain`; only the `web` and `api` groups assumed by
+the `routes/web.php` and `routes/api.php` convention are `inferred` (ADR 0034). No key is added.
+
 A relative link does not change the `ui_element` id or the placeholder id: `href="contact-us"` keeps
 `ui_element:v2.products:link:GET:/contact-us` and `route:?:/contact-us`. Its edge is resolved by the
 page it is on, so one element in a layout can have one edge per base.

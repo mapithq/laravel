@@ -11,6 +11,8 @@ All notable changes to `mapit` will be documented in this file.
 - Runtime mode: when a booted route has no static route with the same id, a unique static route with the same methods, name and action, a fitting domain and a fitting URI now gives it its file and line. Two booted routes that fit the same static route (`/fr/x` and `/en/x`), an unnamed route under an unreadable prefix, and a route with a different action are not matched; they keep what the router reports. A match by id is also refused when both routes are named and the names differ.
 
 ### Added
+- Static mode now reads routes that `bootstrap/app.php` and a service provider register outside `web:` and `api:`: the closure of `withRouting(then:)`, the closure of `withRouting(using:)` (which replaces `web:`, `api:` and `then:`, as Laravel does), and the route calls of a `RouteServiceProvider` in `app/Providers/` (`boot()`, `map()`, `$this->routes(...)` and the methods they call). A provider with route calls replaces the `routes/web.php` and `routes/api.php` convention, and its groups are `certain`, not `inferred`. A provider that `config/app.php` or `bootstrap/providers.php` does not list is not read. Runtime mode is unchanged, but its routes now get their file and line from these static routes. See ADR 0034.
+- The invented `route-provider` test fixture (a Laravel 10 style app) with its `EXPECTED.md`.
 - ADR 0034 and a graph schema section for domain-aware routes and relative links (documentation only: a scan is unchanged), and the invented `multi-domain` test fixture with its hand-written `EXPECTED.md`. The code follows in separate changes.
 
 ## 0.1.4

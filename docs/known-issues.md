@@ -69,6 +69,9 @@ S under a day, M a few days, L a week or more.
 | R1 | Routes whose group prefix is an expression Mapit cannot name share one id when their tail is the same, so the graph holds one node and keeps one name (ADR 0034). Different `config()` or `env()` keys stay apart. | `prefix(a())->get('/x')->name('a.x')` and `prefix(b())->get('/x')->name('b.x')` are both `route:GET:/{?}/x`; `prefix(config('a.prefix'))` and `prefix(config('b.prefix'))` are not | v0.2 |
 | R2 | Two non-literal domains that are expressions are both written `?`, so their routes with the same URI share one id. `env('A')` and `env('B')` stay apart. | `domain($a)->get('/x')` and `domain($b)->get('/x')` are both `route:GET:?/x` | v0.2 |
 | R3 | A route under an unreadable prefix is matched to a link only by its route name, never by its URI. | `<a href="/fr/offers">` does not reach `route:GET:/{?}/offers` | v0.2 |
+| R4 | A `then:` or `using:` that is not a closure (an array callable, a variable) is not read, and neither is a `$this->booted(...)` callback in a route service provider. | `withRouting(then: [ShopRoutes::class, 'register'])` | v0.2 |
+| R5 | A `RouteServiceProvider` is read only from `app/Providers/`, and only when `config/app.php` or `bootstrap/providers.php` lists it. One in a module folder is not read. | `app/Modules/Shop/Providers/RouteServiceProvider.php` | v0.2 |
+| R6 | A provider's conditions and loops are not evaluated, so every branch is read as if it ran. The `$namespace` property is not read: an action written as `'Controller@method'` is assumed under `App\Http\Controllers` (`inferred`). | `if (config('shop.beta')) { $this->mapBetaRoutes(); }` | v0.2 |
 
 ## Permissions
 

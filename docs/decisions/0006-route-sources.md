@@ -45,7 +45,9 @@ also has to work on fixture apps that cannot boot, and when a real app fails to 
 5. **Static entry points.** `bootstrap/app.php` `withRouting(web:, api:, apiPrefix:)` names the
    files and their groups; evidence for `middleware:group:web` is that argument's line.
    Without it (Laravel 10 and older) `routes/web.php` and `routes/api.php` are assumed
-   and their group edges are `inferred`.
+   and their group edges are `inferred`. `then:`, `using:` and the route calls of a
+   `RouteServiceProvider` are also read, and a provider with route calls replaces the
+   convention (ADR 0034).
 6. **Static reading rules.** Chains are flattened into calls; every call except the
    terminal one (`get`, `post`, `put`, `patch`, `delete`, `options`, `any`, `match`,
    `resource`, `apiResource`, `group`) is an attribute (`prefix`, `name`/`as`, `middleware`,
@@ -95,7 +97,7 @@ also has to work on fixture apps that cannot boot, and when a real app fails to 
 ## Consequences
 
 - Static mode skips what it cannot read: dynamic URIs and verbs, `Route::fallback`, routes
-  built in loops, and routes added in `withRouting(then:)`. Follow-ups, each needing its own fixture lines.
+  built in loops. (`withRouting(then:)`, `using:` and `RouteServiceProvider` are read since ADR 0034.)
 - A runtime route with no static match and no action location (a `Route::view` or
   `Route::redirect` registered by a package) is dropped: there is nothing to cite as evidence.
 - Runtime mode reports a route's group middleware by name only; where it was applied
