@@ -115,8 +115,8 @@ final class StaticRouteReader
                 foreach ($call->args as $arg) {
                     if ($arg instanceof Arg && $arg->name?->toString() === 'apiPrefix') {
                         $literal = $this->literal($arg->value);
-                        $apiPrefix = $literal ?? RouteDefinition::UNREADABLE_SEGMENT;
                         $apiPrefixSource = $literal === null ? $this->sourceOf($arg->value) : null;
+                        $apiPrefix = $literal ?? RouteDefinition::unreadableSegment($apiPrefixSource);
                     }
                 }
                 foreach ($call->args as $arg) {
@@ -309,17 +309,25 @@ final class StaticRouteReader
     {
         $first = $args[0]->value ?? null;
 
+        // `domain(null)` and `prefix(null)` set nothing: absent, not unreadable.
+        if (in_array($name, ['prefix', 'domain'], true) && $first instanceof Expr\ConstFetch && $first->name->toLowerString() === 'null') {
+            return $ctx;
+        }
+
         switch ($name) {
             case 'prefix':
                 if ($first === null) {
                     break;
                 }
                 $literal = $this->literal($first);
+                $segment = $literal;
                 if ($literal === null) {
                     // Never drop it: the route would sit at a URI it does not have (ADR 0034).
-                    $ctx['prefixSource'] ??= $this->sourceOf($first);
+                    $source = $this->sourceOf($first);
+                    $ctx['prefixSource'] ??= $source;
+                    $segment = RouteDefinition::unreadableSegment($source);
                 }
-                $ctx['prefix'] = $this->join($ctx['prefix'], $literal ?? RouteDefinition::UNREADABLE_SEGMENT);
+                $ctx['prefix'] = $this->join($ctx['prefix'], $segment);
                 break;
             case 'name':
             case 'as':

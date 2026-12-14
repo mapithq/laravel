@@ -21,10 +21,13 @@ Unless a row says otherwise, `confidence` is `certain`.
 
 - A route id is `<METHODS>:<domain?><uri>`. A domain that is not a literal is written as the source says
   it: `env(REPORTS_DOMAIN)`. A wildcard domain keeps its parameter: `{tenant}.example.test`.
-- A group prefix that is not a literal (a function call, a constant) is never dropped and never read as
-  empty. Its place in the URI is the segment `{?}`: `route:GET:/{?}/offers`. The route has `meta.uri_unreadable`
-  and `meta.prefix_source`, and is never matched to a link by URI (it stays matchable by name). The id is the
-  same on every machine, in static and in runtime mode. Two such routes with the same tail share one id.
+- A group prefix that is not a literal is never dropped and never read as empty. Its place in the URI is a
+  segment that says where it came from: `{config(key)}` for `config('key')`, `{env(KEY)}` for `env('KEY')`,
+  `{?}` for any other expression (a function call, a constant). So `prefix(config('shop.prefix'))` gives
+  `route:GET:/{config(shop.prefix)}/settings` and `prefix(app_locale_prefix())` gives `route:GET:/{?}/offers`.
+  The route has `meta.uri_unreadable` and `meta.prefix_source`, and is never matched to a link by URI (it is
+  matched by name). The id is the same on every machine, in static and in runtime mode. Only two routes with the
+  same tail and the same source (or two `{?}`) share one id.
 - `Route::view` is `GET` only and `renders` the view's `page`.
 - `bootstrap/app.php` registers `routes/v2.php` through `withRouting(then:)` under the prefix `{locale}/v2`.
   That group has no domain.
@@ -43,11 +46,11 @@ Unless a row says otherwise, `confidence` is `certain`.
 
 | Node type | Count | | Edge type | Count |
 |---|---|---|---|---|
-| `route` | 15 | | `renders` | 15 |
-| `page` | 17 | | `includes` | 2 |
+| `route` | 16 | | `renders` | 16 |
+| `page` | 18 | | `includes` | 2 |
 | `ui_element` | 12 | | `contains` | 12 |
 | | | | `navigates_to` | 16 |
-| **Total** | **44** | | **Total** | **45** |
+| **Total** | **46** | | **Total** | **47** |
 
 Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`), listed below.
 
@@ -74,6 +77,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `route:GET:{tenant}.example.test/dashboard` | `domain` {tenant}.example.test, `domain_source` literal, `domain_params` tenant | `routes/web.php:31` |
 | `route:GET:/{locale}/v2/faq` | no domain, read through `then:` | `routes/v2.php:5` |
 | `route:GET:/{?}/offers` | no domain, `uri_unreadable` true, `prefix_source` expression (the prefix is a function call) | `routes/web.php:35` |
+| `route:GET:/{config(shop.prefix)}/settings` | no domain, `uri_unreadable` true, `prefix_source` config:shop.prefix | `routes/web.php:39` |
 
 ### `route` placeholders (unresolved, `inferred`, no definition)
 
@@ -103,6 +107,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `page:dashboard` | `resources/views/dashboard.blade.php:1` |
 | `page:orphan` | `resources/views/orphan.blade.php:1` |
 | `page:offers` | `resources/views/offers.blade.php:1` |
+| `page:settings` | `resources/views/settings.blade.php:1` |
 
 ### `ui_element`
 
@@ -142,6 +147,7 @@ Two more nodes are unresolved placeholders (`route:?:/pricing`, `route:?:/login`
 | `route:GET:{tenant}.example.test/dashboard` | `page:dashboard` |
 | `route:GET:/{locale}/v2/faq` | `page:v2.faq` |
 | `route:GET:/{?}/offers` | `page:offers` |
+| `route:GET:/{config(shop.prefix)}/settings` | `page:settings` |
 
 ### `includes`
 
@@ -221,8 +227,8 @@ Why each row is what it is:
 7. An element for `https://other.test/login` (an external host).
 8. An edge from `/login` on `v2.products` to `route:GET:admin.example.test/login`.
 9. An edge from `orphan`'s `login` to any real route.
-10. A route for `/offers` at the bare URI (`route:GET:/offers`), or any link matched to the `{?}` route by its
-    URI.
+10. A route for `/offers` or `/settings` at the bare URI (`route:GET:/offers`, `route:GET:/settings`), or any
+    link matched to the `{?}` or `{config(shop.prefix)}` route by its URI.
 
 ## What v0.1.4 gets wrong
 

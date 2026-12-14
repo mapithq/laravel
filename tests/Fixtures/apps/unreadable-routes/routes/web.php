@@ -58,3 +58,35 @@ Route::prefix(Locale::prefix())->get('/chained', fn () => 'ok')->name('chained')
 
 Route::prefix(Locale::prefix())->get('/tail', fn () => 'ok');
 Route::prefix('a')->prefix(Locale::prefix())->get('/tail', fn () => 'ok');
+
+Route::prefix(Locale::prefix())->get('/', fn () => 'home');
+Route::prefix(Locale::prefix())->get('/shared', [\Mapit\Tests\Support\Runtime\RuntimeController::class, 'index'])->name('shared');
+Route::prefix(Locale::prefix())->get('/vendor-thing', [\Illuminate\Routing\Controller::class, 'getMiddleware'])->name('vendor.thing');
+
+Route::domain(null)->prefix(null)->group(function () {
+    Route::view('/nulls', 'nulls')->name('nulls');
+});
+Route::group(['prefix' => null, 'domain' => null], function () {
+    Route::view('/nulls-array', 'nulls')->name('nulls.array');
+});
+
+Route::inertia('/home', 'Home')->name('home');
+Route::redirect('/old-offers', '/fr/offers');
+
+Route::prefix(Locale::prefix())->get('/ctl', [\Mapit\Tests\Support\Runtime\RuntimeController::class, 'index']);
+
+Route::prefix(config('admin.prefix'))->group(function () {
+    Route::view('/settings', 'admin-settings')->name('admin.settings');
+});
+Route::prefix(config('account.prefix'))->group(function () {
+    Route::view('/settings', 'account-settings')->name('account.settings');
+});
+
+Route::domain(env('FIRST_DOMAIN'))->group(function () {
+    Route::view('/panel', 'first-panel')->name('first.panel');
+});
+Route::domain(env('SECOND_DOMAIN'))->group(function () {
+    Route::view('/panel', 'second-panel')->name('second.panel');
+});
+
+Route::redirect('/old-settings', '/{config(admin.prefix)}/settings');

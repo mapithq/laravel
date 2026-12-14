@@ -32,7 +32,7 @@ final readonly class RouteDefinition
         public ?string $domainSource = null,
         /** Same values, set only when a group prefix was not a literal. */
         public ?string $prefixSource = null,
-        /** A group prefix could not be read, so `uri` holds a `{?}` segment where it would be (ADR 0034). */
+        /** A group prefix could not be read, so `uri` holds an unreadable segment (`{?}`, `{config(key)}`) where it would be (ADR 0034). */
         public bool $uriUnreadable = false,
     ) {
         $this->methods = self::normalizeMethods($methods);
@@ -44,8 +44,25 @@ final readonly class RouteDefinition
         return 'route:'.implode('|', $this->methods).':'.($this->domain ?? '').$this->uri;
     }
 
-    /** Placeholder segment for a prefix that could not be read. Never a real URI segment. */
+    /** Segment for a prefix that is an expression Mapit cannot name. Never a real URI segment. */
     public const UNREADABLE_SEGMENT = '{?}';
+
+    /**
+     * The segment that stands for a prefix that could not be read: `{config(key)}` or `{env(KEY)}` for a
+     * plain call with a literal key (the same on every machine, and different for different keys), else `{?}`.
+     *
+     * @param  string  $source  `env:<KEY>`, `config:<key>` or `expression`
+     */
+    public static function unreadableSegment(string $source): string
+    {
+        return preg_match('/^(env|config):([\w.\-]+)$/', $source, $m) === 1 ? "{{$m[1]}({$m[2]})}" : self::UNREADABLE_SEGMENT;
+    }
+
+    /** Whether a URI segment is one written by `unreadableSegment()`. A route parameter never has parentheses. */
+    public static function isUnreadableSegment(string $segment): bool
+    {
+        return $segment === self::UNREADABLE_SEGMENT || preg_match('/^\{(?:env|config)\([\w.\-]+\)\}$/', $segment) === 1;
+    }
 
     /** @return list<string> the parameter names of a wildcard domain (`{tenant}.example.test` gives `tenant`) */
     public function domainParams(): array

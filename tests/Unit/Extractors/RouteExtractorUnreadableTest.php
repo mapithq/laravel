@@ -1,7 +1,10 @@
 <?php
 
+use Mapit\Doctor\Routes;
 use Mapit\Extractors\RouteExtractor;
 use Mapit\Graph\Graph;
+use Mapit\Impact\TargetResolver;
+use Mapit\Output\JsonWriter;
 use Mapit\Scanner;
 use Mapit\Support\ProjectFiles;
 use Mapit\Tests\Support\ExpectedGraph;
@@ -75,10 +78,10 @@ it('keeps a prefix that is not a literal as an unreadable segment, in every way 
     expect(routeIds($graph))->toContain(
         'route:GET:/{?}/offers',          // Route::prefix(call)->group
         'route:GET:/{?}/v2/plans',        // a readable prefix nested in it
-        'route:GET:/{locale}/{?}/cart',   // env() inside a literal parameter prefix
+        'route:GET:/{locale}/{env(SHOP_PREFIX)}/cart', // env() inside a literal parameter prefix
         'route:GET:env(REPORTS_DOMAIN)/{?}/mixed', // Route::group(['prefix' => call, 'domain' => env()])
-        'route:GET:/{?}/status',          // config()
-        'route:GET:/{?}/invoices',        // a resource in the group
+        'route:GET:/{config(app.api_prefix)}/status', // config()
+        'route:GET:/{config(app.api_prefix)}/invoices', // a resource in the group
         'route:GET:/{?}/chained',         // Route::prefix(call)->get()
         'route:GET:/a/{?}/tail',          // a literal then an unreadable prefix
         'route:GET:/{?}/ping',            // withRouting(apiPrefix: call)
@@ -89,8 +92,8 @@ it('marks such a route, says where the prefix came from, and leaves the others a
     $graph = scanUnreadable();
 
     expect($graph->node('route:GET:/{?}/offers')->meta)->toMatchArray(['uri_unreadable' => true, 'prefix_source' => 'expression'])
-        ->and($graph->node('route:GET:/{locale}/{?}/cart')->meta['prefix_source'])->toBe('env:SHOP_PREFIX')
-        ->and($graph->node('route:GET:/{?}/status')->meta['prefix_source'])->toBe('config:app.api_prefix')
+        ->and($graph->node('route:GET:/{locale}/{env(SHOP_PREFIX)}/cart')->meta['prefix_source'])->toBe('env:SHOP_PREFIX')
+        ->and($graph->node('route:GET:/{config(app.api_prefix)}/status')->meta['prefix_source'])->toBe('config:app.api_prefix')
         ->and($graph->node('route:GET:/{?}/ping')->meta['uri_unreadable'])->toBeTrue()
         ->and($graph->node('route:GET:/login')->meta)->not->toHaveKeys(['uri_unreadable', 'prefix_source']);
 });
@@ -107,27 +110,92 @@ it('never puts a route with an unreadable prefix at a bare URI', function () {
 });
 
 it('lists exactly the routes of the fixture', function () {
-    expect(routeIds(scanUnreadable()))->toBe([
+    $expected = [
+        'route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-offers',
+        'route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-settings',
         'route:GET:/a/{?}/tail',
+        'route:GET:/home',
         'route:GET:/login',
+        'route:GET:/nulls',
+        'route:GET:/nulls-array',
+        'route:GET:/{?}',
         'route:GET:/{?}/chained',
-        'route:GET:/{?}/invoices',
+        'route:GET:/{?}/ctl',
+        'route:GET:/{config(app.api_prefix)}/invoices',
         'route:GET:/{?}/offers',
         'route:GET:/{?}/ping',
-        'route:GET:/{?}/status',
+        'route:GET:/{?}/shared',
+        'route:GET:/{config(app.api_prefix)}/status',
         'route:GET:/{?}/tail',
         'route:GET:/{?}/v2/plans',
-        'route:GET:/{locale}/{?}/cart',
+        'route:GET:/{?}/vendor-thing',
+        'route:GET:/{config(account.prefix)}/settings',
+        'route:GET:/{config(admin.prefix)}/settings',
+        'route:GET:/{locale}/{env(SHOP_PREFIX)}/cart',
         'route:GET:?/audit',
         'route:GET:config(app.admin_domain)/users',
+        'route:GET:env(FIRST_DOMAIN)/panel',
         'route:GET:env(REPORTS_DOMAIN)/login',
         'route:GET:env(REPORTS_DOMAIN)/outer',
         'route:GET:env(REPORTS_DOMAIN)/reports',
         'route:GET:env(REPORTS_DOMAIN)/summary',
         'route:GET:env(REPORTS_DOMAIN)/{?}/mixed',
+        'route:GET:env(SECOND_DOMAIN)/panel',
         'route:GET:shop.example.test/inner',
         'route:GET:{tenant}.example.test/dashboard',
+    ];
+    sort($expected, SORT_STRING);
+
+    expect(routeIds(scanUnreadable()))->toBe($expected);
+});
+
+it('keeps routes with the same tail and different prefix or domain sources apart, and resolves each by name', function () {
+    $result = Scanner::staticOnly()->scan(UNREADABLE_FIXTURE);
+    $graph = $result->graph;
+
+    expect($graph->node('route:GET:/{config(admin.prefix)}/settings')->meta['name'])->toBe('admin.settings')
+        ->and($graph->node('route:GET:/{config(account.prefix)}/settings')->meta['name'])->toBe('account.settings')
+        ->and($graph->node('route:GET:env(FIRST_DOMAIN)/panel')->meta['name'])->toBe('first.panel')
+        ->and($graph->node('route:GET:env(SECOND_DOMAIN)/panel')->meta['name'])->toBe('second.panel');
+
+    $targets = [];
+    foreach ($graph->edges() as $edge) {
+        if ($edge->type->value === 'navigates_to' && str_starts_with($edge->from, 'ui_element:links:') && ($edge->meta['resolved_by'] ?? null) === 'name') {
+            $targets[] = $edge->to;
+        }
+    }
+    sort($targets);
+
+    expect($targets)->toBe([
+        'route:GET:/{?}/offers',
+        'route:GET:/{config(account.prefix)}/settings',
+        'route:GET:/{config(admin.prefix)}/settings',
+        'route:GET:env(FIRST_DOMAIN)/panel',
+        'route:GET:env(SECOND_DOMAIN)/panel',
     ]);
+});
+
+it('keeps ids with a source in the segment intact through the JSON file, the doctor, impact and the viewer label', function () {
+    $result = Scanner::staticOnly()->scan(UNREADABLE_FIXTURE);
+    $json = (new JsonWriter)->encode($result->graph, $result->metadata);
+    $graph = Graph::fromArray(json_decode($json, true, flags: JSON_THROW_ON_ERROR));
+
+    foreach (['route:GET:/{config(admin.prefix)}/settings', 'route:GET:env(FIRST_DOMAIN)/panel', 'route:GET:/{locale}/{env(SHOP_PREFIX)}/cart'] as $id) {
+        $node = $graph->node($id);
+        expect($node)->not->toBeNull();
+
+        $found = (new TargetResolver)->resolve($id, $graph, UNREADABLE_FIXTURE);
+        expect($found)->toBe([['id' => $id, 'method' => null]]);
+    }
+
+    $admin = $graph->node('route:GET:/{config(admin.prefix)}/settings');
+    expect(Routes::describe($admin))->toBe('GET /{config(admin.prefix)}/settings (admin.settings)')
+        ->and($admin->label)->toBe('GET /{config(admin.prefix)}/settings')
+        ->and($admin->label)->toBe('GET '.$admin->meta['uri']);
+
+    // An edge id is `from|type|to`: nothing in the segment may look like those separators.
+    $edge = collect($graph->edges())->first(fn ($e) => $e->to === $admin->id);
+    expect($edge)->not->toBeNull()->and($edge->id())->toContain('|navigates_to|'.$admin->id);
 });
 
 it('does not match a link to such a route by its URI, but still by its name', function () {
@@ -146,6 +214,48 @@ it('does not match a link to such a route by its URI, but still by its name', fu
 
     $byName = collect($graph->edges())->first(fn ($e) => $e->type->value === 'navigates_to' && $e->to === 'route:GET:/{?}/offers');
     expect($byName)->not->toBeNull()->and($byName->from)->toStartWith('ui_element:links:');
+});
+
+it('reads domain(null) and prefix(null) as absent, not as unreadable', function () {
+    $graph = scanUnreadable();
+
+    foreach (['route:GET:/nulls', 'route:GET:/nulls-array'] as $id) {
+        expect($graph->node($id))->not->toBeNull()
+            ->and($graph->node($id)->meta)->not->toHaveKeys(['domain', 'domain_source', 'prefix_source', 'uri_unreadable']);
+    }
+});
+
+/** @return array<string, list<array{to: string, confidence: string}>> edges of type navigates_to by source id */
+function unreadableNavigation(): array
+{
+    $graph = Scanner::staticOnly()->scan(UNREADABLE_FIXTURE)->graph;
+    $edges = [];
+    foreach ($graph->edges() as $edge) {
+        if ($edge->type->value === 'navigates_to') {
+            $edges[$edge->from][] = ['to' => $edge->to, 'confidence' => $edge->confidence->value];
+        }
+    }
+
+    return $edges;
+}
+
+it('does not reach an unreadable-prefix route from an Inertia link, literal or pattern', function () {
+    $edges = unreadableNavigation();
+
+    // `<Link href="/fr/offers">`: a literal path nothing serves.
+    expect($edges['ui_element:inertia::Home:link:GET:/fr/offers'])->toBe([['to' => 'route:?:/fr/offers', 'confidence' => 'inferred']])
+        // `` :href="`/${locale}/offers`" `` is the pattern `/{}/offers`; the route's `{?}` would fit it as a parameter.
+        ->and($edges)->not->toHaveKey('ui_element:inertia::Home:link:GET:/{}/offers');
+});
+
+it('does not reach an unreadable-prefix route from a redirect', function () {
+    $edges = unreadableNavigation();
+
+    expect($edges['route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-offers'])->toBe([['to' => 'route:?:/fr/offers', 'confidence' => 'inferred']]);
+
+    // A destination that spells the unreadable segment is the same text as the route's URI, and still no match.
+    expect($edges['route:DELETE|GET|OPTIONS|PATCH|POST|PUT:/old-settings'])
+        ->toBe([['to' => 'route:?:/{config(admin.prefix)}/settings', 'confidence' => 'inferred']]);
 });
 
 it('reads the route layer of the multi-domain fixture as EXPECTED.md says, apart from what then: adds', function () {
