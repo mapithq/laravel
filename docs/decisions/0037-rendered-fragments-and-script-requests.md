@@ -58,6 +58,12 @@ strip step, a name that already has the prefix keeps it once. When the strip ste
 (`...:POST:panel.orders.update`), as it would for a literal `route('panel.orders.update')`. A node or an edge that does not call a wrapper keeps its id. `schema_version`
 stays 1.
 
+## Decisions of the owner (2026-12-14)
+
+- `env('KEY', '<literal>')` is a prefix source like `config('key', '<literal>')`; the edges stay `inferred`.
+- A `ui_element` id carries the route name a wrapper builds, as for a literal `route()`. An element that calls no wrapper keeps its id.
+- A wrapper name that no route has stays an `inferred` `route:?:` placeholder.
+
 ## Consequences
 
 - Where a wrapper is read, the controller reaches its page and the button reaches its route, so Trace shows route, services and models for these pages.
