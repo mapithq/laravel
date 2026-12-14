@@ -122,7 +122,7 @@ Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
 | Class | Role |
 |---|---|
 | `Extractors\RouteExtractor` | Picks the source (booted router when given a `RuntimeRouteReader`, else static; falls back to static on any error) and writes the graph. `RouteExtractor::forApplication($app)` builds the runtime variant. |
-| `Routes\StaticRouteReader` | AST fallback: `withRouting()` entry files, `Route::` chains, groups, `resource` / `resources` / `singleton`, `view`, `redirect`, `require`d route files. Skips what it cannot read. A domain or prefix that is not a literal is kept (`env(KEY)`, `config(key)`, `?`; the segment `{?}`), never dropped (ADR 0034). |
+| `Routes\StaticRouteReader` | AST fallback: `withRouting()` entry files, `Route::` chains, groups, `resource` / `resources` / `singleton`, `view`, `redirect`, `require`d route files. Skips what it cannot read. A domain or prefix that is not a literal is kept (`env(KEY)`, `config(key)`, `?`; the segment `{config(key)}`, `{env(KEY)}` or `{?}`), never dropped (ADR 0034). |
 | `Routes\RuntimeRouteReader` | Reads `Router::getRoutes()` plus Reflection for action locations; keeps vendor routes with `meta.vendor` / `meta.package`; takes definition lines from the static match (by id, else by a unique match on methods, name, domain and URI, which also gives it the static spelling of an `env()` domain or an unreadable prefix). |
 | `Routes\ClassLocator` | FQCN and method to declaring file and line via the app's PSR-4 map, following `extends`. |
 | `RouteDefinition`, `RouteAction`, `MiddlewareUse` | Plain values shared by both readers. A class-only action that is a Livewire component is a `component` action: the route renders its page (ADR 0023). |

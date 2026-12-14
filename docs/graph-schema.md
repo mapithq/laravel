@@ -249,11 +249,15 @@ the changes that follow the ADR add them one by one.
 A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
 `config(key)`, else `?` (`route:GET:env(REPORTS_DOMAIN)/reports`), in static and in runtime mode.
 
-A group prefix that is not a literal is never dropped: its place in the URI is the segment `{?}`
-(`route:GET:/{?}/offers`, `route:GET:/{locale}/{?}/cart`). One `{?}` stands for any number of segments,
-none included. The same id is used in runtime mode when the static reader found the route, so it does not
-depend on the machine. Two routes that differ only in an unreadable prefix share one id. In runtime mode a
-route the static reader could not read keeps the URI the router reports.
+A group prefix that is not a literal is never dropped: its place in the URI is a segment that says where
+it came from. `config('key')` gives `{config(key)}`, `env('KEY')` gives `{env(KEY)}` (a plain call with a
+literal key), and any other expression gives `{?}`:
+`route:GET:/{config(admin.prefix)}/settings`, `route:GET:/{locale}/{env(SHOP_PREFIX)}/cart`,
+`route:GET:/{?}/offers`. Such a segment stands for any number of segments, none included, and has
+parentheses or a `?`, so it is never a route parameter. The same id is used in runtime mode when the static
+reader found the route, so it does not depend on the machine. Two routes with the same tail and the same
+source (or two `{?}`) share one id; the graph then keeps the `name` and other meta of only one of them. In
+runtime mode a route the static reader could not read keeps the URI the router reports.
 
 | Where | Meta |
 |---|---|

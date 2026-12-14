@@ -62,6 +62,14 @@ S under a day, M a few days, L a week or more.
 | U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
 | U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
 
+## Routes
+
+| # | Issue | Example | Target |
+|---|---|---|---|
+| R1 | Routes whose group prefix is an expression Mapit cannot name share one id when their tail is the same, so the graph holds one node and keeps one name (ADR 0034). Different `config()` or `env()` keys stay apart. | `prefix(a())->get('/x')->name('a.x')` and `prefix(b())->get('/x')->name('b.x')` are both `route:GET:/{?}/x`; `prefix(config('a.prefix'))` and `prefix(config('b.prefix'))` are not | v0.2 |
+| R2 | Two non-literal domains that are expressions are both written `?`, so their routes with the same URI share one id. `env('A')` and `env('B')` stay apart. | `domain($a)->get('/x')` and `domain($b)->get('/x')` are both `route:GET:?/x` | v0.2 |
+| R3 | A route under an unreadable prefix is matched to a link only by its route name, never by its URI. | `<a href="/fr/offers">` does not reach `route:GET:/{?}/offers` | v0.2 |
+
 ## Permissions
 
 | # | Issue | Example | Target |

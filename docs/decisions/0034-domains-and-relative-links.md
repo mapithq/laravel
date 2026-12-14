@@ -80,22 +80,35 @@ redirect's base is its own route.
 ## Routes whose prefix cannot be read
 
 A group prefix that is not a literal (`prefix(Locale::prefix())`, a constant, `env()`, `config()`,
-`withRouting(apiPrefix: ...)`) is never dropped. Its place in the URI is the segment `{?}`:
-`route:GET:/{?}/offers`. One `{?}` stands for any number of segments, none included, because a locale
-package may return an empty string.
+`withRouting(apiPrefix: ...)`) is never dropped. Its place in the URI is a segment that says where it came
+from, chosen by the owner on 2026-12-14 so that two prefixes that differ do not collapse into one id:
+- `config('key')` gives `{config(key)}`, `env('KEY')` gives `{env(KEY)}`: a plain call with a literal key.
+  `route:GET:/{config(admin.prefix)}/settings` and `route:GET:/{config(account.prefix)}/settings` are two
+  nodes. The same source is on every machine, and the value is never read.
+- Any other expression (a function call, a constant, a variable) gives `{?}`: `route:GET:/{?}/offers`.
+- The segment stands for any number of segments, none included, because a locale package may return an
+  empty string. It has parentheses or a `?`, so it is never a route parameter (`{locale}`).
+
+Then:
 - The route has `meta.uri_unreadable` and `meta.prefix_source` (`env:<KEY>`, `config:<key>` or
   `expression`). It is left out of matching a link by URI, so a link can never reach it by a path it does
-  not have, and it is never at a bare URI. It is still matched by its name.
+  not have, and it is never at a bare URI. A link by route name still reaches it.
 - The id is the same on every machine. In runtime mode, when the static reader found the route, the id and
-  the URI are the static ones (`/{?}/offers`), not the booted `fr/offers`, which depends on the locale of
-  the machine. A route the static reader could not read keeps the URI the router reports.
-- The runtime match is by id first. When the id misses (an `env()` domain, an unreadable prefix), the
-  static route with the same methods and name, a domain that fits (a non-literal domain fits any booted
-  value, an empty one included) and a URI that fits (`{?}` matches any segments) is the match, if exactly
-  one id fits. Otherwise the booted route stays as the router reports it.
-- Two routes that differ only in an unreadable prefix share one id (`prefix(a())->get('/x')` and
-  `prefix(b())->get('/x')`), and so do two different non-literal domains written `?`. The graph shows one
-  node for them. This is the cost of an id that does not depend on the machine.
+  the URI are the static ones (`/{config(admin.prefix)}/settings`), not the booted `admin/settings`, which
+  depends on the machine. A route the static reader could not read keeps the URI the router reports.
+- The runtime match is by id first, refused when both routes are named and the names differ. When the id
+  misses (an `env()` domain, an unreadable prefix), the static route with the same methods, name and
+  action, a domain that fits (a non-literal domain fits any booted value, an empty one included) and a URI
+  that fits (an unreadable segment matches any segments) is the match, if exactly one id fits. The action
+  must agree: the same controller method, the same closure file and line, or the same view, page or
+  destination. A route under an unreadable prefix must also be named. If two booted routes fit the same
+  static route (`/fr/x` and `/en/x` from one loop), neither gets it. Otherwise the booted route stays as the
+  router reports it.
+- **Name loss.** Two routes with the same tail and the same source share one id, and so do two
+  expressions (`prefix(a())->get('/x')->name('a.x')` and `prefix(b())->get('/x')->name('b.x')`: both
+  `route:GET:/{?}/x`; a non-literal domain that is an expression is `?` the same way). The graph holds one
+  node, and when nodes with one id merge, only one name survives (the other name no longer resolves). This
+  applies to the same source or to `{?}` only; different `config()` or `env()` keys stay apart.
 
 ## Consequences
 
