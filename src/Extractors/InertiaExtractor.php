@@ -278,7 +278,7 @@ final class InertiaExtractor implements Extractor
     {
         $routes = [];
         foreach ($graph->nodes() as $node) {
-            if ($node->type === NodeType::Route && ! str_starts_with($node->id, 'route:?:') && isset($node->meta['uri']) && ! isset($node->meta['domain'])) {
+            if ($node->type === NodeType::Route && ! str_starts_with($node->id, 'route:?:') && isset($node->meta['uri']) && ! isset($node->meta['domain']) && ! isset($node->meta['uri_unreadable'])) {
                 $routes[] = ['id' => $node->id, 'uri' => (string) $node->meta['uri'], 'methods' => array_values($node->meta['methods'] ?? [])];
             }
         }

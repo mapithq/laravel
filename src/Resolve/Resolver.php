@@ -129,7 +129,7 @@ final class Resolver
             if (isset($node->meta['name'])) {
                 $names[$node->meta['name']][] = $node->id;
             }
-            if (isset($node->meta['uri']) && ! isset($node->meta['domain'])) {
+            if (isset($node->meta['uri']) && ! isset($node->meta['domain']) && ! isset($node->meta['uri_unreadable'])) {
                 foreach ($node->meta['methods'] ?? [] as $method) {
                     $uris["{$method} {$node->meta['uri']}"][] = $node->id;
                 }

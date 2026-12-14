@@ -74,7 +74,7 @@ final class RouteExtractor implements Extractor
             if ($definition->action->isRedirect()) {
                 $redirects[] = [$definition, $evidence];
             }
-            if ($definition->domain === null && in_array('GET', $definition->methods, true)) {
+            if ($definition->domain === null && ! $definition->uriUnreadable && in_array('GET', $definition->methods, true)) {
                 $byUri[$definition->uri][] = $definition->id();
             }
         }
@@ -111,6 +111,10 @@ final class RouteExtractor implements Extractor
             'uri' => $route->uri,
             'name' => $route->name,
             'domain' => $route->domain,
+            'domain_source' => $route->domain === null ? null : $route->domainSource,
+            'domain_params' => $route->domainParams(),
+            'prefix_source' => $route->prefixSource,
+            'uri_unreadable' => $route->uriUnreadable ? true : null,
             'view' => $action->isView() ? $action->target : null,
             'inertia' => $action->isInertia() ? $action->target : null,
             'redirect' => $action->isRedirect() ? $action->target : null,
