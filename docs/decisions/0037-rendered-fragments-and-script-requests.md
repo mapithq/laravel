@@ -62,14 +62,18 @@ stays 1.
 
 - `env('KEY', '<literal>')` is a prefix source like `config('key', '<literal>')`; the edges stay `inferred`.
 - A `ui_element` id carries the route name a wrapper builds, as for a literal `route()`. An element that calls no wrapper keeps its id.
-- A wrapper name that no route has stays an `inferred` `route:?:` placeholder.
+- A wrapper name that no route has stays an `inferred` `route:?:` placeholder. The placeholder tells two cases apart:
+  a name that was computed but no route was read (`reason: computed_no_route`, in the placeholder's meta and in
+  `metadata.unresolved[].target`), and a call whose name could not be computed (`meta.target_reason` and `meta.target_via` of the
+  element: `non_literal_argument`, `no_argument`, `prefix_unreadable`, `strip_leaves_space`). A function whose shape is a wrapper
+  but whose prefix is not readable (a call, a property) is therefore known as a wrapper that gives no name; any other function is not.
 
 ## Consequences
 
 - Where a wrapper is read, the controller reaches its page and the button reaches its route, so Trace shows route, services and models for these pages.
 - The prefix of a route wrapper is a reading of the code, not a fact, hence `inferred`; a wrong guess shows as an unresolved placeholder, not as a wrong link.
 - A name no route has stays a `route:?:` placeholder (`inferred`) and is listed in `metadata.unresolved`. On the app measured for this
-  decision, in static mode, the routes of its admin area were not in the graph (they are registered only behind a request check), so
+  decision, in static mode, the routes of one area of the app were not in the graph (they are registered only behind a request check), so
   every wrapper link stayed a placeholder: the link gets its target as soon as those routes are read (plan open question 1).
 - Cost: `composer.json` and the autoloaded files are parsed once per extractor that walks controllers or Blade.
 

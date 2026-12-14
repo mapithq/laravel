@@ -119,6 +119,15 @@ for a wrapper that is one `return view('<literal>' . $name, ...)`, else `inferre
 `meta.via: helper:<function>` (and `meta.ternary: true` inside a ternary), `inferred`, and `meta.params` from the argument the function
 hands to `route()`. The `ui_element` id has that name as its target. `mapit:doctor` does not report `broken_link` for such an edge.
 
+Two cases are told apart when a wrapper link has no route (ADR 0037):
+
+| Case | Where | What |
+|---|---|---|
+| The name was computed, no route with that name was read | the `route:?:<name>` placeholder node (`meta.reason`) and `metadata.unresolved[].target.reason` | `computed_no_route`. Absent when no app wrapper built the name. |
+| The name could not be computed | `meta.target_via` (`helper:<function>`) and `meta.target_reason` of the `ui_element`, which has a dynamic target and no edge | `non_literal_argument` (a variable or a built string), `no_argument`, `prefix_unreadable` (the function has the shape of a wrapper but something before the name is not a literal), `strip_leaves_space` (the name already has the prefix and the wrapper's strip step would leave a space in it) |
+
+A function that is not a wrapper gives neither (the call is a dynamic target, as before).
+
 **Blade `ui_element` label meta (ADR 0035):** when the whole visible text of an element is one translation
 call (`__`, `trans`, `trans_choice`, `Lang::get`, `Lang::choice`, `@lang`, `@choice`) with a string
 literal key, the label is the text Laravel would print for the key and the key moves to `meta.label_key`. The text is looked up where
@@ -289,7 +298,7 @@ runtime mode a route the static reader could not read keeps the URI the router r
 | `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
 | `navigates_to` / `submits_to` edge from a `ui_element` | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
-| `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method` |
+| `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method`; `reason` (`computed_no_route`) for a name an app wrapper built |
 
 A route that `withRouting(then:)`, `withRouting(using:)` or a `RouteServiceProvider` registers is a `route`
 node like any other. Its `file` and `line` are where the route is written: a route file, or `bootstrap/app.php`
