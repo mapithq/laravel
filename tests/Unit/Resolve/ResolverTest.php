@@ -217,3 +217,27 @@ it('says which view is missing', function () {
 
     expect($target)->toBe(['by' => 'view', 'value' => 'nope.page']);
 });
+
+it('does not link a placeholder to a route whose prefix could not be read, even when the text is the same', function () {
+    $graph = redirectTo(
+        graphWithAction()->addNode(routeNode('route:GET:/{?}/offers', ['uri' => '/{?}/offers', 'uri_unreadable' => true])),
+        'route:?:/{?}/offers',
+        ['uri' => '/{?}/offers'],
+    );
+
+    [$edge] = resolveGraph($graph)->graph->edges();
+
+    expect($edge->to)->toBe('route:?:/{?}/offers');
+});
+
+it('still links the same placeholder when the route has a readable URI', function () {
+    $graph = redirectTo(
+        graphWithAction()->addNode(routeNode('route:GET:/{?}/offers', ['uri' => '/{?}/offers'])),
+        'route:?:/{?}/offers',
+        ['uri' => '/{?}/offers'],
+    );
+
+    [$edge] = resolveGraph($graph)->graph->edges();
+
+    expect($edge->to)->toBe('route:GET:/{?}/offers');
+});
