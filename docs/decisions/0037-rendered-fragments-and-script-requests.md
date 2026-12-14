@@ -62,6 +62,9 @@ stays 1.
 
 - Where a wrapper is read, the controller reaches its page and the button reaches its route, so Trace shows route, services and models for these pages.
 - The prefix of a route wrapper is a reading of the code, not a fact, hence `inferred`; a wrong guess shows as an unresolved placeholder, not as a wrong link.
+- A name no route has stays a `route:?:` placeholder (`inferred`) and is listed in `metadata.unresolved`. On the app measured for this
+  decision, in static mode, the routes of its admin area were not in the graph (they are registered only behind a request check), so
+  every wrapper link stayed a placeholder: the link gets its target as soon as those routes are read (plan open question 1).
 - Cost: `composer.json` and the autoloaded files are parsed once per extractor that walks controllers or Blade.
 
 ## Not done
