@@ -21,6 +21,7 @@ that is one `return view('<literal>' . $name, ...)` (or `return view($name)`), w
 | `shopSpacedRoute` | the same, but the strip leaves a space (`str_replace('panel.', ' ', ...)`) | route wrapper; a name that already has the prefix cannot be told |
 | `shopPlainRoute` | `return route('panel.' . $name, $params)` | route wrapper |
 | `shopRouteIf` | a condition before `route(...)` | not a wrapper |
+| `shopUserRoute` | `route(auth()->user()->panel . '.' . $name, $params)` | route wrapper whose prefix cannot be read: no name |
 
 ### `renders`
 
@@ -65,3 +66,18 @@ Line 13 names no route; the wrapper would give an empty link, so it is not a `br
 | id | confidence | via | evidence |
 |---|---|---|---|
 | `ui_element:panel.orders.index:button:POST:panel.orders.update\|submits_to\|route:PUT:/panel/orders/{order}` | inferred | helper:shopRoute | `resources/views/panel/orders/index.blade.php:2` |
+
+### Why a link has no target, or no route
+
+A link that calls a wrapper but gets no name has `meta.target_via: helper:<function>` and `meta.target_reason`. A name that was
+computed but that no route has gives a placeholder, and its `metadata.unresolved[].target.reason` is `computed_no_route`.
+
+| line | call | `target_reason` |
+|---|---|---|
+| 7 | `shopSpacedRoute('panel.orders.row', ...)`: the strip leaves a space | strip_leaves_space |
+| 9 | `shopRoute($name)` | non_literal_argument |
+| 10 | `shopRouteIf(...)`: not a wrapper | (none) |
+| 15 | `shopUserRoute('orders.show', ...)` | prefix_unreadable |
+| 16 | `shopRoute()` | no_argument |
+
+Line 13, `shopRoute('orders.missing')`, is a computed name no route has: `route:?:panel.orders.missing`, `reason: computed_no_route`.

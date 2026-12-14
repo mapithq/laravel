@@ -85,3 +85,9 @@ function shopRouteIf($name, $when = true)
 
     return route('panel.'.$name);
 }
+
+/** A wrapper whose prefix is read from the user at run time: the shape is a wrapper, the name cannot be told. */
+function shopUserRoute($name, $params = [])
+{
+    return route(auth()->user()->panel.'.'.$name, $params);
+}

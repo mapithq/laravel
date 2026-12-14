@@ -15,7 +15,7 @@ final readonly class UnresolvedReference
 
     /**
      * @param  list<Evidence>  $evidence
-     * @param  array{by: string, value: string, method?: string}|null  $target  what was looked for: a route `name`, `uri` or `action`, or a `view`
+     * @param  array{by: string, value: string, method?: string, reason?: string}|null  $target  what was looked for: a route `name`, `uri` or `action`, or a `view`; `reason` when an app wrapper built the name
      */
     public function __construct(
         public string $kind,

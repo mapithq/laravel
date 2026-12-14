@@ -75,20 +75,23 @@ final class NameWrapperReader
 
         $last = array_pop($parts);
         $prefix = '';
+        $unreadable = false;
         foreach ($parts as $part) {
-            if ($part[0] !== 'lit') {
+            if ($part[0] === 'lit') {
+                $prefix .= $part['value'];
+            } elseif ($part[0] === 'unknown') {
+                $unreadable = true;
+            } else {
                 return null;
             }
-            $prefix .= $part['value'];
         }
         if ($last === null || ! in_array($last[0], ['param', 'strip'], true)) {
             return null;
         }
         // Stripped and added back must be the same prefix, or the result is not `<prefix>.<name>`.
-        if ($last[0] === 'strip' && ($last['prefix'] === '' || $last['prefix'] !== $prefix)) {
+        if ($last[0] === 'strip' && ! $unreadable && ($last['prefix'] === '' || $last['prefix'] !== $prefix)) {
             return null;
         }
-
         $paramsIndex = null;
         if ($sink === 'route' && ($args[1] ?? null) instanceof Expr\Variable && is_string($args[1]->name)) {
             $index = array_search($args[1]->name, $names, true);
@@ -100,26 +103,24 @@ final class NameWrapperReader
             $last[0] === 'strip' ? $last['prefix'] : null, $last[0] === 'strip' ? $last['replace'] : null,
             $guard !== null,
             $sink === 'view' && $stmts === [] && $guard === null && $last[0] === 'param' && $reader->direct($args[0]),
-            $paramsIndex, $declaration['file'], $function->getStartLine(),
+            $paramsIndex, $declaration['file'], $function->getStartLine(), $unreadable,
         );
     }
 
     /**
-     * @return list<array<string, mixed>>|null atoms: `['lit', 'value' => s]`, `['param']`, `['strip', 'prefix' => P, 'replace' => R]`
+     * @return list<array<string, mixed>> atoms: `['lit', 'value' => s]`, `['param']`, `['strip', 'prefix' => P, 'replace' => R]`,
+     *                                    `['unknown']` for anything that is not read (a call, a property, another variable)
      */
-    private function parts(Expr $expr): ?array
+    private function parts(Expr $expr): array
     {
         if ($expr instanceof String_) {
             return [['lit', 'value' => $expr->value]];
         }
         if ($expr instanceof Expr\Variable) {
-            return is_string($expr->name) ? ($this->env[$expr->name] ?? null) : null;
+            return (is_string($expr->name) ? ($this->env[$expr->name] ?? null) : null) ?? [['unknown']];
         }
         if ($expr instanceof Expr\BinaryOp\Concat) {
-            $left = $this->parts($expr->left);
-            $right = $this->parts($expr->right);
-
-            return $left === null || $right === null ? null : $this->merge([...$left, ...$right]);
+            return $this->merge([...$this->parts($expr->left), ...$this->parts($expr->right)]);
         }
         if ($expr instanceof Expr\FuncCall && $expr->name instanceof Name) {
             $args = self::arguments($expr->getArgs());
@@ -129,13 +130,13 @@ final class NameWrapperReader
             }
             $default = AppFunctions::literalOrDefault($expr);
 
-            return $default === null ? null : [['lit', 'value' => $default]];
+            return $default === null ? [['unknown']] : [['lit', 'value' => $default]];
         }
         if ($expr instanceof Expr\Ternary && $expr->if !== null) {
-            return $this->strip($expr);
+            return $this->strip($expr) ?? [['unknown']];
         }
 
-        return null;
+        return [['unknown']];
     }
 
     /** `Str::startsWith($p, P) ? str_replace(P, R, $p) : $p` where `$p` is still the parameter. */
@@ -170,8 +171,8 @@ final class NameWrapperReader
     private function literal(Expr $expr): ?string
     {
         $string = '';
-        foreach ($this->parts($expr) ?? [null] as $part) {
-            if (($part[0] ?? null) !== 'lit') {
+        foreach ($this->parts($expr) as $part) {
+            if ($part[0] !== 'lit') {
                 return null;
             }
             $string .= $part['value'];

@@ -12,3 +12,5 @@
 <a href="{{ $order->open ? shopRoute('orders.guard', $order) : shopRoute('orders.index') }}">Either</a>
 <a href="{{ shopRoute('orders.missing') }}">Missing</a>
 <a href="{{ route('panel.orders.index') }}">Direct</a>
+<a href="{{ shopUserRoute('orders.show', $order) }}">User prefix</a>
+<a href="{{ shopRoute() }}">No name</a>

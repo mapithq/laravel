@@ -46,6 +46,25 @@ it('keeps a call it cannot read as a dynamic target', function (string $value) {
     'an empty name' => ["{{ shopRoute('') }}"],
 ]);
 
+it('says why a call it cannot read has no name', function (string $value, string $reason) {
+    $target = helperTargets()->parse($value);
+
+    expect($target->kind)->toBe(Target::DYNAMIC)->and($target->reason)->toBe($reason)->and($target->via)->toStartWith('helper:shop');
+})->with([
+    'a variable' => ['{{ shopRoute($name) }}', 'non_literal_argument'],
+    'a built string' => ["{{ shopRoute('orders.'.\$a) }}", 'non_literal_argument'],
+    'no argument' => ['{{ shopRoute() }}', 'no_argument'],
+    'an empty string' => ["{{ shopRoute('') }}", 'no_argument'],
+    'a prefix read at run time' => ["{{ shopUserRoute('orders.show') }}", 'prefix_unreadable'],
+    'a strip that leaves a space' => ["{{ shopSpacedRoute('panel.orders.show') }}", 'strip_leaves_space'],
+]);
+
+it('gives a function that is not a wrapper no reason', function () {
+    $target = helperTargets()->parse("{{ shopRouteIf('orders.show') }}");
+
+    expect($target->reason)->toBeNull()->and($target->via)->toBeNull();
+});
+
 it('reads both branches of a ternary of wrapper calls', function () {
     $target = helperTargets()->parse("{{ \$a ? shopRoute('orders.show', \$a) : shopRoute('orders.index') }}");
 

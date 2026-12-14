@@ -247,7 +247,9 @@ final class Resolver
             default => null,
         };
 
-        return $by === null ? null : array_filter(['by' => $by[0], 'value' => (string) $by[1], 'method' => $node->meta['method'] ?? null]);
+        return $by === null ? null : array_filter([
+            'by' => $by[0], 'value' => (string) $by[1], 'method' => $node->meta['method'] ?? null, 'reason' => $node->meta['reason'] ?? null,
+        ]);
     }
 
     /** View names: `a/b` is `a.b`; an app view is located in `resources/views`. */

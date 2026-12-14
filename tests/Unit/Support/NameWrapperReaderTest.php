@@ -73,8 +73,12 @@ it('reads an env default like a config default, in the wrapper or in the prefix 
         ->and(wrapper($php, 'b')->name('x.y'))->toBe('panel.x.y');
 });
 
-it('does not read a prefix that is more than one literal', function (string $php) {
-    expect(wrapper($php, 'a'))->toBeNull();
+it('knows the shape of a wrapper whose prefix it cannot read, and builds no name from it', function (string $php) {
+    $w = wrapper($php, 'a');
+
+    expect($w)->not->toBeNull()
+        ->and($w->prefixUnreadable)->toBeTrue()->and($w->plain)->toBeFalse()
+        ->and($w->name('x.y'))->toBeNull();
 })->with([
     'a function with two statements' => ["function pfx() { \$p = 'panel'; return \$p; } function a(\$n) { return view(pfx().'.'.\$n); }"],
     'a function with a parameter' => ["function pfx(\$x) { return 'panel'; } function a(\$n) { return view(pfx().'.'.\$n); }"],

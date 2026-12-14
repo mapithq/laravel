@@ -91,3 +91,40 @@ it('has an EXPECTED.md whose file:line references point at real lines', function
         expect($lines[(int) $line - 1] ?? '')->not->toBe('', "{$ref} is not a line with code");
     }
 });
+
+it('says why a wrapper link has no target: the reason is on the element', function () {
+    $reasons = [];
+    foreach (scanAppHelpers()->nodes() as $node) {
+        if ($node->type->value === 'ui_element' && $node->meta['target_kind'] === 'dynamic') {
+            $reasons[$node->line] = [$node->meta['target_via'] ?? null, $node->meta['target_reason'] ?? null];
+        }
+    }
+
+    expect($reasons[7])->toBe(['helper:shopSpacedRoute', 'strip_leaves_space'])
+        ->and($reasons[9])->toBe(['helper:shopRoute', 'non_literal_argument'])
+        ->and($reasons[10])->toBe([null, null])
+        ->and($reasons[15])->toBe(['helper:shopUserRoute', 'prefix_unreadable'])
+        ->and($reasons[16])->toBe(['helper:shopRoute', 'no_argument']);
+
+    $resolved = scanAppHelpers()->node('ui_element:panel.orders.index:link:GET:panel.orders.show');
+    expect($resolved->meta)->not->toHaveKey('target_via')->not->toHaveKey('target_reason');
+});
+
+it('says in the unresolved entry that a wrapper computed the name but no route was read', function () {
+    $entries = [];
+    foreach (Scanner::staticOnly()->scan(APP_HELPERS_FIXTURE, 'app')->metadata['unresolved'] as $entry) {
+        $entries[$entry['id']] = $entry;
+    }
+
+    expect($entries['route:?:panel.orders.missing']['target'])->toBe(['by' => 'name', 'value' => 'panel.orders.missing', 'reason' => 'computed_no_route'])
+        ->and(scanAppHelpers()->node('route:?:panel.orders.missing')?->meta['reason'] ?? null)->toBe('computed_no_route');
+});
+
+it('does not give a reason to an unresolved name that no app wrapper built', function () {
+    $metadata = Scanner::staticOnly()->scan(__DIR__.'/../../Fixtures/apps/blade', 'app')->metadata;
+
+    expect($metadata['unresolved'])->not->toBe([]);
+    foreach ($metadata['unresolved'] as $entry) {
+        expect($entry['target'] ?? [])->not->toHaveKey('reason');
+    }
+});

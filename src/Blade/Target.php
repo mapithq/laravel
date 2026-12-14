@@ -23,5 +23,7 @@ final readonly class Target
         public ?string $via = null,
         /** The name is read through app code, so the edge is a reading, not a statement. */
         public bool $inferred = false,
+        /** Why a call of an app wrapper gave no name: `non_literal_argument`, `no_argument`, `prefix_unreadable` or `strip_leaves_space`. */
+        public ?string $reason = null,
     ) {}
 }

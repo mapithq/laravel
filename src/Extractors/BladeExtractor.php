@@ -222,6 +222,8 @@ final class BladeExtractor implements Extractor
             ...($element->label->meta ?? []),
             'page' => $view,
             'target_kind' => $element->target?->kind,
+            'target_via' => $element->target?->kind === Target::DYNAMIC ? $element->target->via : null,
+            'target_reason' => $element->target?->reason,
             'params' => $element->target?->params,
             'guards' => $element->guards,
             'access' => RoleDirectives::rules($element->guards),
@@ -281,6 +283,11 @@ final class BladeExtractor implements Extractor
                 ? ["route:?:{$value}", ['uri' => $value]]
                 : ["route:?:{$method}:{$value}", ['uri' => $value, 'method' => $method]],
         };
+
+        // The name was built by app code: if no route has it, the entry says the name was computed.
+        if ($target->via !== null) {
+            $meta['reason'] = 'computed_no_route';
+        }
 
         $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, $confidence, $evidence));
 

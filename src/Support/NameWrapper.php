@@ -27,12 +27,14 @@ final readonly class NameWrapper
         public ?int $paramsIndex,
         public string $file,
         public int $line,
+        /** The function has the shape of a wrapper, but something before the name (a call, a property) is not a literal. */
+        public bool $prefixUnreadable = false,
     ) {}
 
     /** The name the function builds for a literal argument; null when it cannot be told. */
     public function name(string $argument): ?string
     {
-        if ($argument === '') {
+        if ($argument === '' || $this->prefixUnreadable) {
             return null;
         }
         $value = $argument;
