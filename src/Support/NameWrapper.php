@@ -1,0 +1,47 @@
+<?php
+
+namespace Mapit\Support;
+
+/**
+ * An app function that builds a view name or a route name from its first parameter and
+ * hands it to `view()` or `route()`: `shopView('orders.index')` is `view('panel.orders.index')`.
+ * Read by `NameWrapperReader`; docs/decisions/0037.
+ */
+final readonly class NameWrapper
+{
+    public function __construct(
+        /** The function as declared. */
+        public string $function,
+        /** `view` or `route`: the Laravel function it ends in. */
+        public string $sink,
+        /** Written before the first parameter, `panel.` for `'panel.' . $name`; empty when none. */
+        public string $prefix,
+        /** `Str::startsWith($name, P) ? str_replace(P, R, $name) : $name`, before the prefix is added. */
+        public ?string $strips,
+        public ?string $replaces,
+        /** `Route::has($name) ? route($name) : ''`: the link is empty when the route is missing. */
+        public bool $guarded,
+        /** One `return view('<literal>' . $name, ...)` and nothing else: the one shape that is `certain`. */
+        public bool $plain,
+        /** The position of the parameter handed on as the route parameters, when the function has one. */
+        public ?int $paramsIndex,
+        public string $file,
+        public int $line,
+    ) {}
+
+    /** The name the function builds for a literal argument; null when it cannot be told. */
+    public function name(string $argument): ?string
+    {
+        if ($argument === '') {
+            return null;
+        }
+        $value = $argument;
+        if ($this->strips !== null && str_starts_with($value, $this->strips)) {
+            $value = str_replace($this->strips, (string) $this->replaces, $value);
+        }
+        $name = $this->prefix.$value;
+
+        // The strip step of a real app may leave a space (`str_replace('p.', ' ', ...)`): no name has one.
+        return $name === '' || preg_match('/\s/', $name) ? null : $name;
+    }
+}
