@@ -44,3 +44,20 @@ it('returns the errors and a partial AST for broken code instead of throwing', f
         ->and($parsed->errors)->not->toBeEmpty()
         ->and($parsed->stmts)->not->toBeEmpty();
 });
+
+// An app scanned on PHP 8.4 or 8.5 can use syntax that an old php-parser cannot lex. php-parser
+// below 5.2 throws a RangeException on `private(set)` under PHP 8.4; below 5.6 the same happens
+// for `|>` and `(void)` under PHP 8.5. That would abort the whole scan, so composer.json requires
+// a php-parser that knows the syntax of every PHP version Mapit supports.
+it('parses syntax from newer PHP versions without throwing', function (string $code) {
+    $parsed = PhpParserFactory::parse($code);
+
+    expect($parsed->hasErrors())->toBeFalse()
+        ->and($parsed->stmts)->not->toBeEmpty();
+})->with([
+    'property hooks (8.4)' => '<?php class A { public string $name { get => $this->name; set => strtoupper($value); } }',
+    'asymmetric visibility (8.4)' => '<?php class A { public private(set) int $count = 0; }',
+    'new without parentheses (8.4)' => '<?php $x = new A()->run();',
+    'pipe operator (8.5)' => '<?php $r = "a" |> strtoupper(...);',
+    'void cast (8.5)' => '<?php (void) f();',
+]);
