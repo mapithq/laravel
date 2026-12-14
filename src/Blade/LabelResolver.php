@@ -86,9 +86,12 @@ final class LabelResolver
             };
             $close = $this->closing($source, $open, $closer);
             $call = null;
-            if ($close !== null && ! ($opener === '{{' && $start > 0 && $source[$start - 1] === '@')) {
+            // `@{{ }}`, `@{!! !!}` and `@@lang(...)` are Blade's escapes: the text is printed as it is.
+            if ($close !== null && ! ($start > 0 && $source[$start - 1] === '@')) {
                 $code = substr($source, $open, $close - $open);
                 $call = isset($m[1]) ? $this->fromDirective($m[1][0], $code) : $this->fromCode($code);
+                // Only `{{ }}` escapes what it prints; the other forms print the translation's HTML.
+                $call = $opener === '{{' || $call === null ? $call : $this->unescaped($call);
             }
             if ($call === null) {
                 $out .= substr($source, $at, $open - $at);
@@ -105,7 +108,11 @@ final class LabelResolver
         return $out.substr($source, $at);
     }
 
-    /** Where `$terminator` ends the code that starts at `$from`, minding quotes and, for `)`, nesting. */
+    /**
+     * Where `$terminator` ends the code that starts at `$from`, minding quotes and, for `)`, nesting.
+     * An opener that is never closed reads to the end of the text, so a text of n characters with many such
+     * openers costs up to n squared steps; the text of one element is short, and a `{{` with no `}}` is not valid Blade.
+     */
     private function closing(string $source, int $from, string $terminator): ?int
     {
         $depth = 0;
@@ -141,6 +148,15 @@ final class LabelResolver
         return $this->parsed["@{$directive}({$arguments})"] ??= TranslationCall::fromDirective($directive, Expressions::arguments($arguments));
     }
 
+    /**
+     * @param  TranslationCall|list<TranslationCall>  $call
+     * @return TranslationCall|list<TranslationCall>
+     */
+    private function unescaped(TranslationCall|array $call): TranslationCall|array
+    {
+        return is_array($call) ? array_map(static fn (TranslationCall $c): TranslationCall => $c->unescaped(), $call) : $call->unescaped();
+    }
+
     /** @return TranslationCall|list<TranslationCall>|null one call, or the two calls of a ternary */
     private function fromCode(string $code): TranslationCall|array|null
     {
@@ -170,10 +186,14 @@ final class LabelResolver
             return new Label($call->key, $call->meta());
         }
 
-        return new Label(implode(' / ', array_map(static fn (TranslationCall $c): string => $c->key, $call)), [
+        $keys = array_map(static fn (TranslationCall $c): string => $c->key, $call);
+
+        // `label_call` is the first branch's.
+        return new Label(implode(' / ', $keys), array_filter([
             'label_call' => $call[0]->call,
+            'label_html' => $call[0]->html ?: null,
             'label_variants' => true,
-            'label_keys' => array_map(static fn (TranslationCall $c): string => $c->key, $call),
-        ]);
+            'label_keys' => $keys,
+        ]));
     }
 }

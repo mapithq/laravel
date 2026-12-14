@@ -26,7 +26,14 @@ final readonly class TranslationCall
         public array $params = [],
         public bool $plural = false,
         public ?int $count = null,
+        public bool $html = false,
     ) {}
+
+    /** The same call echoed without escaping (`{!! !!}`, `@lang`, `@choice`): its text is HTML. */
+    public function unescaped(): self
+    {
+        return new self($this->key, $this->call, $this->params, $this->plural, $this->count, true);
+    }
 
     /** The call an expression is, or null for anything else (a variable key, a concatenation, another function). */
     public static function fromExpr(Expr $expr): ?self
@@ -88,6 +95,7 @@ final readonly class TranslationCall
             'label_params' => $this->params,
             'label_plural' => $this->plural ?: null,
             'label_count' => $this->count,
+            'label_html' => $this->html ?: null,
         ], static fn ($v): bool => $v !== null && $v !== []);
     }
 }
