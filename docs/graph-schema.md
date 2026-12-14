@@ -113,17 +113,19 @@ when a `before()` method can bypass them.
 
 **Blade `ui_element` label meta (ADR 0035):** when the whole visible text of an element is one translation
 call (`__`, `trans`, `trans_choice`, `Lang::get`, `Lang::choice`, `@lang`, `@choice`) with a string
-literal key, the label is the text from the app's language files and the key moves to `meta.label_key`.
+literal key, the label is the text Laravel would print for the key and the key moves to `meta.label_key`. The text is looked up where
+Laravel looks: the app's `lang/` (or `resources/lang/`) files, then the framework's own `en` lines; a client's locale JSON is not used.
 All of these keys are additive and absent when they do not apply.
 
 | Key | Notes |
 |---|---|
 | `label_call` | The call as written: `__`, `trans`, `trans_choice`, `Lang::get`, `Lang::choice`, `@lang` or `@choice`. |
 | `label_key` | The key (a dotted key or a JSON key), written when the files give it text. For a ternary label, both keys joined by ` / `. |
-| `label_key_missing` | `true` when the key looks like a dotted key (`orders.nothing`) and no file has it. The label stays the key, which is what Laravel prints. A sentence with no JSON entry is its own text and is not flagged. |
+| `label_key_missing` | `true` when the key looks like a dotted key (`orders.nothing`) and no file Laravel reads has it. The label stays the key, which is what Laravel prints. A sentence with no JSON entry is its own text and is not flagged. |
 | `label_params` | The names of the replacements (`['name']`), never their values. `:placeholders` stay in the label as written. |
 | `label_plural`, `label_count` | `trans_choice` / `@choice` / `Lang::choice`: `label_plural: true`, and the literal count when the call has one (the form Laravel would pick is shown and `:count` is filled in; with no literal count the last form is shown with `:count` kept). |
-| `label_variants`, `label_keys` | `{{ $x ? __('a') : __('b') }}`: both texts joined by ` / `; `label_keys` lists the two keys. |
+| `label_html` | `true` for `{!! !!}`, `@lang` and `@choice`, which print the translation's HTML: the label is its text, tags removed and entities decoded. `{{ }}` escapes, so its label is the translation as written. |
+| `label_variants`, `label_keys` | `{{ $x ? __('a') : __('b') }}`: both texts joined by ` / `; `label_keys` lists the two keys, and `label_call` is the first branch's. |
 | `label_expr` | As before: the source of a label that is code (any other expression). |
 
 **`ui_element` and `includes` access:** `meta.access` lists the Spatie Blade
