@@ -4,6 +4,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Route;
 use Mapit\Extractors\RouteExtractor;
 use Mapit\Graph\Graph;
+use Mapit\Routes\RouteAction;
 use Mapit\Routes\RuntimeRouteReader;
 use Mapit\Support\ProjectFiles;
 use Mapit\Tests\Support\Runtime\RuntimeController;
@@ -97,6 +98,24 @@ it('does not match through an unreadable prefix when the booted route has no nam
         ->and($graph->node('route:GET:/{?}/ctl'))->toBeNull();
 });
 
+it('does not match a named closure at another file and line, and compares closures by both', function () {
+    // The static `/{?}/clos` is a closure in routes/web.php; this one has the same name and a fitting URI.
+    Route::get('/fr/clos', fn () => 'ok')->name('clos');
+
+    $graph = scanBooted();
+
+    expect($graph->node('route:GET:/fr/clos'))->not->toBeNull()
+        ->and($graph->node('route:GET:/{?}/clos'))->toBeNull();
+
+    $same = new ReflectionMethod(RuntimeRouteReader::class, 'sameAction');
+    $reader = new RuntimeRouteReader(app()->make('router'), __DIR__);
+    $at = fn (string $file, int $line) => RouteAction::closure($file, $line);
+
+    expect($same->invoke($reader, $at('routes/web.php', 10), $at('routes/web.php', 10)))->toBeTrue()
+        ->and($same->invoke($reader, $at('routes/web.php', 10), $at('routes/web.php', 11)))->toBeFalse()
+        ->and($same->invoke($reader, $at('routes/web.php', 10), $at('routes/api.php', 10)))->toBeFalse();
+});
+
 it('does not match through an unreadable prefix when the actions differ', function () {
     // Same name and a fitting URI, but a closure where the static route has a controller.
     Route::get('/fr/shared', fn () => 'ok')->name('shared');
@@ -174,4 +193,15 @@ it('matches each of two routes with the same tail to the static route of its own
         ->and($graph->node('route:GET:env(SECOND_DOMAIN)/panel')->line)->toBe(89)
         ->and($graph->node('route:GET:/admin/settings'))->toBeNull()
         ->and($graph->node('route:GET:first.example.test/panel'))->toBeNull();
+});
+
+it('finds the package of a vendor file on a Windows path', function () {
+    $vendorOf = new ReflectionMethod(RuntimeRouteReader::class, 'vendorOf');
+    $reader = new RuntimeRouteReader(app()->make('router'), __DIR__);
+
+    expect($vendorOf->invoke($reader, 'D:/a/app/vendor/laravel/framework/src/Illuminate/Routing/Controller.php'))->toBe(['package' => 'laravel/framework'])
+        ->and($vendorOf->invoke($reader, 'D:\\a\\app\\vendor\\laravel\\framework\\src\\Controller.php'))->toBe(['package' => 'laravel/framework'])
+        ->and($vendorOf->invoke($reader, 'C:/elsewhere/Controller.php'))->toBe(['package' => null])
+        ->and($vendorOf->invoke($reader, 'vendor/acme/pkg/src/Controller.php'))->toBe(['package' => 'acme/pkg'])
+        ->and($vendorOf->invoke($reader, 'app/Http/Controllers/OrderController.php'))->toBeNull();
 });

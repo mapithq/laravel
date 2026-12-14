@@ -326,7 +326,8 @@ final class RuntimeRouteReader
      */
     private function vendorOf(string $file): ?array
     {
-        $absolute = str_starts_with($file, '/');
+        $file = str_replace('\\', '/', $file);
+        $absolute = preg_match('#^(?:[A-Za-z]:)?/#', $file) === 1; // `/srv/app/...` or `D:/a/app/...`
         if (preg_match($absolute ? '#/vendor/([^/]+)/([^/]+)/#' : '#^vendor/([^/]+)/([^/]+)/#', $file, $m)) {
             return ['package' => "{$m[1]}/{$m[2]}"];
         }
