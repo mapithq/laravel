@@ -1,0 +1,95 @@
+# 0034. Domains, prefixes and relative links
+
+Status: accepted
+
+## Context
+
+Mapit matched a link to a route by URI alone. That is wrong for an app with several domains or a URL
+prefix, and it is wrong in a way that looks certain:
+
+- A route whose domain is `env()` or `config()` lost its domain in static mode, so it got the id of a
+  route with no domain and the two merged into one node. In runtime mode the same route got the value
+  from the local `.env`, a different id on every machine.
+- A route group whose prefix was not a literal lost the prefix, so the route sat at the wrong URI.
+- Every `href` became a root path: `contact-us` on `/{locale}/v2/products` matched `/contact-us`.
+- Routes with a domain were skipped when matching, so `/dashboard` on `{tenant}.example.test` stayed
+  unresolved, and a link on `admin.example.test` matched the plain `/login` as `certain`.
+- Routes registered by `withRouting(then:)`, `using:` or `RouteServiceProvider` were not read in
+  static mode.
+
+The fixture `tests/Fixtures/apps/multi-domain` (an invented app) and its `EXPECTED.md` hold the exact
+expected result.
+
+## Decision
+
+Precision over recall: when Mapit does not know the page's route or domain, the edge is `inferred` or
+left unresolved, never a confident guess. `schema_version` stays 1.
+
+**Route ids.**
+- The rule `<METHODS>:<domain?><uri>` does not change. A domain that is not a literal is written as the
+  source says it, in static and in runtime mode: `env(KEY)`, `config(key)`, otherwise `?`. So
+  `Route::domain(env('REPORTS_DOMAIN'))` gives `route:GET:env(REPORTS_DOMAIN)/reports` on every machine.
+- This is a bug fix, not an ID rule change, so there is no bump: the old ids were wrong (two routes in
+  one node) or depended on the machine. They change once, in the release that ships it.
+- A route's `meta` gets `domain_source`, `domain_params`, `prefix_source` and `uri_unreadable`
+  (graph schema, "Domains, prefixes and relative links").
+
+**Page base.** The routes that serve a page are the routes that `render` it, directly or through a
+controller action. For a layout or partial, the routes of the pages that `include` it, at most three
+levels up. Each serving route gives a base: its domain, and its URI without the last segment.
+
+**Relative href** (`contact-us`, `./x`, `../x`) is resolved the way a browser does it, against each base,
+and never above `/`.
+- One base: `certain`, `via: relative`, `base_route` set.
+- Several bases that give the same route: `certain`.
+- Several bases that give different routes (a layout used under `/` and under `/{locale}/v2`): one
+  `inferred` edge per route, at most three. More than three: no edge, unresolved.
+- No route renders the page: resolve against `/`, `inferred`, `via: assumed-root`. Before this, such a
+  link was `certain`.
+- No route at the resolved path: the placeholder, with the domain and base it assumed.
+- `ui_element` and placeholder ids do not change. The raw href goes in edge meta.
+
+**Absolute path** (`/login`). The candidates are the routes with that method and URI whose domain is none,
+or equal to the page's domain, or a pattern that the page's domain fits (`{tenant}.example.test`). A route
+whose domain is `env(...)` or `config(...)` fits no literal domain.
+- Page domain known, one candidate: `certain`.
+- Page domain known, one route on that domain and one with no domain: two `inferred` edges. Laravel takes
+  the first one registered and Mapit does not model order.
+- Page domain unknown, only routes with no domain match: as before (`certain` when exactly one).
+- Page domain unknown, only one route with a domain matches: `inferred`, `via: any-domain`.
+- Page domain unknown, several routes match and at least one has a domain: no edge, unresolved. The
+  doctor lists the domains. (This row is a proposal of this ADR: the approved plan listed the cases
+  "only domain routes" and "only routes with no domain", not the mix. Confirm it when the matcher is
+  reviewed.)
+
+**Full URL** (`https://admin.example.test/login`). It is a local link when its host equals the domain of
+a route or fits a wildcard domain. It is then matched like an absolute path on that host. Any other host
+is external and gives no element, as before.
+
+**Routes in static mode.** A domain or prefix that cannot be read is never silently replaced by the
+parent's. `withRouting(then:)`, `using:` and the groups of `app/Providers/RouteServiceProvider.php` are
+read; if that provider has route calls, they replace the `routes/web.php` convention. In runtime mode, when
+the id lookup fails, a unique static match on methods, URI and name gives the file and line.
+
+**Same rules elsewhere.** Inertia `<Link href>` and `Route::redirect()` use the same matcher. A
+redirect's base is its own route.
+
+**Doctor, impact and viewer** name the domain and base: "No route for GET /{locale}/v2/pricing
+(relative to /{locale}/v2/products on shop.example.test)", and `GET admin.example.test/login`.
+
+## Not decided here
+
+- How the id of a route whose prefix could not be read is spelled. The plan says such a route is left
+  out of URI matching and is never at a bare URI. The spelling, and its fixture row, come with the change
+  that reads prefixes (`fix/routes-unreadable-domain-prefix`).
+
+## Consequences
+
+- Ids of routes with a non-literal domain change once. Saved graphs and diffs that hold them will show
+  those routes as removed and added.
+- A big app may report more unresolved links than before: a nav link in a layout that is used under
+  many prefixes is unresolved when more than three bases give different routes. That is the honest result.
+- `<base href>`, `URL::forceRootUrl`, route registration order, a literal against a route parameter
+  (known issue U3) and reading `.env` beyond `APP_URL` stay out of scope.
+- The change is made in a series of small pull requests. Until the last one, a scan does not match the
+  fixture's `EXPECTED.md`; its section "What v0.1.4 gets wrong" says what remains.
