@@ -19,18 +19,24 @@ use PhpParser\NodeFinder;
 
 /**
  * Reads routes from `routes/*.php` by AST only (ADR 0006). Starts from the files
- * `bootstrap/app.php` registers in `withRouting(web:, api:)` (else `routes/web.php`
- * and `routes/api.php` by convention, then the group edges are `inferred`) and
- * follows `Route::` chains, groups, `require`d route files and resources.
+ * `bootstrap/app.php` registers in `withRouting(web:, api:)`, the closure of
+ * `withRouting(then:)` or `withRouting(using:)`, and the route calls of a
+ * `RouteServiceProvider` (`boot()`, `map()`, the closure of `$this->routes()` and the
+ * methods they call). Without any of them it uses `routes/web.php` and `routes/api.php`
+ * by convention, and the group edges are `inferred`. It follows `Route::` chains,
+ * groups, `require`d route files and resources (ADR 0034).
  *
- * What it cannot read (dynamic URIs, `Route::view`, `Route::redirect`, `then:`
- * callbacks) is skipped, never guessed.
+ * What it cannot read (dynamic URIs, a `then:` that is not a closure) is skipped,
+ * never guessed.
  */
 final class StaticRouteReader
 {
     private const REGISTER = ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match'];
 
     private const OTHER_TERMINALS = ['resource', 'apiResource', 'resources', 'apiResources', 'singleton', 'apiSingleton', 'view', 'inertia', 'redirect', 'permanentRedirect', 'group'];
+
+    /** Calls that only set what the routes of a group share: a chain of them can be kept in a variable. */
+    private const ATTRIBUTES = ['prefix', 'name', 'as', 'domain', 'namespace', 'controller', 'middleware', 'withoutMiddleware'];
 
     private const ANY_VERBS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
@@ -69,6 +75,35 @@ final class StaticRouteReader
     /** @var list<string> files being walked, to stop `require` cycles */
     private array $visiting = [];
 
+    /** @var int route files walked so far (a provider that loads one has route calls) */
+    private int $filesWalked = 0;
+
+    /** @var array<string, Stmt\ClassMethod> the methods of the route service provider being read, by lower-case name */
+    private array $providerMethods = [];
+
+    /** @var list<string> provider methods being walked, to stop recursion */
+    private array $providerVisiting = [];
+
+    /**
+     * Route chains kept in local variables (`$admin = Route::middleware('admin')->prefix($p);`), by variable
+     * name: every context the variable may hold, because a condition may assign it again.
+     *
+     * @var array<string, list<array<string, mixed>>>
+     */
+    private array $variables = [];
+
+    /** @var int provider methods walked for the provider being read, to cap a fan-out of calls */
+    private int $providerWalks = 0;
+
+    /** Provider methods one provider may walk, calls repeated by several callers included. */
+    private const MAX_PROVIDER_WALKS = 500;
+
+    /** @var bool the provider being read called `$this->routes()`: Laravel then never calls `map()` */
+    private bool $routesCallSeen = false;
+
+    /** @var int how many statements deep (if, foreach, ...) the walk is, in the current scope */
+    private int $branch = 0;
+
     /**
      * @param  list<string>|null  $anyVerbs  the verbs `Route::any()` and `Route::redirect()` register,
      *                                       when the caller knows them (the booted router does)
@@ -83,66 +118,111 @@ final class StaticRouteReader
         $this->routes = [];
         $this->lines = [];
         $this->visiting = [];
+        $this->filesWalked = 0;
+        $this->providerMethods = [];
+        $this->providerVisiting = [];
+        $this->variables = [];
+        $this->branch = 0;
 
-        $available = $files->routes();
-        foreach ($this->entries($files) as $entry) {
-            if (! in_array($entry['file'], $available, true)) {
-                continue;
-            }
-            $group = MiddlewareUse::group($entry['group'], $entry['groupFile'], $entry['groupLine'], $entry['groupSnippet'], $entry['inferred']);
-            $this->walkFile($entry['file'], $this->context(prefix: $entry['prefix'], middleware: [$group], prefixSource: $entry['prefixSource']));
+        $call = $this->routingCall($files);
+        foreach ($call === null ? [] : $this->routingEntries($call) as $entry) {
+            $this->walkEntry($entry);
         }
 
-        return $this->routes;
+        // A provider with route calls replaces the `routes/web.php` convention (Laravel 10 and older).
+        $provided = $this->readProviders($files);
+        if ($call === null && $provided === 0) {
+            foreach ($this->conventionEntries($files) as $entry) {
+                $this->walkEntry($entry);
+            }
+        }
+
+        return $this->unique($this->routes);
     }
 
     // ---------------------------------------------------------------- entries
 
-    /** @return list<array{file: string, group: string, prefix: string, prefixSource: ?string, groupFile: string, groupLine: int, groupSnippet: string, inferred: bool}> */
-    private function entries(ProjectFiles $files): array
+    private function routingCall(ProjectFiles $files): ?MethodCall
     {
         $bootstrap = 'bootstrap/app.php';
-        $entries = [];
+        if (! is_file($files->path($bootstrap))) {
+            return null;
+        }
 
-        if (is_file($files->path($bootstrap))) {
-            $stmts = PhpParserFactory::parse($files->read($bootstrap))->stmts;
-            $call = (new NodeFinder)->findFirst($stmts, static fn (Node $n): bool => $n instanceof MethodCall
-                && $n->name instanceof Node\Identifier && $n->name->toString() === 'withRouting');
+        $stmts = PhpParserFactory::parse($files->read($bootstrap))->stmts;
+        $call = (new NodeFinder)->findFirst($stmts, static fn (Node $n): bool => $n instanceof MethodCall
+            && $n->name instanceof Node\Identifier && $n->name->toString() === 'withRouting');
 
-            if ($call instanceof MethodCall) {
-                $apiPrefix = 'api';
-                $apiPrefixSource = null;
-                foreach ($call->args as $arg) {
-                    if ($arg instanceof Arg && $arg->name?->toString() === 'apiPrefix') {
-                        $literal = $this->literal($arg->value);
-                        $apiPrefixSource = $literal === null ? $this->sourceOf($arg->value) : null;
-                        $apiPrefix = $literal ?? RouteDefinition::unreadableSegment($apiPrefixSource);
-                    }
-                }
-                foreach ($call->args as $arg) {
-                    $name = $arg instanceof Arg ? $arg->name?->toString() : null;
-                    if (! in_array($name, ['web', 'api'], true)) {
-                        continue;
-                    }
-                    foreach ($this->pathList($arg->value, $bootstrap) as $path) {
-                        $entries[] = [
-                            'file' => $path,
-                            'group' => $name,
-                            'prefix' => $name === 'api' ? trim($apiPrefix, '/') : '',
-                            'prefixSource' => $name === 'api' ? $apiPrefixSource : null,
-                            'groupFile' => $bootstrap,
-                            'groupLine' => $arg->getStartLine(),
-                            'groupSnippet' => $this->lineOf($bootstrap, $arg->getStartLine()),
-                            'inferred' => false,
-                        ];
-                    }
-                }
+        return $call instanceof MethodCall ? $call : null;
+    }
 
-                return $entries;
+    /**
+     * `web:` and `api:` files, then the closure of `then:`. A closure in `using:` replaces all of them, as
+     * `ApplicationBuilder::withRouting()` does, unless `then:` is a callable: then Laravel ignores `using:`
+     * and builds `web:`, `api:` and `then:`. A `using:` that is not a closure cannot be read, so the other
+     * arguments stand.
+     *
+     * @return list<array{file?: string, closure?: Expr, group?: string, prefix?: string, prefixSource?: ?string, groupFile?: string, groupLine?: int, groupSnippet?: string, inferred?: bool}>
+     */
+    private function routingEntries(MethodCall $call): array
+    {
+        $bootstrap = 'bootstrap/app.php';
+        $named = [];
+        foreach ($call->args as $arg) {
+            if ($arg instanceof Arg && $arg->name !== null) {
+                $named[$arg->name->toString()] = $arg;
             }
         }
 
-        // No withRouting(): the RouteServiceProvider convention (Laravel 10 and older).
+        // Laravel: `is_null($using) && (web or api given) || is_callable($then)` builds the routes from web, api and then.
+        $then = $named['then']->value ?? null;
+        $thenCallable = $then !== null && ! ($then instanceof Expr\ConstFetch && $then->name->toLowerString() === 'null');
+        $using = $named['using']->value ?? null;
+        if (! $thenCallable && ($using instanceof Closure || $using instanceof ArrowFunction)) {
+            return [['closure' => $using]];
+        }
+
+        $apiPrefix = 'api';
+        $apiPrefixSource = null;
+        if (isset($named['apiPrefix'])) {
+            $value = $named['apiPrefix']->value;
+            $literal = $this->literal($value);
+            $apiPrefixSource = $literal === null ? $this->sourceOf($value) : null;
+            $apiPrefix = $literal ?? RouteDefinition::unreadableSegment($apiPrefixSource);
+        }
+
+        $entries = [];
+        foreach ($call->args as $arg) {
+            $name = $arg instanceof Arg ? $arg->name?->toString() : null;
+            if (! in_array($name, ['web', 'api'], true)) {
+                continue;
+            }
+            foreach ($this->pathList($arg->value, $bootstrap) as $path) {
+                $entries[] = [
+                    'file' => $path,
+                    'group' => $name,
+                    'prefix' => $name === 'api' ? trim($apiPrefix, '/') : '',
+                    'prefixSource' => $name === 'api' ? $apiPrefixSource : null,
+                    'groupFile' => $bootstrap,
+                    'groupLine' => $arg->getStartLine(),
+                    'groupSnippet' => $this->lineOf($bootstrap, $arg->getStartLine()),
+                    'inferred' => false,
+                ];
+            }
+        }
+
+        // The callback registers its own groups: `Route::middleware('web')->prefix(...)->group(...)`.
+        if ($then instanceof Closure || $then instanceof ArrowFunction) {
+            $entries[] = ['closure' => $then];
+        }
+
+        return $entries;
+    }
+
+    /** @return list<array{file: string, group: string, prefix: string, prefixSource: ?string, groupFile: string, groupLine: int, groupSnippet: string, inferred: bool}> */
+    private function conventionEntries(ProjectFiles $files): array
+    {
+        $entries = [];
         foreach (['web' => 'routes/web.php', 'api' => 'routes/api.php'] as $group => $file) {
             if (is_file($files->path($file))) {
                 $entries[] = [
@@ -161,6 +241,179 @@ final class StaticRouteReader
         return $entries;
     }
 
+    /** @param  array<string, mixed>  $entry */
+    private function walkEntry(array $entry): void
+    {
+        if (isset($entry['closure'])) {
+            $closure = $entry['closure'];
+            $this->scoped(fn () => $closure instanceof Closure
+                ? $this->walk($closure->stmts, 'bootstrap/app.php', $this->context())
+                : $this->walkExpr($closure->expr, 'bootstrap/app.php', $this->context()));
+
+            return;
+        }
+        if (! in_array($entry['file'], $this->files->routes(), true)) {
+            return;
+        }
+        $group = MiddlewareUse::group($entry['group'], $entry['groupFile'], $entry['groupLine'], $entry['groupSnippet'], $entry['inferred']);
+        $this->walkFile($entry['file'], $this->context(prefix: $entry['prefix'], middleware: [$group], prefixSource: $entry['prefixSource']));
+    }
+
+    // -------------------------------------------------------------- providers
+
+    /**
+     * Reads the route service providers of the app: `app/Providers/*.php` classes that extend the
+     * framework's `RouteServiceProvider` and are registered. Starts at `boot()` and `map()` and follows
+     * `$this->routes(<closure>)` and the provider's own methods they call.
+     *
+     * @return int route definitions and route files the providers gave
+     */
+    private function readProviders(ProjectFiles $files): int
+    {
+        $count = 0;
+        foreach ($files->app() as $file) {
+            if (! str_starts_with($file, 'app/Providers/')) {
+                continue;
+            }
+            $source = $files->read($file);
+            if (! str_contains($source, 'RouteServiceProvider')) {
+                continue;
+            }
+            $class = (new NodeFinder)->findFirst(PhpParserFactory::parse($source)->stmts, static fn (Node $n): bool => $n instanceof Stmt\Class_
+                && $n->extends !== null && $n->extends->getLast() === 'RouteServiceProvider' && $n->namespacedName !== null);
+            if (! $class instanceof Stmt\Class_ || ! $this->registered($class->namespacedName->toString())) {
+                continue;
+            }
+
+            $this->providerMethods = [];
+            foreach ($class->getMethods() as $method) {
+                $this->providerMethods[$method->name->toLowerString()] = $method;
+            }
+            $before = count($this->routes) + $this->filesWalked;
+            $this->providerWalks = 0;
+            $this->routesCallSeen = false;
+            $this->walkProviderMethod('boot', $file, $this->context());
+            // `loadRoutes()` calls the `routes()` callback when there is one, else `map()`.
+            if (! $this->routesCallSeen) {
+                $this->walkProviderMethod('map', $file, $this->context());
+            }
+            $count += count($this->routes) + $this->filesWalked - $before;
+        }
+        $this->providerMethods = [];
+
+        return $count;
+    }
+
+    /**
+     * Whether the app lists the provider. With neither `bootstrap/providers.php` nor `config/app.php`
+     * there is nothing to check, so it counts; a provider left over from an upgrade is not read.
+     */
+    private function registered(string $class): bool
+    {
+        $registries = array_values(array_filter(['bootstrap/providers.php', 'config/app.php'], fn (string $f): bool => is_file($this->files->path($f))));
+        if ($registries === []) {
+            return true;
+        }
+
+        foreach ([...$registries, 'bootstrap/app.php'] as $file) {
+            if (! is_file($this->files->path($file))) {
+                continue;
+            }
+            $names = (new NodeFinder)->find(PhpParserFactory::parse($this->files->read($file))->stmts, static fn (Node $n): bool => ($n instanceof Expr\ClassConstFetch
+                && $n->class instanceof Node\Name && $n->name instanceof Node\Identifier && $n->name->toString() === 'class') || $n instanceof String_);
+            foreach ($names as $node) {
+                $name = $node instanceof String_ ? $node->value : $node->class->toString();
+                if (ltrim($name, '\\') === $class) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Walks a method of the provider with the context of the call (a method called inside a group is in that
+     * group) and its own variables. A method already being walked (a recursive call) is skipped, and so is
+     * any call past the cap.
+     *
+     * @param  array<string, mixed>  $ctx
+     */
+    private function walkProviderMethod(string $name, string $file, array $ctx): void
+    {
+        $method = $this->providerMethods[strtolower($name)] ?? null;
+        if ($method === null || $method->stmts === null || in_array(strtolower($name), $this->providerVisiting, true)
+            || ++$this->providerWalks > self::MAX_PROVIDER_WALKS) {
+            return;
+        }
+        $this->providerVisiting[] = strtolower($name);
+        $this->scoped(fn () => $this->walk($method->stmts, $file, $ctx));
+        array_pop($this->providerVisiting);
+    }
+
+    /**
+     * Walks the body of a closure. It has its own variables, except the ones it names in `use`.
+     *
+     * @param  array<string, mixed>  $ctx
+     */
+    private function walkClosure(Closure $closure, string $file, array $ctx): void
+    {
+        $kept = [];
+        foreach ($closure->uses as $use) {
+            if (is_string($use->var->name) && isset($this->variables[$use->var->name])) {
+                $kept[$use->var->name] = $this->variables[$use->var->name];
+            }
+        }
+        $this->scoped(function () use ($closure, $file, $ctx, $kept): void {
+            $this->variables = $kept;
+            $this->walk($closure->stmts, $file, $ctx);
+        });
+    }
+
+    /**
+     * `$this->routes(function () { ... })` and `$this->mapWebRoutes()` inside a route service provider.
+     *
+     * @param  array<string, mixed>  $ctx
+     */
+    private function providerCall(MethodCall $call, string $file, array $ctx): void
+    {
+        $name = $call->name->toString();
+        $arg = $call->args[0] ?? null;
+        $callback = $arg instanceof Arg ? $arg->value : null;
+
+        if ($name === 'routes') {
+            $this->routesCallSeen = true;
+        }
+        if ($name === 'routes' && $callback instanceof Closure) {
+            $this->walkClosure($callback, $file, $ctx);
+        } elseif ($name === 'routes' && $callback instanceof ArrowFunction) {
+            $this->walkExpr($callback->expr, $file, $ctx);
+        } else {
+            $this->walkProviderMethod($name, $file, $ctx);
+        }
+    }
+
+    /**
+     * The same route read twice (a file the app and its provider both load) is one route.
+     *
+     * @param  list<RouteDefinition>  $routes
+     * @return list<RouteDefinition>
+     */
+    private function unique(array $routes): array
+    {
+        $seen = [];
+        $unique = [];
+        foreach ($routes as $route) {
+            $key = implode('#', [$route->id(), $route->name, $route->file, $route->line, json_encode($route->action), implode(',', array_map(static fn (MiddlewareUse $m): string => $m->id.implode(',', $m->parameters), $route->middleware))]);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $unique[] = $route;
+            }
+        }
+
+        return $unique;
+    }
+
     // ---------------------------------------------------------------- walking
 
     /** @param  array<string, mixed>  $ctx */
@@ -170,7 +423,8 @@ final class StaticRouteReader
             return;
         }
         $this->visiting[] = $file;
-        $this->walk(PhpParserFactory::parse($this->files->read($file))->stmts, $file, $ctx);
+        $this->filesWalked++;
+        $this->scoped(fn () => $this->walk(PhpParserFactory::parse($this->files->read($file))->stmts, $file, $ctx));
         array_pop($this->visiting);
     }
 
@@ -186,6 +440,7 @@ final class StaticRouteReader
             } elseif ($stmt instanceof Stmt\ClassLike || $stmt instanceof Stmt\Function_ || $stmt instanceof Stmt\ClassMethod) {
                 continue;
             } elseif ($stmt instanceof Stmt) {
+                $this->branch++;
                 foreach ($stmt->getSubNodeNames() as $name) {
                     $value = $stmt->{$name};
                     if (is_array($value)) {
@@ -194,8 +449,18 @@ final class StaticRouteReader
                         $this->walk([$value], $file, $ctx);
                     }
                 }
+                $this->branch--;
             }
         }
+    }
+
+    /** Runs a walk with its own variables: a method, a file or a callback does not see the caller's. */
+    private function scoped(callable $walk): void
+    {
+        [$variables, $branch] = [$this->variables, $this->branch];
+        [$this->variables, $this->branch] = [[], 0];
+        $walk();
+        [$this->variables, $this->branch] = [$variables, $branch];
     }
 
     /** @param  array<string, mixed>  $ctx */
@@ -203,6 +468,17 @@ final class StaticRouteReader
     {
         if ($expr instanceof Expr\Include_) {
             $this->include($expr->expr, $file, $ctx);
+
+            return;
+        }
+        if ($expr instanceof Expr\Assign && $expr->var instanceof Expr\Variable && is_string($expr->var->name)) {
+            $this->assign($expr->var->name, $expr->expr, $file, $ctx);
+
+            return;
+        }
+        if ($expr instanceof MethodCall && $this->providerMethods !== [] && $expr->var instanceof Expr\Variable
+            && $expr->var->name === 'this' && $expr->name instanceof Node\Identifier) {
+            $this->providerCall($expr, $file, $ctx);
 
             return;
         }
@@ -225,11 +501,23 @@ final class StaticRouteReader
     /** @param  array<string, mixed>  $ctx */
     private function chain(Expr $expr, string $file, array $ctx): void
     {
-        $calls = $this->flatten($expr);
-        if ($calls === null) {
+        $resolved = $this->resolveChain($expr, $ctx);
+        if ($resolved === null) {
             return;
         }
 
+        // A chain that starts at a variable continues every context the variable may hold.
+        foreach ($resolved[0] as $start) {
+            $this->chainFrom($resolved[1], $file, $start);
+        }
+    }
+
+    /**
+     * @param  list<array{name: string, args: list<Arg>, line: int}>  $calls  root call first
+     * @param  array<string, mixed>  $ctx
+     */
+    private function chainFrom(array $calls, string $file, array $ctx): void
+    {
         $terminal = null;
         foreach ($calls as $i => $call) {
             if (in_array($call['name'], [...self::REGISTER, ...self::OTHER_TERMINALS], true)) {
@@ -264,6 +552,57 @@ final class StaticRouteReader
             in_array($call['name'], ['redirect', 'permanentRedirect'], true) => $this->redirect($call, $file, $ctx),
             default => $this->register($call, $file, $ctx),
         };
+    }
+
+    /**
+     * The calls of a chain and the contexts it starts from: `Route::...` starts from the context of the
+     * code around it, `$variable->...` from the contexts the variable holds.
+     *
+     * @param  array<string, mixed>  $ctx
+     * @return array{0: list<array<string, mixed>>, 1: list<array{name: string, args: list<Arg>, line: int}>}|null
+     */
+    private function resolveChain(Expr $expr, array $ctx): ?array
+    {
+        $calls = $this->flatten($expr);
+        if ($calls !== null) {
+            return [[$ctx], $calls];
+        }
+
+        $rest = [];
+        while ($expr instanceof MethodCall && $expr->name instanceof Node\Identifier) {
+            array_unshift($rest, ['name' => $expr->name->toString(), 'args' => $this->args($expr->args), 'line' => $expr->name->getStartLine()]);
+            $expr = $expr->var;
+        }
+        if ($rest !== [] && $expr instanceof Expr\Variable && is_string($expr->name) && isset($this->variables[$expr->name])) {
+            return [$this->variables[$expr->name], $rest];
+        }
+
+        return null;
+    }
+
+    /**
+     * `$admin = Route::middleware('admin')->prefix($prefix);` keeps the group's attributes in a variable that a
+     * later `$admin->group(...)` uses. Inside an `if` the variable may or may not be assigned again, so it then
+     * holds both; a chain that does anything else than set attributes is not kept.
+     *
+     * @param  array<string, mixed>  $ctx
+     */
+    private function assign(string $name, Expr $value, string $file, array $ctx): void
+    {
+        $resolved = $value instanceof MethodCall || $value instanceof StaticCall ? $this->resolveChain($value, $ctx) : null;
+
+        if ($resolved !== null && array_diff(array_column($resolved[1], 'name'), self::ATTRIBUTES) === []) {
+            $contexts = [];
+            foreach ($resolved[0] as $start) {
+                foreach ($resolved[1] as $call) {
+                    $start = $this->applyAttribute($start, $call['name'], $call['args'], $file, $call['line']);
+                }
+                $contexts[] = $start;
+            }
+            $this->variables[$name] = $this->branch > 0 ? [...($this->variables[$name] ?? []), ...$contexts] : $contexts;
+        } elseif ($this->branch === 0) {
+            unset($this->variables[$name]);
+        }
     }
 
     /** @return list<array{name: string, args: list<Arg>, line: int}>|null root call first */
@@ -392,7 +731,7 @@ final class StaticRouteReader
         }
 
         if ($body instanceof Closure) {
-            $this->walk($body->stmts, $file, $ctx);
+            $this->walkClosure($body, $file, $ctx);
         } elseif ($body instanceof ArrowFunction) {
             $this->walkExpr($body->expr, $file, $ctx);
         } elseif ($body !== null) {

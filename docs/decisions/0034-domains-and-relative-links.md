@@ -112,6 +112,56 @@ Then:
   node, and when nodes with one id merge, only one name survives (the other name no longer resolves). This
   applies to the same source or to `{?}` only; different `config()` or `env()` keys stay apart.
 
+## Routes registered outside the route files
+
+Decided with the plan (2026-12-14, owner decision 5) and built in the third change of the series. The static
+reader (`StaticRouteReader`) starts from more places than `web:` and `api:`:
+
+- **`withRouting(then:)`**: the closure (or arrow function) is read after `web:` and `api:`. It has no group of
+  its own: the groups are the `Route::middleware(...)->prefix(...)->group(...)` calls it makes, so their middleware
+  is `certain` and its evidence is that call's line in `bootstrap/app.php`. A route written inside the closure is
+  defined in `bootstrap/app.php`. A `then:` that is not a closure (`[Class::class, 'method']`, a variable) is not read.
+- **`withRouting(using:)`**: the closure replaces `web:`, `api:` and `then:`, as Laravel does: with `using:` they
+  are not loaded unless the closure loads them. The exception is `ApplicationBuilder::withRouting()`'s own
+  condition: when `then:` is a callable (a closure, an array callable, anything but `null`), Laravel ignores
+  `using:` and builds `web:`, `api:` and `then:`, so Mapit does the same. A `using:` that is not a closure cannot
+  be read, so the other arguments stand.
+- **`RouteServiceProvider`**: a class in `app/Providers/` that extends the framework's `RouteServiceProvider`
+  (any alias or class name). Reading starts at `boot()`, and at `map()` only when no `$this->routes()` call is found: Laravel's
+  `loadRoutes()` runs the `routes()` callback when there is one, else `map()`. It follows `$this->routes(<closure>)`
+  and the provider's own methods that they call (`$this->mapWebRoutes()`): a method nothing calls is not read. A
+  method called inside a group is read in that group (its prefix, domain, name and middleware), with its own
+  variables. A method that is already being read (a recursive call) is skipped, and one provider reads at most 500
+  method calls, so methods that call each other many times cannot make a scan unbounded. Conditions and loops are
+  not evaluated; their bodies are read as written.
+  - It is read only when the app registers it: with `bootstrap/providers.php` or `config/app.php` present, the
+    class must appear in one of them or in `bootstrap/app.php` (`withProviders()`); with neither file, no registry
+    exists and it counts. A provider left behind by an upgrade does not add routes.
+  - **If the provider has route calls, they replace the `routes/web.php` and `routes/api.php` convention** (a
+    route or a route file it loads is a route call). The files it does not load are not read, and the middleware
+    of its groups is `certain`, not `inferred`. A provider with none leaves the convention as it was.
+  - With `withRouting(web:, api:)` as well (an app upgraded to Laravel 11), both are read; a route file that both
+    load under the same group is one route.
+- **A group kept in a variable** (`$admin = Route::middleware('admin')->prefix($prefix);` and later
+  `$admin->name('admin.')->group(base_path('routes/admin.php'));`) is followed, in a provider and in a route file.
+  Only a chain of group attributes (`prefix`, `name`, `as`, `domain`, `namespace`, `controller`, `middleware`,
+  `withoutMiddleware`) is kept. When an `if` or a loop assigns the variable again, Mapit does not know which
+  assignment runs, so the variable holds both and the file is read once under each: a route may then exist twice,
+  on the two ids the two chains give. A variable set in another method or file is not visible, and a group closure
+  sees only the variables it names in `use`.
+- Domains and prefixes in these places follow the same rules as in a route file: a non-literal one is kept as
+  the source says it, and a route under an unreadable prefix is matched by name only.
+
+**A name that matches one definition read several times.** A route written once can exist as two or three nodes
+(the two chains of a variable, a file loaded under two groups), so a link by its name matched several routes and
+stayed unresolved. When every route a name matches is one definition (same file, line and name, differing only in
+domain or prefix), the link gets an `inferred` edge to each, up to three (plan decisions 3 and 4); more than
+three, or routes that are different definitions, stay unresolved. Links by URI are not split.
+
+Not read: a provider outside `app/Providers/` (a module's), a `$this->booted(...)` callback, a route registered
+by a package provider (runtime mode sees those), and the `$namespace` property of a provider (an action written as
+`'Controller@method'` is assumed under `App\Http\Controllers`, as without a namespace).
+
 ## Consequences
 
 - Ids of routes with a non-literal domain change once. Saved graphs and diffs that hold them will show

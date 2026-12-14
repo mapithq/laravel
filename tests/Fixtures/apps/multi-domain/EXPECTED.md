@@ -235,10 +235,9 @@ Why each row is what it is:
 Checked on 2026-12-14 with `Scanner::staticOnly()` on this fixture. Each change of the series removes
 some of these; the last one deletes this section.
 
-- The route in `routes/v2.php` is missing: `then:` is not read, so `route:GET:/{locale}/v2/faq` does not
-  exist and the layout's `faq` has one target instead of two.
 - The relative links are matched as root paths: `contact-us` on `v2.products` reaches `route:GET:/contact-us`,
-  and the layout's `faq` is `certain`.
+  and the layout's `faq` is `certain` on `route:GET:/faq` only. The route it must also reach,
+  `route:GET:/{locale}/v2/faq`, now exists (`then:` is read), but no link resolves to it yet.
 - Domains are ignored when matching: the `{tenant}.example.test` route is skipped (`/dashboard` stays
   unresolved), `/help` on `v2.products` is `certain` on the plain `/help` and never reaches the route on
   `shop.example.test`, and `/login` on `admin.login` is `certain` on the plain `/login`.
