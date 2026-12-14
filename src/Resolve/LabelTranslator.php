@@ -5,6 +5,7 @@ namespace Mapit\Resolve;
 use Mapit\Graph\Graph;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
+use Mapit\Support\PluralForm;
 use Mapit\Support\Translations;
 
 /**
@@ -36,6 +37,11 @@ final class LabelTranslator
 
                 continue;
             }
+            if (isset($node->meta['label_call'])) {
+                $out->addNode($this->called($node, $translations));
+
+                continue;
+            }
             $key = $this->key($node->label);
             $text = $key === null ? null : $translations->find($key);
             $joined = $this->several($node->label, $translations);
@@ -54,6 +60,33 @@ final class LabelTranslator
         }
 
         return $out;
+    }
+
+    /**
+     * A Blade label that is one translation call (or a ternary of two): its label is the key as written, and
+     * any key counts, a JSON one (`__('Save')`) as well as a dotted one. A key with no text stays as written;
+     * a dotted one, which Laravel would print as it is, is flagged `label_key_missing`.
+     */
+    private function called(Node $node, Translations $translations): Node
+    {
+        $keys = ($node->meta['label_variants'] ?? false) === true ? array_map(strval(...), (array) ($node->meta['label_keys'] ?? [])) : [$node->label];
+        $count = is_int($node->meta['label_count'] ?? null) ? $node->meta['label_count'] : null;
+        $texts = [];
+        $found = false;
+        $missing = false;
+        foreach ($keys as $key) {
+            $text = $translations->find($key);
+            if ($text === null) {
+                $missing = $missing || preg_match(self::KEY, $key) === 1;
+            } elseif (($node->meta['label_plural'] ?? false) === true) {
+                $text = PluralForm::withCount(PluralForm::choose($text, $count, $translations->locale()), $count);
+            }
+            $found = $found || $text !== null;
+            $texts[] = $text ?? $key;
+        }
+        $extra = array_filter(['label_key' => $found ? implode(' / ', $keys) : null, 'label_key_missing' => $missing ?: null]);
+
+        return $extra === [] ? $node : $this->replace($node, $this->short(implode(' / ', $texts)), $extra);
     }
 
     private function key(string $label): ?string

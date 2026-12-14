@@ -56,3 +56,61 @@ it('names an element whose text is built in code by its kind and place', functio
         ->and($out[0][2])->toBe('{{ $label }} {{ $key === 1 ? $a : $b }}')
         ->and($out[1][0])->toBe('button (text built in code) · Foo.vue:31');
 });
+
+/** @param  list<array{0: string, 1: array<string, mixed>}>  $labels  label and meta of Blade buttons */
+function calledLabels(array $labels): array
+{
+    $graph = new Graph;
+    foreach ($labels as $i => [$label, $meta]) {
+        $graph->addNode(new Node("ui_element:t:{$i}", NodeType::UiElement, $label, 'resources/views/a.blade.php', 3 + $i, $meta, Confidence::Certain, [ev('resources/views/a.blade.php', 3 + $i)]));
+    }
+    $graph = (new LabelTranslator)->apply($graph, Translations::for(ProjectFiles::for(__DIR__.'/../../Fixtures/apps/label-calls')));
+
+    return array_map(fn ($n) => [$n->label, array_diff_key($n->meta, ['label_call' => 1])], $graph->nodes());
+}
+
+it('looks up any key of a call, a JSON one and a dotted one', function () {
+    $out = calledLabels([['Save', ['label_call' => '__']], ['orders.approve', ['label_call' => 'trans']], ["It's done", ['label_call' => '__']]]);
+
+    expect($out[0])->toBe(['Save changes', ['label_key' => 'Save']])
+        ->and($out[1])->toBe(['Approve order', ['label_key' => 'orders.approve']])
+        ->and($out[2])->toBe(['Done!', ['label_key' => "It's done"]]);
+});
+
+it('flags a dotted key with no text and leaves a sentence with no entry alone', function () {
+    $out = calledLabels([['orders.nothing', ['label_call' => '__']], ['Plain words', ['label_call' => '__']], ['Not saved. Retry', ['label_call' => '__']]]);
+
+    expect($out[0])->toBe(['orders.nothing', ['label_key_missing' => true]])
+        ->and($out[1])->toBe(['Plain words', []])
+        ->and($out[2])->toBe(['Not saved. Retry', []]);
+});
+
+it('picks the plural form and puts a literal count in', function () {
+    $plural = ['label_call' => 'trans_choice', 'label_plural' => true];
+    $out = calledLabels([
+        ['orders.items', [...$plural, 'label_count' => 1]],
+        ['orders.items', [...$plural, 'label_count' => 12]],
+        ['orders.items', $plural],
+    ]);
+
+    expect($out[0][0])->toBe('1 item')
+        ->and($out[1][0])->toBe('12 items')
+        ->and($out[2][0])->toBe(':count items')
+        ->and($out[2][1])->toBe(['label_plural' => true, 'label_key' => 'orders.items']);
+});
+
+it('joins the texts of a ternary of two calls and keeps both keys', function () {
+    $variants = ['label_call' => '__', 'label_variants' => true];
+    $out = calledLabels([
+        ['orders.approve / orders.add_note', [...$variants, 'label_keys' => ['orders.approve', 'orders.add_note']]],
+        ['orders.approve / orders.nothing', [...$variants, 'label_keys' => ['orders.approve', 'orders.nothing']]],
+        ['orders.nothing / Plain', [...$variants, 'label_keys' => ['orders.nothing', 'Plain']]],
+    ]);
+
+    expect($out[0][0])->toBe('Approve order / Add note')
+        ->and($out[0][1])->toMatchArray(['label_key' => 'orders.approve / orders.add_note', 'label_variants' => true])
+        ->and($out[1][0])->toBe('Approve order / orders.nothing')
+        ->and($out[1][1])->toHaveKey('label_key_missing')
+        ->and($out[2][0])->toBe('orders.nothing / Plain')
+        ->and($out[2][1])->toHaveKey('label_key_missing')->not->toHaveKey('label_key');
+});
