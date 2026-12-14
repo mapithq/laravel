@@ -4,6 +4,12 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+- A route group whose domain is `env()` or `config()` is no longer merged with a route that has no domain. In static and in runtime mode the route is written as the source says it, `route:GET:env(REPORTS_DOMAIN)/reports`, the same id on every machine (it used to be the plain URI in static mode and the value of the local `.env` in runtime mode). The route gets `meta.domain_source`, and `meta.domain_params` for a wildcard domain. A domain that is neither a literal nor `env()` / `config()` is written `?` (ADR 0034). Ids of such routes change once.
+- A route group whose prefix is not a literal (a function call, a constant, `env()`, `config()`, `withRouting(apiPrefix:)`) is no longer read as having no prefix, which put its routes at the wrong URI and let links match them. The unreadable part is a segment that says where it came from: `{config(key)}` for `config('key')`, `{env(KEY)}` for `env('KEY')`, `{?}` for any other expression (`route:GET:/{config(admin.prefix)}/settings`, `route:GET:/{?}/offers`). The route gets `meta.uri_unreadable` and `meta.prefix_source`, and it is not matched to a link by its URI (a link by route name still reaches it). In runtime mode such a route keeps the static id instead of the prefix of this machine. Two routes with the same tail and the same source (or two `{?}`) share one id, and the graph keeps the name of only one of them.
+- A non-literal domain or prefix written as `null` (`Route::domain(null)`) is read as absent.
+- Runtime mode: when a booted route has no static route with the same id, a unique static route with the same methods, name and action, a fitting domain and a fitting URI now gives it its file and line. Two booted routes that fit the same static route (`/fr/x` and `/en/x`), an unnamed route under an unreadable prefix, and a route with a different action are not matched; they keep what the router reports. A match by id is also refused when both routes are named and the names differ.
+
 ### Added
 - ADR 0034 and a graph schema section for domain-aware routes and relative links (documentation only: a scan is unchanged), and the invented `multi-domain` test fixture with its hand-written `EXPECTED.md`. The code follows in separate changes.
 

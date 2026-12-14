@@ -90,7 +90,7 @@ final class StaticRouteReader
                 continue;
             }
             $group = MiddlewareUse::group($entry['group'], $entry['groupFile'], $entry['groupLine'], $entry['groupSnippet'], $entry['inferred']);
-            $this->walkFile($entry['file'], $this->context(prefix: $entry['prefix'], middleware: [$group]));
+            $this->walkFile($entry['file'], $this->context(prefix: $entry['prefix'], middleware: [$group], prefixSource: $entry['prefixSource']));
         }
 
         return $this->routes;
@@ -98,7 +98,7 @@ final class StaticRouteReader
 
     // ---------------------------------------------------------------- entries
 
-    /** @return list<array{file: string, group: string, prefix: string, groupFile: string, groupLine: int, groupSnippet: string, inferred: bool}> */
+    /** @return list<array{file: string, group: string, prefix: string, prefixSource: ?string, groupFile: string, groupLine: int, groupSnippet: string, inferred: bool}> */
     private function entries(ProjectFiles $files): array
     {
         $bootstrap = 'bootstrap/app.php';
@@ -111,9 +111,12 @@ final class StaticRouteReader
 
             if ($call instanceof MethodCall) {
                 $apiPrefix = 'api';
+                $apiPrefixSource = null;
                 foreach ($call->args as $arg) {
                     if ($arg instanceof Arg && $arg->name?->toString() === 'apiPrefix') {
-                        $apiPrefix = $this->literal($arg->value) ?? 'api';
+                        $literal = $this->literal($arg->value);
+                        $apiPrefixSource = $literal === null ? $this->sourceOf($arg->value) : null;
+                        $apiPrefix = $literal ?? RouteDefinition::unreadableSegment($apiPrefixSource);
                     }
                 }
                 foreach ($call->args as $arg) {
@@ -126,6 +129,7 @@ final class StaticRouteReader
                             'file' => $path,
                             'group' => $name,
                             'prefix' => $name === 'api' ? trim($apiPrefix, '/') : '',
+                            'prefixSource' => $name === 'api' ? $apiPrefixSource : null,
                             'groupFile' => $bootstrap,
                             'groupLine' => $arg->getStartLine(),
                             'groupSnippet' => $this->lineOf($bootstrap, $arg->getStartLine()),
@@ -145,6 +149,7 @@ final class StaticRouteReader
                     'file' => $file,
                     'group' => $group,
                     'prefix' => $group === 'api' ? 'api' : '',
+                    'prefixSource' => null,
                     'groupFile' => $file,
                     'groupLine' => 1,
                     'groupSnippet' => "convention: {$file} is loaded in the '{$group}' group",
@@ -304,16 +309,33 @@ final class StaticRouteReader
     {
         $first = $args[0]->value ?? null;
 
+        // `domain(null)` and `prefix(null)` set nothing: absent, not unreadable.
+        if (in_array($name, ['prefix', 'domain'], true) && $first instanceof Expr\ConstFetch && $first->name->toLowerString() === 'null') {
+            return $ctx;
+        }
+
         switch ($name) {
             case 'prefix':
-                $ctx['prefix'] = $this->join($ctx['prefix'], $this->literal($first) ?? '');
+                if ($first === null) {
+                    break;
+                }
+                $literal = $this->literal($first);
+                $segment = $literal;
+                if ($literal === null) {
+                    // Never drop it: the route would sit at a URI it does not have (ADR 0034).
+                    $source = $this->sourceOf($first);
+                    $ctx['prefixSource'] ??= $source;
+                    $segment = RouteDefinition::unreadableSegment($source);
+                }
+                $ctx['prefix'] = $this->join($ctx['prefix'], $segment);
                 break;
             case 'name':
             case 'as':
                 $ctx['name'] .= $this->literal($first) ?? '';
                 break;
             case 'domain':
-                $ctx['domain'] = $this->literal($first) ?? $ctx['domain'];
+                // A domain that is not a literal replaces the parent's, spelled as the source says it.
+                [$ctx['domain'], $ctx['domainSource']] = $this->domainOf($first) ?? [$ctx['domain'], $ctx['domainSource']];
                 break;
             case 'namespace':
                 $ctx['namespace'] = $this->literal($first) ?? $ctx['namespace'];
@@ -747,16 +769,21 @@ final class StaticRouteReader
             $middleware[] = $use;
         }
 
-        return new RouteDefinition($methods, $uri, $ctx['domain'], $name, $action, $middleware, $file, $line, $this->lineOf($file, $line));
+        return new RouteDefinition(
+            $methods, $uri, $ctx['domain'], $name, $action, $middleware, $file, $line, $this->lineOf($file, $line),
+            domainSource: $ctx['domain'] === null ? null : $ctx['domainSource'],
+            prefixSource: $ctx['prefixSource'],
+            uriUnreadable: $ctx['prefixSource'] !== null,
+        );
     }
 
     /**
      * @param  list<MiddlewareUse>  $middleware
      * @return array<string, mixed>
      */
-    private function context(string $prefix = '', array $middleware = []): array
+    private function context(string $prefix = '', array $middleware = [], ?string $prefixSource = null): array
     {
-        return ['prefix' => $prefix, 'name' => '', 'domain' => null, 'namespace' => null, 'controller' => null, 'middleware' => $middleware, 'without' => []];
+        return ['prefix' => $prefix, 'prefixSource' => $prefixSource, 'name' => '', 'domain' => null, 'domainSource' => null, 'namespace' => null, 'controller' => null, 'middleware' => $middleware, 'without' => []];
     }
 
     /** @param  list<Arg>  $args @return list<MiddlewareUse> */
@@ -784,6 +811,48 @@ final class StaticRouteReader
             : $this->literal($expr);
 
         return $value === null ? [] : [$value];
+    }
+
+    /**
+     * The domain of `Route::domain($x)` as the id spells it, and where it came from:
+     * `['shop.example.test', 'literal']`, `['env(REPORTS_DOMAIN)', 'env:REPORTS_DOMAIN']`,
+     * `['config(app.domain)', 'config:app.domain']`, else `['?', 'expression']`.
+     *
+     * @return array{0: string, 1: string}|null null when the call has no argument
+     */
+    private function domainOf(?Expr $expr): ?array
+    {
+        if ($expr === null) {
+            return null;
+        }
+        $literal = $this->literal($expr);
+        if ($literal !== null) {
+            return [$literal, 'literal'];
+        }
+
+        $source = $this->sourceOf($expr);
+        if (preg_match('/^(env|config):(.+)$/', $source, $m)) {
+            return ["{$m[1]}({$m[2]})", $source];
+        }
+
+        return ['?', 'expression'];
+    }
+
+    /** `literal`, `env:<KEY>` or `config:<key>` for `env('KEY')` / `config('key')`, else `expression`. */
+    private function sourceOf(Expr $expr): string
+    {
+        if ($this->literal($expr) !== null) {
+            return 'literal';
+        }
+        if ($expr instanceof Expr\FuncCall && $expr->name instanceof Node\Name && in_array($expr->name->toLowerString(), ['env', 'config'], true)) {
+            $key = $this->literal($expr->args[0]->value ?? null);
+            // The same characters for a domain and a prefix segment (`RouteDefinition::unreadableSegment()`).
+            if ($key !== null && preg_match('/^[\w.\-]+$/', $key) === 1) {
+                return $expr->name->toLowerString().':'.$key;
+            }
+        }
+
+        return 'expression';
     }
 
     private function literal(?Expr $expr): ?string

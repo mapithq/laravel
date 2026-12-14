@@ -28,6 +28,12 @@ final readonly class RouteDefinition
         public bool $vendor = false,
         /** Composer package name resolved from the action's path under `vendor/`. */
         public ?string $package = null,
+        /** How the domain was written: `literal`, `env:<KEY>`, `config:<key>` or `expression`. Null when unknown. */
+        public ?string $domainSource = null,
+        /** Same values, set only when a group prefix was not a literal. */
+        public ?string $prefixSource = null,
+        /** A group prefix could not be read, so `uri` holds an unreadable segment (`{?}`, `{config(key)}`) where it would be (ADR 0034). */
+        public bool $uriUnreadable = false,
     ) {
         $this->methods = self::normalizeMethods($methods);
         $this->uri = self::normalizeUri($uri);
@@ -36,6 +42,37 @@ final readonly class RouteDefinition
     public function id(): string
     {
         return 'route:'.implode('|', $this->methods).':'.($this->domain ?? '').$this->uri;
+    }
+
+    /** Segment for a prefix that is an expression Mapit cannot name. Never a real URI segment. */
+    public const UNREADABLE_SEGMENT = '{?}';
+
+    /**
+     * The segment that stands for a prefix that could not be read: `{config(key)}` or `{env(KEY)}` for a
+     * plain call with a literal key (the same on every machine, and different for different keys), else `{?}`.
+     *
+     * @param  string  $source  `env:<KEY>`, `config:<key>` or `expression`
+     */
+    public static function unreadableSegment(string $source): string
+    {
+        return preg_match('/^(env|config):([\w.\-]+)$/', $source, $m) === 1 ? "{{$m[1]}({$m[2]})}" : self::UNREADABLE_SEGMENT;
+    }
+
+    /** Whether a URI segment is one written by `unreadableSegment()`. A route parameter never has parentheses. */
+    public static function isUnreadableSegment(string $segment): bool
+    {
+        return $segment === self::UNREADABLE_SEGMENT || preg_match('/^\{(?:env|config)\([\w.\-]+\)\}$/', $segment) === 1;
+    }
+
+    /** @return list<string> the parameter names of a wildcard domain (`{tenant}.example.test` gives `tenant`) */
+    public function domainParams(): array
+    {
+        if ($this->domain === null || $this->domainSource !== 'literal') {
+            return [];
+        }
+        preg_match_all('/\{(\w+)\??\}/', $this->domain, $m);
+
+        return array_values(array_unique($m[1]));
     }
 
     /** @param  list<string>  $methods @return list<string> upper-case, sorted, HEAD dropped when GET is present */
@@ -65,6 +102,7 @@ final readonly class RouteDefinition
             $action ?? $this->action, $middleware ?? $this->middleware,
             $file, $line, $snippet ?? $this->snippet,
             $this->vendor, $this->package,
+            $this->domainSource, $this->prefixSource, $this->uriUnreadable,
         );
     }
 }

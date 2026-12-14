@@ -30,3 +30,11 @@ Route::domain(env('REPORTS_DOMAIN'))->group(function () {
 Route::domain('{tenant}.example.test')->group(function () {
     Route::view('/dashboard', 'dashboard');
 });
+
+Route::prefix(app_locale_prefix())->group(function () {
+    Route::view('/offers', 'offers');
+});
+
+Route::prefix(config('shop.prefix'))->group(function () {
+    Route::view('/settings', 'settings');
+});
