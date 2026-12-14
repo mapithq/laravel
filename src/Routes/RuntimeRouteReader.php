@@ -43,10 +43,13 @@ final class RuntimeRouteReader
         }
 
         $groups = array_keys($this->router->getMiddlewareGroups());
+        $routes = array_values($this->router->getRoutes()->getRoutes());
+        $actions = array_map(fn (Route $route): RouteAction => $this->action($route), $routes);
+        $matches = $this->matches($routes, $actions, $byId, $static);
         $definitions = [];
 
-        foreach ($this->router->getRoutes()->getRoutes() as $route) {
-            $definition = $this->definition($route, $groups, $byId, $static);
+        foreach ($routes as $i => $route) {
+            $definition = $this->definition($route, $groups, $actions[$i], $matches[$i]['match'], $matches[$i]['exact']);
             if ($definition !== null) {
                 $definitions[] = $definition;
             }
@@ -56,31 +59,78 @@ final class RuntimeRouteReader
     }
 
     /**
-     * @param  list<string>  $groups
+     * The static route each booted route is, by id first and then by the fallback. The fallback is one to
+     * one: when two booted routes (`/fr/x` and `/en/x`) fit the same static route, neither gets it and
+     * both keep what the router reports.
+     *
+     * @param  list<Route>  $routes
+     * @param  list<RouteAction>  $actions
      * @param  array<string, RouteDefinition>  $byId
      * @param  list<RouteDefinition>  $static
+     * @return array<int, array{match: ?RouteDefinition, exact: bool}>
      */
-    private function definition(Route $route, array $groups, array $byId, array $static): ?RouteDefinition
+    private function matches(array $routes, array $actions, array $byId, array $static): array
+    {
+        $result = [];
+        $picks = [];
+        foreach ($routes as $i => $route) {
+            $uri = RouteDefinition::normalizeUri($route->uri());
+            $methods = RouteDefinition::normalizeMethods($route->methods());
+            $name = $route->getName();
+            $probe = new RouteDefinition($methods, $uri, $route->getDomain(), $name, RouteAction::unresolved(), [], null, null, '');
+
+            $hit = $byId[$probe->id()] ?? null;
+            // The same id with two different names is two routes (a plain `/login` and another one the
+            // static reader could not tell apart): do not give one the file and line of the other.
+            if ($hit !== null && $hit->name !== null && $name !== null && $hit->name !== $name) {
+                $hit = null;
+            }
+            if ($hit !== null) {
+                $result[$i] = ['match' => $hit, 'exact' => true];
+
+                continue;
+            }
+
+            $result[$i] = ['match' => null, 'exact' => false];
+            $pick = $this->fallback($methods, $uri, $route->getDomain(), $name, $actions[$i], $static);
+            if ($pick !== null) {
+                $picks[$i] = $pick;
+            }
+        }
+
+        $claims = array_count_values(array_map(static fn (RouteDefinition $d): string => $d->id(), $picks));
+        foreach ($picks as $i => $pick) {
+            if ($claims[$pick->id()] === 1) {
+                $result[$i]['match'] = $pick;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  list<string>  $groups
+     * @param  bool  $exact  the static route has this route's id (else it came from the fallback, or there is none)
+     */
+    private function definition(Route $route, array $groups, RouteAction $action, ?RouteDefinition $match, bool $exact): ?RouteDefinition
     {
         $uri = RouteDefinition::normalizeUri($route->uri());
         $methods = RouteDefinition::normalizeMethods($route->methods());
         $domain = $route->getDomain();
-        $probe = new RouteDefinition($methods, $uri, $domain, $route->getName(), RouteAction::unresolved(), [], null, null, '');
-        $match = $byId[$probe->id()] ?? $this->fallback($methods, $uri, $domain, $route->getName(), $static);
 
-        $action = $this->action($route);
         if (! $action->isResolved() && $match !== null) {
             $action = $match->action;
         }
 
         // A route nobody in the app parsed: a package or framework route, or an app route the
         // static reader could not read. Without an action location there is nothing to cite.
+        // Only a match by id says the app defines it; the fallback never clears the vendor flag.
         $vendor = null;
-        if ($match === null) {
-            if ($action->file === null) {
+        if (! $exact) {
+            if ($match === null && $action->file === null) {
                 return null;
             }
-            $vendor = $this->vendorOf($action->file);
+            $vendor = $action->file === null ? null : $this->vendorOf($action->file);
         }
 
         $file = $match?->file ?? $action->file;
@@ -127,16 +177,20 @@ final class RuntimeRouteReader
     /**
      * The id lookup misses when the static id spells the route differently from the booted router:
      * a domain read from `env()` / `config()`, or a prefix the static reader could not read. Then
-     * the static route with the same methods and name whose domain and URI fit is the one, if only one is.
+     * the static route with the same methods, name and action whose domain and URI fit is the one, if
+     * only one is. An unreadable prefix matches any segments, so it is also required to be named: a route
+     * with no name and a closure at another line is a different route.
      *
      * @param  list<string>  $methods
      * @param  list<RouteDefinition>  $static
      */
-    private function fallback(array $methods, string $uri, ?string $domain, ?string $name, array $static): ?RouteDefinition
+    private function fallback(array $methods, string $uri, ?string $domain, ?string $name, RouteAction $action, array $static): ?RouteDefinition
     {
         $found = [];
         foreach ($static as $candidate) {
             if ($candidate->methods !== $methods || $candidate->name !== $name
+                || ($candidate->uriUnreadable && $name === null)
+                || ! $this->sameAction($candidate->action, $action)
                 || ! $this->sameDomain($candidate, $domain) || ! $this->sameUri($candidate, $uri)) {
                 continue;
             }
@@ -144,6 +198,21 @@ final class RuntimeRouteReader
         }
 
         return count($found) === 1 ? array_values($found)[0] : null;
+    }
+
+    /** Both resolved and the same: one controller method, one closure (file and line), or one view, page or destination. */
+    private function sameAction(RouteAction $static, RouteAction $booted): bool
+    {
+        if (! $static->isResolved() || ! $booted->isResolved() || $static->kind !== $booted->kind) {
+            return false;
+        }
+
+        return match ($static->kind) {
+            'closure' => $static->file === $booted->file && $static->line === $booted->line,
+            'controller', 'component' => strcasecmp((string) $static->class, (string) $booted->class) === 0
+                && strcasecmp((string) $static->method, (string) $booted->method) === 0,
+            default => $static->target === $booted->target,
+        };
     }
 
     /** A domain that is not a literal fits any booted value, an empty one included. */
@@ -156,7 +225,7 @@ final class RuntimeRouteReader
         return $static->domainSource === 'literal' ? $static->domain === $domain : true;
     }
 
-    /** An unreadable prefix stands for any number of segments, none included. */
+    /** An unreadable segment (`{?}`, `{config(key)}`) stands for any number of segments, none included. */
     private function sameUri(RouteDefinition $static, string $uri): bool
     {
         if (! $static->uriUnreadable) {
@@ -165,7 +234,7 @@ final class RuntimeRouteReader
 
         $pattern = '';
         foreach (explode('/', trim($static->uri, '/')) as $segment) {
-            $pattern .= $segment === RouteDefinition::UNREADABLE_SEGMENT ? '(?:/[^/]+)*' : '/'.preg_quote($segment, '#');
+            $pattern .= RouteDefinition::isUnreadableSegment($segment) ? '(?:/[^/]+)*' : '/'.preg_quote($segment, '#');
         }
 
         return preg_match('#^'.$pattern.'$#', $uri) === 1;
