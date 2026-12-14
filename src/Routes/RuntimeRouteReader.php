@@ -46,7 +46,7 @@ final class RuntimeRouteReader
         $definitions = [];
 
         foreach ($this->router->getRoutes()->getRoutes() as $route) {
-            $definition = $this->definition($route, $groups, $byId);
+            $definition = $this->definition($route, $groups, $byId, $static);
             if ($definition !== null) {
                 $definitions[] = $definition;
             }
@@ -57,15 +57,16 @@ final class RuntimeRouteReader
 
     /**
      * @param  list<string>  $groups
-     * @param  array<string, RouteDefinition>  $static
+     * @param  array<string, RouteDefinition>  $byId
+     * @param  list<RouteDefinition>  $static
      */
-    private function definition(Route $route, array $groups, array $static): ?RouteDefinition
+    private function definition(Route $route, array $groups, array $byId, array $static): ?RouteDefinition
     {
         $uri = RouteDefinition::normalizeUri($route->uri());
         $methods = RouteDefinition::normalizeMethods($route->methods());
         $domain = $route->getDomain();
         $probe = new RouteDefinition($methods, $uri, $domain, $route->getName(), RouteAction::unresolved(), [], null, null, '');
-        $match = $static[$probe->id()] ?? null;
+        $match = $byId[$probe->id()] ?? $this->fallback($methods, $uri, $domain, $route->getName(), $static);
 
         $action = $this->action($route);
         if (! $action->isResolved() && $match !== null) {
@@ -112,11 +113,62 @@ final class RuntimeRouteReader
             );
         }
 
+        // A route the static reader found keeps its own spelling of the domain and of an unreadable
+        // prefix: the booted value depends on the machine (.env, locale), and the id must not (ADR 0034).
         return new RouteDefinition(
-            $methods, $uri, $domain, $route->getName(), $action, array_values($middleware),
+            $methods, $match?->uriUnreadable ? $match->uri : $uri, $match !== null ? $match->domain : $domain,
+            $route->getName(), $action, array_values($middleware),
             $match?->file, $match?->line, $snippet,
             $vendor !== null, $vendor['package'] ?? null,
+            $match?->domainSource, $match?->prefixSource, $match?->uriUnreadable ?? false,
         );
+    }
+
+    /**
+     * The id lookup misses when the static id spells the route differently from the booted router:
+     * a domain read from `env()` / `config()`, or a prefix the static reader could not read. Then
+     * the static route with the same methods and name whose domain and URI fit is the one, if only one is.
+     *
+     * @param  list<string>  $methods
+     * @param  list<RouteDefinition>  $static
+     */
+    private function fallback(array $methods, string $uri, ?string $domain, ?string $name, array $static): ?RouteDefinition
+    {
+        $found = [];
+        foreach ($static as $candidate) {
+            if ($candidate->methods !== $methods || $candidate->name !== $name
+                || ! $this->sameDomain($candidate, $domain) || ! $this->sameUri($candidate, $uri)) {
+                continue;
+            }
+            $found[$candidate->id()] ??= $candidate;
+        }
+
+        return count($found) === 1 ? array_values($found)[0] : null;
+    }
+
+    /** A domain that is not a literal fits any booted value, an empty one included. */
+    private function sameDomain(RouteDefinition $static, ?string $domain): bool
+    {
+        if ($static->domain === null) {
+            return $domain === null;
+        }
+
+        return $static->domainSource === 'literal' ? $static->domain === $domain : true;
+    }
+
+    /** An unreadable prefix stands for any number of segments, none included. */
+    private function sameUri(RouteDefinition $static, string $uri): bool
+    {
+        if (! $static->uriUnreadable) {
+            return $static->uri === $uri;
+        }
+
+        $pattern = '';
+        foreach (explode('/', trim($static->uri, '/')) as $segment) {
+            $pattern .= $segment === RouteDefinition::UNREADABLE_SEGMENT ? '(?:/[^/]+)*' : '/'.preg_quote($segment, '#');
+        }
+
+        return preg_match('#^'.$pattern.'$#', $uri) === 1;
     }
 
     /** @param  list<string>  $groups */
