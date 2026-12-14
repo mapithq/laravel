@@ -63,26 +63,34 @@ final class LabelTranslator
     }
 
     /**
-     * A Blade label that is one translation call (or a ternary of two): its label is the key as written, and
-     * any key counts, a JSON one (`__('Save')`) as well as a dotted one. A key with no text stays as written;
-     * a dotted one, which Laravel would print as it is, is flagged `label_key_missing`.
+     * A Blade label that is one translation call (or a ternary of two): its label is the key as written. The key
+     * is looked up where Laravel looks (`Translations::findInLaravel()`), a JSON key as well as a dotted one; a
+     * client's locale file is not used, because Laravel does not read it. A key with no text stays as written, which
+     * is what Laravel prints; a dotted one is flagged `label_key_missing`. A translation echoed without escaping
+     * (`{!! !!}`, `@lang`) is HTML, so a label shows its text: tags removed, entities decoded.
      */
     private function called(Node $node, Translations $translations): Node
     {
         $keys = ($node->meta['label_variants'] ?? false) === true ? array_map(strval(...), (array) ($node->meta['label_keys'] ?? [])) : [$node->label];
         $count = is_int($node->meta['label_count'] ?? null) ? $node->meta['label_count'] : null;
+        $html = ($node->meta['label_html'] ?? false) === true;
         $texts = [];
         $found = false;
         $missing = false;
         foreach ($keys as $key) {
-            $text = $translations->find($key);
-            if ($text === null) {
+            $hit = $translations->findInLaravel($key);
+            if ($hit === null) {
                 $missing = $missing || preg_match(self::KEY, $key) === 1;
-            } elseif (($node->meta['label_plural'] ?? false) === true) {
-                $text = PluralForm::withCount(PluralForm::choose($text, $count, $translations->locale()), $count);
+                $texts[] = $key;
+
+                continue;
             }
-            $found = $found || $text !== null;
-            $texts[] = $text ?? $key;
+            [$text, $locale] = $hit;
+            if (($node->meta['label_plural'] ?? false) === true) {
+                $text = PluralForm::withCount(PluralForm::choose($text, $count, $locale), $count);
+            }
+            $found = true;
+            $texts[] = $html ? html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5) : $text;
         }
         $extra = array_filter(['label_key' => $found ? implode(' / ', $keys) : null, 'label_key_missing' => $missing ?: null]);
 

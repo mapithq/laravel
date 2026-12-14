@@ -29,3 +29,8 @@
 
 <a href="/orders" data-loading-text="<span class='spinner-border'></span> Processing..." data-x='<b class="y">'>{{ __('orders.approve') }}</a>
 <a href="/orders/new" title="<i>New</i>"><i class="fa fa-plus"></i> @lang('orders.add_note', ['id' => 1])</a>
+<a href="/c1">{{ __('Close') }}</a>
+<a href="/c2">{{ __('approve') }}</a>
+<a href="/c3">{!! __('orders.html') !!}</a>
+<a href="/c4">{{ __('orders.html') }}</a>
+<a href="/c5">@lang('orders.html')</a>

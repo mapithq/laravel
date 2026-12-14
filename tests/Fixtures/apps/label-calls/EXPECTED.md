@@ -31,3 +31,15 @@ Two links after the form, with markup inside their attributes:
 |---|---|---|---|---|
 | 30 | Approve order | `orders.approve` | `__` | `data-loading-text` and `data-x` HTML is not in the label |
 | 31 | Add note | `orders.add_note` | `@lang` | `label_params: [id]`; the `title` HTML is not used (the link has text) |
+
+Keys Laravel does not read, and HTML in a translation. `resources/js/locales/en/common.json` is a client
+file: its `Close` is not used by `__('Close')`, and an unprefixed group key (`approve` for `orders.approve`) is not a key.
+`{{ }}` escapes, so it prints the translation as it is; `{!! !!}` and `@lang` print its HTML, and the label shows its text.
+
+| line | label | `label_key` | `label_call` | other meta |
+|---|---|---|---|---|
+| 32 | Close | | `__` | (a client JSON file is not a Laravel source) |
+| 33 | approve | | `__` | (a group key needs its group) |
+| 34 | Save & close | `orders.html` | `__` | `label_html` |
+| 35 | `Save <b>&amp;</b> close` | `orders.html` | `__` | (escaped echo: shown as written) |
+| 36 | Save & close | `orders.html` | `@lang` | `label_html` |

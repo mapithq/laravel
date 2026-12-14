@@ -52,6 +52,11 @@ it('gives each button and link the label of its translation call', function (int
     'all parameter names, never values' => [23, 'Hello, :name', ['label_call' => '__', 'label_params' => ['name', 'other']]],
     'a link with html in its attributes' => [30, 'Approve order', ['label_call' => '__', 'label_key' => 'orders.approve']],
     'a link with an icon and a lang directive' => [31, 'Add note', ['label_call' => '@lang', 'label_params' => ['id'], 'label_key' => 'orders.add_note']],
+    'a client json key is not a laravel key' => [32, 'Close', ['label_call' => '__']],
+    'a group key without its group' => [33, 'approve', ['label_call' => '__']],
+    'html of an unescaped echo is text' => [34, 'Save & close', ['label_call' => '__', 'label_html' => true, 'label_key' => 'orders.html']],
+    'an escaped echo prints the translation as it is' => [35, 'Save <b>&amp;</b> close', ['label_call' => '__', 'label_key' => 'orders.html']],
+    'html of a lang directive is text' => [36, 'Save & close', ['label_call' => '@lang', 'label_html' => true, 'label_key' => 'orders.html']],
     'a blade comment next to the call' => [24, 'Cancel', ['label_call' => 'trans', 'label_key' => 'orders.cancel']],
 ]);
 
@@ -64,9 +69,16 @@ it('leaves a ternary of anything else, and text around a call, as code or text',
         ->and($buttons[22]->meta)->not->toHaveKey('label_call');
 });
 
+it('does not put a client key, or a key Laravel does not have, in a label_key', function () {
+    $buttons = labelledButtons();
+
+    expect($buttons[32]->meta)->not->toHaveKey('label_key')->not->toHaveKey('label_key_missing')
+        ->and($buttons[33]->meta)->not->toHaveKey('label_key');
+});
+
 it('never puts the attribute html of a button, or its name, in a label', function () {
     foreach (labelledButtons() as $line => $node) {
-        expect($node->label)->not->toContain('spinner')->not->toContain('<span')->not->toContain('Processing')->not->toContain('<b')
+        expect($node->label)->not->toContain('spinner')->not->toContain('<span')->not->toContain('Processing')->not->toContain('Wait')
             ->and($node->label)->not->toMatch('/^[a-c]\d$/', "line {$line} took the name attribute")
             ->and($node->label)->not->toContain('{{');
     }

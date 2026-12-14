@@ -14,23 +14,41 @@ use Throwable;
  *
  * A key is looked up in the app's default locale (`config/app.php`), then English, then any other
  * locale in name order. Only plain strings count; a value built in code is left out.
+ *
+ * `findInLaravel()` looks only where Laravel itself looks, for a Blade `__()` call: the app's `lang/` (or
+ * `resources/lang/`) files under their own group name, then the framework's own `en` files (`auth`, `pagination`,
+ * `passwords`, `validation`) when `vendor/` is installed. A client's locale JSON and an unprefixed group key are not used.
  */
 final class Translations
 {
     private const LOCALE = '/^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/';
 
-    /** @param  array<string, array<string, string>>  $byLocale  locale => key => text */
-    private function __construct(private readonly array $byLocale, private readonly string $default) {}
+    private const FRAMEWORK = 'vendor/laravel/framework/src/Illuminate/Translation/lang';
+
+    private const LARAVEL_FILE = '#^(?:resources/)?lang/([^/]+?)(?:\.json|/(.+)\.php)$#';
+
+    /**
+     * @param  array<string, array<string, string>>  $byLocale  locale => key => text
+     * @param  array<string, array<string, string>>  $laravel  the same, from the files Laravel reads, keys as Laravel names them
+     */
+    private function __construct(private readonly array $byLocale, private readonly string $default, private readonly array $laravel = []) {}
 
     public static function for(ProjectFiles $files): self
     {
         $byLocale = [];
+        $laravel = [];
         foreach ($files->translations() as $file) {
             $parsed = str_ends_with($file, '.json') ? self::json($files, $file) : self::php($files, $file);
             if ($parsed === null) {
                 continue;
             }
             [$locale, $prefix, $values] = $parsed;
+            if (preg_match(self::LARAVEL_FILE, $file, $m) === 1 && $m[1] === $locale) {
+                $group = isset($m[2]) ? $m[2].'.' : '';
+                foreach ($values as $key => $text) {
+                    $laravel[$locale][$group.$key] ??= $text;
+                }
+            }
             foreach ($values as $key => $text) {
                 $byLocale[$locale][$prefix.$key] ??= $text;
                 if ($prefix !== '') {
@@ -39,7 +57,15 @@ final class Translations
             }
         }
 
-        return new self($byLocale, self::defaultLocale($files));
+        // The framework's files come last: the app's own lines win, as in Laravel's loader.
+        foreach (glob($files->path(self::FRAMEWORK.'/en').'/*.php') ?: [] as $path) {
+            $parsed = self::php($files, self::FRAMEWORK.'/en/'.basename($path));
+            foreach ($parsed[2] ?? [] as $key => $text) {
+                $laravel['en'][$parsed[1].$key] ??= $text;
+            }
+        }
+
+        return new self($byLocale, self::defaultLocale($files), $laravel);
     }
 
     public function isEmpty(): bool
@@ -64,10 +90,29 @@ final class Translations
         return null;
     }
 
-    /** @return list<string> */
-    private function order(): array
+    /**
+     * The text Laravel would print for a key, and the locale it comes from; null when Laravel would print the key.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function findInLaravel(string $key): ?array
     {
-        $locales = array_keys($this->byLocale);
+        foreach ($this->order($this->laravel) as $locale) {
+            if (isset($this->laravel[$locale][$key])) {
+                return [$this->laravel[$locale][$key], $locale];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, array<string, string>>|null  $byLocale
+     * @return list<string>
+     */
+    private function order(?array $byLocale = null): array
+    {
+        $locales = array_keys($byLocale ?? $this->byLocale);
         sort($locales, SORT_STRING);
         $first = array_values(array_filter([$this->default, 'en'], static fn (string $l): bool => in_array($l, $locales, true)));
 

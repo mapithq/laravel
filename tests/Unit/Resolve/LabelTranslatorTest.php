@@ -114,3 +114,29 @@ it('joins the texts of a ternary of two calls and keeps both keys', function () 
         ->and($out[2][0])->toBe('orders.nothing / Plain')
         ->and($out[2][1])->toHaveKey('label_key_missing')->not->toHaveKey('label_key');
 });
+
+it('picks the plural rule of the locale the text came from', function () {
+    // The app's locale is `ar` (six forms), but this line exists only in `en`: two forms, count 2 is `items`
+    $graph = new Graph;
+    $graph->addNode(new Node('ui_element:t:0', NodeType::UiElement, 'admin.queue.items', 'resources/views/a.blade.php', 3, ['label_call' => 'trans_choice', 'label_plural' => true, 'label_count' => 2], Confidence::Certain, [ev('resources/views/a.blade.php', 3)]));
+    $out = (new LabelTranslator)->apply($graph, Translations::for(ProjectFiles::for(__DIR__.'/../../Fixtures/apps/translations')));
+
+    expect($out->node('ui_element:t:0')->label)->toBe('items')
+        ->and($out->node('ui_element:t:0')->meta['label_key'])->toBe('admin.queue.items');
+});
+
+it('does not flag a key the framework ships, and shows the text of an unescaped one', function () {
+    $root = sys_get_temp_dir().'/mapit-fw-'.bin2hex(random_bytes(4));
+    mkdir($root.'/vendor/laravel/framework/src/Illuminate/Translation/lang/en', 0777, true);
+    file_put_contents($root.'/vendor/laravel/framework/src/Illuminate/Translation/lang/en/pagination.php', "<?php\nreturn ['next' => 'Next &raquo;'];");
+    $graph = new Graph;
+    foreach ([['pagination.next', ['label_call' => '__']], ['pagination.next', ['label_call' => '__', 'label_html' => true]], ['pagination.nothing', ['label_call' => '__']]] as $i => [$label, $meta]) {
+        $graph->addNode(new Node("ui_element:t:{$i}", NodeType::UiElement, $label, 'resources/views/a.blade.php', 3 + $i, $meta, Confidence::Certain, [ev('resources/views/a.blade.php', 3 + $i)]));
+    }
+    $out = (new LabelTranslator)->apply($graph, Translations::for(ProjectFiles::for($root)));
+
+    expect($out->node('ui_element:t:0')->label)->toBe('Next &raquo;') // `{{ }}` prints it as written
+        ->and($out->node('ui_element:t:0')->meta)->not->toHaveKey('label_key_missing')
+        ->and($out->node('ui_element:t:1')->label)->toBe('Next »')
+        ->and($out->node('ui_element:t:2')->meta['label_key_missing'])->toBeTrue();
+});
