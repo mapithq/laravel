@@ -61,8 +61,9 @@ it('links a uri without raising the confidence', function () {
 
 it('keeps and logs a placeholder that matches nothing or several routes', function (array $routes) {
     $graph = graphWithAction();
-    foreach ($routes as $id) {
-        $graph->addNode(routeNode($id, ['name' => 'home']));
+    foreach ($routes as $line => $id) {
+        // Two definitions of one name: their own lines.
+        $graph->addNode(makeNode($id, NodeType::Route, 'routes/web.php', 3 + $line, meta: ['name' => 'home', 'methods' => ['GET']]));
     }
     redirectTo($graph, 'route:?:home', ['name' => 'home'], Confidence::Certain);
 
@@ -240,4 +241,53 @@ it('still links the same placeholder when the route has a readable URI', functio
     [$edge] = resolveGraph($graph)->graph->edges();
 
     expect($edge->to)->toBe('route:GET:/{?}/offers');
+});
+
+// ------------------------------------------------ one route definition, several ids
+
+/** A route defined once (`routes/web.php:3`) that a provider read under `count` prefixes. */
+function routesOfOneDefinition(Graph $graph, int $count, string $name = 'faq'): Graph
+{
+    foreach (range(1, $count) as $i) {
+        $graph->addNode(makeNode("route:GET:/p{$i}/faq", NodeType::Route, 'routes/web.php', 3, meta: ['name' => $name, 'uri' => "/p{$i}/faq", 'methods' => ['GET']]));
+    }
+
+    return $graph;
+}
+
+it('gives a name that matches one definition on several prefixes an inferred edge to each', function () {
+    $graph = redirectTo(routesOfOneDefinition(graphWithAction(), 3), 'route:?:faq', ['name' => 'faq'], Confidence::Certain);
+
+    $result = resolveGraph($graph);
+    $edges = array_map(fn ($e) => [$e->to, $e->confidence, $e->meta['resolved_by']], $result->graph->edges());
+    sort($edges);
+
+    expect($edges)->toBe([
+        ['route:GET:/p1/faq', Confidence::Inferred, 'name'],
+        ['route:GET:/p2/faq', Confidence::Inferred, 'name'],
+        ['route:GET:/p3/faq', Confidence::Inferred, 'name'],
+    ])->and($result->graph->node('route:?:faq'))->toBeNull()
+        ->and($result->unresolved)->toBe([]);
+});
+
+it('leaves a name unresolved when it matches more than three routes, or routes that are not one definition', function () {
+    $four = resolveGraph(redirectTo(routesOfOneDefinition(graphWithAction(), 4), 'route:?:faq', ['name' => 'faq']));
+    expect($four->unresolved)->toHaveCount(1)->and($four->graph->node('route:?:faq'))->not->toBeNull();
+
+    // Two definitions of one name (another line, or another file) are not the same route read twice.
+    foreach ([['routes/web.php', 9], ['routes/other.php', 3]] as [$file, $line]) {
+        $graph = routesOfOneDefinition(graphWithAction(), 1)
+            ->addNode(makeNode('route:GET:/other/faq', NodeType::Route, $file, $line, meta: ['name' => 'faq', 'uri' => '/other/faq', 'methods' => ['GET']]));
+        $result = resolveGraph(redirectTo($graph, 'route:?:faq', ['name' => 'faq']));
+
+        expect($result->unresolved)->toHaveCount(1)
+            ->and(collect($result->graph->edges())->pluck('to')->all())->toBe(['route:?:faq']);
+    }
+});
+
+it('does not split a match by URI, only by name', function () {
+    $graph = routesOfOneDefinition(graphWithAction(), 2);
+    $result = resolveGraph(redirectTo($graph, 'route:?:/faq', ['uri' => '/faq']));
+
+    expect($result->unresolved)->toHaveCount(1);
 });

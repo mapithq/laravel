@@ -268,17 +268,18 @@ it('does not reach an unreadable-prefix route from a redirect', function () {
         ->toBe([['to' => 'route:?:/{config(admin.prefix)}/settings', 'confidence' => 'inferred']]);
 });
 
-it('reads the route layer of the multi-domain fixture as EXPECTED.md says, apart from what then: adds', function () {
+it('reads the route layer of the multi-domain fixture as EXPECTED.md says', function () {
     $graph = new Graph;
     (new RouteExtractor)->extract(ProjectFiles::for(__DIR__.'/../../Fixtures/apps/multi-domain'), $graph);
 
     $expected = ExpectedGraph::fromFile(__DIR__.'/../../Fixtures/apps/multi-domain/EXPECTED.md')->nodeIds('route');
-    $expected = array_values(array_filter($expected, static fn (string $id): bool => ! str_starts_with($id, 'route:?:') && $id !== 'route:GET:/{locale}/v2/faq'));
+    $expected = array_values(array_filter($expected, static fn (string $id): bool => ! str_starts_with($id, 'route:?:')));
     sort($expected, SORT_STRING);
 
     expect(routeIds($graph))->toBe($expected)
         ->and($graph->node('route:GET:/{?}/offers')->line)->toBe(35)
         ->and($graph->node('route:GET:/login')->meta['view'])->toBe('login')
         ->and($graph->node('route:GET:env(REPORTS_DOMAIN)/login')->meta['view'])->toBe('reports-login')
-        ->and($graph->node('route:GET:env(REPORTS_DOMAIN)/login')->line)->toBe(27);
+        ->and($graph->node('route:GET:env(REPORTS_DOMAIN)/login')->line)->toBe(27)
+        ->and($graph->node('route:GET:/{locale}/v2/faq')->line)->toBe(5);
 });

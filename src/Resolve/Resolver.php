@@ -37,15 +37,17 @@ final class Resolver
         $bySuffix = [];
         /** @var array<string, Evidence> $byAlias canonical placeholder ids matched through an app's alias map, and where the map says so */
         $byAlias = [];
+        /** @var array<string, list<string>> $splits canonical placeholder id => the routes of one definition its name matches */
+        $splits = [];
         $unresolved = [];
 
-        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved);
+        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved, $splits);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
         $resolved = new Graph;
         foreach ($nodes as $key => $node) {
-            if (! isset($renames[$key])) {
+            if (! isset($renames[$key]) && ! isset($splits[$key])) {
                 $resolved->addNode($node);
             }
         }
@@ -69,38 +71,39 @@ final class Resolver
             $from = Node::canonicalId($edge->from);
             $to = Node::canonicalId($edge->to);
             $newFrom = $renames[$from] ?? $edge->from;
-            $newTo = $renames[$to] ?? $edge->to;
+            // A name that matches one definition on several domains or prefixes gives an edge to each.
+            foreach ($splits[$to] ?? [$renames[$to] ?? $edge->to] as $newTo) {
+                $missing = $resolved->node($newFrom) === null ? $newFrom : ($resolved->node($newTo) === null ? $newTo : null);
+                if ($missing !== null) {
+                    $unresolved[] = new UnresolvedReference(UnresolvedReference::DANGLING_EDGE, $edge->id(), $edge->evidence, $missing);
 
-            $missing = $resolved->node($newFrom) === null ? $newFrom : ($resolved->node($newTo) === null ? $newTo : null);
-            if ($missing !== null) {
-                $unresolved[] = new UnresolvedReference(UnresolvedReference::DANGLING_EDGE, $edge->id(), $edge->evidence, $missing);
+                    continue;
+                }
 
-                continue;
-            }
+                $confidence = $edge->confidence;
+                $meta = $edge->meta;
+                $evidence = $edge->evidence;
+                if (isset($byName[$from]) || isset($byName[$to])) {
+                    // Finding the route does not settle which ternary branch runs, or what an app helper built.
+                    $guessed = ($meta['via'] ?? null) === 'ternary' || str_starts_with((string) ($meta['via'] ?? ''), 'helper:');
+                    $confidence = $guessed ? $confidence : Confidence::Certain;
+                    $meta['resolved_by'] = 'name';
+                }
+                if (isset($byAlias[$from]) || isset($byAlias[$to])) {
+                    $confidence = Confidence::Inferred;
+                    $meta['resolved_by'] = 'alias';
+                    $evidence = [...$evidence, $byAlias[$from] ?? $byAlias[$to]];
+                }
+                if (isset($bySuffix[$from]) || isset($bySuffix[$to])) {
+                    $confidence = Confidence::Inferred;
+                    $meta['resolved_by'] = 'name-suffix';
+                }
+                if (isset($unlinked[$from]) || isset($unlinked[$to])) {
+                    $confidence = Confidence::Inferred;
+                }
 
-            $confidence = $edge->confidence;
-            $meta = $edge->meta;
-            $evidence = $edge->evidence;
-            if (isset($byName[$from]) || isset($byName[$to])) {
-                // Finding the route does not settle which ternary branch runs, or what an app helper built.
-                $guessed = ($meta['via'] ?? null) === 'ternary' || str_starts_with((string) ($meta['via'] ?? ''), 'helper:');
-                $confidence = $guessed ? $confidence : Confidence::Certain;
-                $meta['resolved_by'] = 'name';
+                $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $evidence, $meta));
             }
-            if (isset($byAlias[$from]) || isset($byAlias[$to])) {
-                $confidence = Confidence::Inferred;
-                $meta['resolved_by'] = 'alias';
-                $evidence = [...$evidence, $byAlias[$from] ?? $byAlias[$to]];
-            }
-            if (isset($bySuffix[$from]) || isset($bySuffix[$to])) {
-                $confidence = Confidence::Inferred;
-                $meta['resolved_by'] = 'name-suffix';
-            }
-            if (isset($unlinked[$from]) || isset($unlinked[$to])) {
-                $confidence = Confidence::Inferred;
-            }
-
-            $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $evidence, $meta));
         }
 
         usort($unresolved, static fn (UnresolvedReference $a, UnresolvedReference $b): int => strcmp($a->kind, $b->kind) ?: strcmp($a->id, $b->id));
@@ -110,12 +113,14 @@ final class Resolver
 
     /**
      * `route:?:` placeholders, by route name, handling action, or method and URI.
-     * Exactly one match rewrites it; none or several leaves the placeholder in place. A
+     * Exactly one match rewrites it; none or several leaves the placeholder in place, except that a
+     * name matching up to three routes that are one definition (same file, line and name, read under
+     * several domains or prefixes) gives an inferred edge to each. A
      * placeholder that says `suffix` (a name from a script, where the app may build its own
      * prefix) is first looked up in the app's own alias map (see RouteAliases), then may match
      * the one route whose name ends with `.` and that name: both inferred.
      */
-    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved): void
+    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits): void
     {
         $names = $uris = $actions = [];
         foreach ($graph->edges() as $edge) {
@@ -175,6 +180,14 @@ final class Resolver
 
                 continue;
             }
+            if ($named !== [] && count($named) <= self::MAX_SPLIT && $this->oneDefinition($named, $nodes)) {
+                // One route written once, seen on several domains or prefixes: each is a possible target.
+                $splits[$key] = $named;
+                $byName[$key] = true;
+                $unlinked[$key] = true;
+
+                continue;
+            }
             if ($matches === [] && ($node->meta['suffix'] ?? false) === true && isset($node->meta['name'])) {
                 $ending = array_values(array_filter(array_keys($names), static fn (string $name): bool => str_ends_with($name, '.'.$node->meta['name'])));
                 $ids = [];
@@ -194,6 +207,30 @@ final class Resolver
             $unlinked[$key] = true;
             $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence, null, $this->lookedFor($node));
         }
+    }
+
+    /** Routes of one definition a name may match before the edge is left unresolved (ADR 0034). */
+    private const MAX_SPLIT = 3;
+
+    /**
+     * Whether routes are one definition read more than once: the same file, line and name. They differ only
+     * in the domain or prefix a condition or a variable gave their group.
+     *
+     * @param  list<string>  $ids
+     * @param  array<string, Node>  $nodes
+     */
+    private function oneDefinition(array $ids, array $nodes): bool
+    {
+        $first = $nodes[Node::canonicalId($ids[0])];
+        foreach ($ids as $id) {
+            $node = $nodes[Node::canonicalId($id)];
+            if ($node->file === null || $node->file !== $first->file || $node->line !== $first->line
+                || ($node->meta['name'] ?? null) !== ($first->meta['name'] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
