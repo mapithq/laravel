@@ -53,7 +53,7 @@ it('reads the targets written in both branches of a ternary', function (string $
 it('reads visible text', function () {
     $labels = new LabelResolver;
 
-    expect($labels->text("<span class=\"a>b\">{{ __('Save') }}</span>\n  @if(\$x) now @endif"))->toBe('Save now')
-        ->and($labels->text('{{ $post->title }}'))->toBe('{{ $post->title }}')
-        ->and($labels->attribute([':title' => "__('Edit')"]))->toBe('Edit');
+    expect($labels->text("<span class=\"a>b\">{{ __('Save') }}</span>\n  @if(\$x) now @endif")->text)->toBe('Save now')
+        ->and($labels->text('{{ $post->title }}')->text)->toBe('{{ $post->title }}')
+        ->and($labels->attribute([':title' => "__('Edit')"])?->text)->toBe('Edit');
 });

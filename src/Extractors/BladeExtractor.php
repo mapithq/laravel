@@ -218,6 +218,7 @@ final class BladeExtractor implements Extractor
         $proof = [...$evidence, ...array_map(fn (int $line): Evidence => $this->evidence($source, $file, $line), $roleLines)];
         $meta = array_filter([
             ...$element->meta,
+            ...($element->label->meta ?? []),
             'page' => $view,
             'target_kind' => $element->target?->kind,
             'params' => $element->target?->params,
@@ -226,7 +227,7 @@ final class BladeExtractor implements Extractor
         ], static fn ($v): bool => $v !== null && $v !== []);
 
         $this->graph->addNode(new Node(
-            $id, NodeType::UiElement, $element->label ?? "{$element->kind} {$target}",
+            $id, NodeType::UiElement, $element->label?->text ?? "{$element->kind} {$target}",
             $file, $element->lines[0], $meta, Confidence::Certain, $proof,
         ));
         $this->graph->addEdge(new Edge("page:{$view}", $id, EdgeType::Contains, Confidence::Certain, [$evidence[0]]));
