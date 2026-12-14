@@ -65,6 +65,14 @@ it('reads a wrapper whose prefix is an app function that returns one literal, or
         ->and(wrapper($php, 'b')->name('x.y'))->toBe('panel.x.y');
 });
 
+it('reads an env default like a config default, in the wrapper or in the prefix function', function () {
+    $php = "function pfx() { return env('SHOP_PREFIX', 'panel'); } function a(\$n) { return view(pfx().'.'.\$n); } function b(\$n) { return view(env('SHOP_PREFIX', 'panel.').\$n); }";
+
+    expect(wrapper($php, 'a')->name('x.y'))->toBe('panel.x.y')
+        ->and(wrapper($php, 'a')->plain)->toBeFalse()
+        ->and(wrapper($php, 'b')->name('x.y'))->toBe('panel.x.y');
+});
+
 it('does not read a prefix that is more than one literal', function (string $php) {
     expect(wrapper($php, 'a'))->toBeNull();
 })->with([
@@ -72,6 +80,9 @@ it('does not read a prefix that is more than one literal', function (string $php
     'a function with a parameter' => ["function pfx(\$x) { return 'panel'; } function a(\$n) { return view(pfx().'.'.\$n); }"],
     'a function that does something before it returns' => ["function pfx() { logger('x'); return 'panel'; } function a(\$n) { return view(pfx().'.'.\$n); }"],
     'a function that returns a call' => ["function pfx() { return auth()->getDefaultDriver(); } function a(\$n) { return view(pfx().'.'.\$n); }"],
+    'env without a default' => ["function a(\$n) { return view(env('SHOP_PREFIX').\$n); }"],
+    'env with a variable default' => ["function pfx() { return env('SHOP_PREFIX', \$x); } function a(\$n) { return view(pfx().\$n); }"],
+    'env with a named argument' => ["function a(\$n) { return view(env(key: 'K', default: 'p.').\$n); }"],
     'config without a default' => ["function a(\$n) { return view(config('shop.p').\$n); }"],
     'config with a non-literal default' => ["function a(\$n) { return view(config('shop.p', \$x).\$n); }"],
     'an unknown function' => ['function a($n) { return view(nothere().$n); }'],

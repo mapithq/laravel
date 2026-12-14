@@ -31,7 +31,8 @@ views (counts only; the app is not named in the repository).
 and the first argument of the `view()` / `route()` call in that `return` is, in order:
 
 - literals: a string, a zero-argument app function whose whole body is `return '<literal>';` (one level), or
-  `config('key', '<literal>')` (the default is the value);
+  `config('key', '<literal>')` / `env('KEY', '<literal>')` (the default is the value; the function may also return that call;
+  `env()` is read like `config()` because a real app used it for its prefix; the edge is `inferred` anyway);
 - then the first parameter of the function, either as it is or after
   `Str::startsWith($p, P) ? str_replace(P, R, $p) : $p` (or `str_starts_with`), where `P` is also the literal prefix that is added back.
 

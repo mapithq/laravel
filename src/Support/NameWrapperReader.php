@@ -127,11 +127,9 @@ final class NameWrapperReader
             if ($args === [] && ($constant = $this->functions->constant($name)) !== null) {
                 return [['lit', 'value' => $constant]];
             }
-            if (strtolower($name) === 'config' && count($args) === 2 && $args[0] instanceof String_ && $args[1] instanceof String_) {
-                return [['lit', 'value' => $args[1]->value]];
-            }
+            $default = AppFunctions::literalOrDefault($expr);
 
-            return null;
+            return $default === null ? null : [['lit', 'value' => $default]];
         }
         if ($expr instanceof Expr\Ternary && $expr->if !== null) {
             return $this->strip($expr);

@@ -3,6 +3,9 @@
 namespace Mapit\Support;
 
 use InvalidArgumentException;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 
@@ -50,7 +53,10 @@ final class AppFunctions
         return ($this->functions[strtolower($name)] ?? false) ?: null;
     }
 
-    /** The string a function with no parameters returns, when its whole body is `return '<literal>';`. */
+    /**
+     * The string a function with no parameters returns, when its whole body is `return '<literal>';`,
+     * or `return config('key', '<literal>');` / `return env('KEY', '<literal>');` (the default is the value).
+     */
     public function constant(string $name): ?string
     {
         $function = $this->find($name);
@@ -60,9 +66,23 @@ final class AppFunctions
         $stmts = array_values(array_filter($function['node']->stmts, static fn ($s): bool => ! $s instanceof Stmt\Nop));
         $return = $stmts[0] ?? null;
 
-        return $return instanceof Stmt\Return_ && $return->expr instanceof String_
-            ? $return->expr->value
-            : null;
+        return $return instanceof Stmt\Return_ && $return->expr !== null ? self::literalOrDefault($return->expr) : null;
+    }
+
+    /** `'x'`, or the literal default of `config('k', 'x')` / `env('K', 'x')`. */
+    public static function literalOrDefault(Expr $expr): ?string
+    {
+        if ($expr instanceof String_) {
+            return $expr->value;
+        }
+        if ($expr instanceof Expr\FuncCall && $expr->name instanceof Name && in_array(strtolower($expr->name->getLast()), ['config', 'env'], true)) {
+            [$key, $default] = array_pad($expr->args, 2, null);
+            $positional = static fn ($arg): bool => $arg instanceof Arg && ! $arg->unpack && $arg->name === null && $arg->value instanceof String_;
+
+            return $positional($key) && $positional($default) ? $default->value->value : null;
+        }
+
+        return null;
     }
 
     /** @param  array<Stmt>  $stmts */
