@@ -22,6 +22,10 @@ final class BrokenLinks implements Check
         $names = null;
         foreach ($index->nodes(NodeType::UiElement) as $element) {
             foreach ($index->outgoing($element->id, EdgeType::NavigatesTo, EdgeType::SubmitsTo) as $edge) {
+                // A name an app helper built (`helper:<fn>`) is a reading: the helper may skip a missing route.
+                if (str_starts_with((string) ($edge->meta['via'] ?? ''), 'helper:')) {
+                    continue;
+                }
                 $target = $index->graph->node($edge->to);
                 $name = $target?->meta['name'] ?? null;
                 if ($target === null || ($target->meta['unresolved'] ?? false) !== true || ! is_string($name) || self::isDynamic($name)) {

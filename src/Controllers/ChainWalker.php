@@ -43,7 +43,7 @@ final class ChainWalker
     ) {
         $this->locator = new ClassLocator($files);
         $this->kinds = new ClassKinds($this->locator, $files);
-        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files), $inertia);
+        $this->analyzer = new MethodAnalyzer($this->locator, $this->kinds, new ServiceConfig($files), $inertia, ViewHelpers::of($files));
         $this->implementations = new Implementations($files, $this->locator, $this->kinds);
     }
 

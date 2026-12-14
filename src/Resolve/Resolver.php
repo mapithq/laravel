@@ -82,8 +82,9 @@ final class Resolver
             $meta = $edge->meta;
             $evidence = $edge->evidence;
             if (isset($byName[$from]) || isset($byName[$to])) {
-                // Finding the route does not settle which ternary branch runs.
-                $confidence = ($meta['via'] ?? null) === 'ternary' ? $confidence : Confidence::Certain;
+                // Finding the route does not settle which ternary branch runs, or what an app helper built.
+                $guessed = ($meta['via'] ?? null) === 'ternary' || str_starts_with((string) ($meta['via'] ?? ''), 'helper:');
+                $confidence = $guessed ? $confidence : Confidence::Certain;
                 $meta['resolved_by'] = 'name';
             }
             if (isset($byAlias[$from]) || isset($byAlias[$to])) {
