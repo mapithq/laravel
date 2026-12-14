@@ -77,11 +77,25 @@ redirect's base is its own route.
 **Doctor, impact and viewer** name the domain and base: "No route for GET /{locale}/v2/pricing
 (relative to /{locale}/v2/products on shop.example.test)", and `GET admin.example.test/login`.
 
-## Not decided here
+## Routes whose prefix cannot be read
 
-- How the id of a route whose prefix could not be read is spelled. The plan says such a route is left
-  out of URI matching and is never at a bare URI. The spelling, and its fixture row, come with the change
-  that reads prefixes (`fix/routes-unreadable-domain-prefix`).
+A group prefix that is not a literal (`prefix(Locale::prefix())`, a constant, `env()`, `config()`,
+`withRouting(apiPrefix: ...)`) is never dropped. Its place in the URI is the segment `{?}`:
+`route:GET:/{?}/offers`. One `{?}` stands for any number of segments, none included, because a locale
+package may return an empty string.
+- The route has `meta.uri_unreadable` and `meta.prefix_source` (`env:<KEY>`, `config:<key>` or
+  `expression`). It is left out of matching a link by URI, so a link can never reach it by a path it does
+  not have, and it is never at a bare URI. It is still matched by its name.
+- The id is the same on every machine. In runtime mode, when the static reader found the route, the id and
+  the URI are the static ones (`/{?}/offers`), not the booted `fr/offers`, which depends on the locale of
+  the machine. A route the static reader could not read keeps the URI the router reports.
+- The runtime match is by id first. When the id misses (an `env()` domain, an unreadable prefix), the
+  static route with the same methods and name, a domain that fits (a non-literal domain fits any booted
+  value, an empty one included) and a URI that fits (`{?}` matches any segments) is the match, if exactly
+  one id fits. Otherwise the booted route stays as the router reports it.
+- Two routes that differ only in an unreadable prefix share one id (`prefix(a())->get('/x')` and
+  `prefix(b())->get('/x')`), and so do two different non-literal domains written `?`. The graph shows one
+  node for them. This is the cost of an id that does not depend on the machine.
 
 ## Consequences
 

@@ -4,6 +4,11 @@ All notable changes to `mapit` will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+- A route group whose domain is `env()` or `config()` is no longer merged with a route that has no domain. In static and in runtime mode the route is written as the source says it, `route:GET:env(REPORTS_DOMAIN)/reports`, the same id on every machine (it used to be the plain URI in static mode and the value of the local `.env` in runtime mode). The route gets `meta.domain_source`, and `meta.domain_params` for a wildcard domain. A domain that is neither a literal nor `env()` / `config()` is written `?` (ADR 0034). Ids of such routes change once.
+- A route group whose prefix is not a literal (a function call, a constant, `env()`, `config()`, `withRouting(apiPrefix:)`) is no longer read as having no prefix, which put its routes at the wrong URI and let links match them. The unreadable part is the segment `{?}` (`route:GET:/{?}/offers`), the route gets `meta.uri_unreadable` and `meta.prefix_source`, and it is not matched to a link by its URI. It is still matched by its name. In runtime mode such a route keeps the static id instead of the prefix of this machine.
+- Runtime mode: when a booted route has no static route with the same id, a unique static route with the same methods and name, a fitting domain and a fitting URI now gives it its file and line.
+
 ### Added
 - ADR 0034 and a graph schema section for domain-aware routes and relative links (documentation only: a scan is unchanged), and the invented `multi-domain` test fixture with its hand-written `EXPECTED.md`. The code follows in separate changes.
 

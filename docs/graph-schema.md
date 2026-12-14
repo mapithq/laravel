@@ -242,12 +242,18 @@ work as in any view. `component` is a reserved view namespace here.
 ### Domains, prefixes and relative links
 
 Specified by [ADR 0034](decisions/0034-domains-and-relative-links.md). All keys are optional and
-added, so `schema_version` stays 1. **Status: not written yet.** The changes that follow the ADR add
-them one by one; until then a scan does not emit these keys and still spells a non-literal domain the
-old way.
+added, so `schema_version` stays 1. **Status: the route keys are written** (`domain_source`,
+`domain_params`, `prefix_source`, `uri_unreadable`). The edge and placeholder keys are not written yet;
+the changes that follow the ADR add them one by one.
 
 A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
 `config(key)`, else `?` (`route:GET:env(REPORTS_DOMAIN)/reports`), in static and in runtime mode.
+
+A group prefix that is not a literal is never dropped: its place in the URI is the segment `{?}`
+(`route:GET:/{?}/offers`, `route:GET:/{locale}/{?}/cart`). One `{?}` stands for any number of segments,
+none included. The same id is used in runtime mode when the static reader found the route, so it does not
+depend on the machine. Two routes that differ only in an unreadable prefix share one id. In runtime mode a
+route the static reader could not read keeps the URI the router reports.
 
 | Where | Meta |
 |---|---|
