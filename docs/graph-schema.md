@@ -111,6 +111,14 @@ when a `before()` method can bypass them.
 `meta.csrf: false` when a form that is not `GET` has no `@csrf`, `_token` input or
 `csrf_field()` / `csrf_token()` (absent otherwise).
 
+**App view and route helpers (ADR 0037):** a global function in a file of `composer.json` `autoload.files` that ends in `view()` or
+`route()` and builds the name from its first parameter (`return view('panel.' . $name)`, `Route::has($n) ? route($n, ...) : ''`) is
+followed for a call with one string literal. A `renders` edge from a controller gets `meta.via: helper:<function>` and is `certain` only
+for a wrapper that is one `return view('<literal>' . $name, ...)`, else `inferred`. A link or form whose `href` / `action` is
+`{{ shopRoute('orders.update', $order) }}` gets the route name the function builds (`panel.orders.update`) as its target, an edge with
+`meta.via: helper:<function>` (and `meta.ternary: true` inside a ternary), `inferred`, and `meta.params` from the argument the function
+hands to `route()`. The `ui_element` id has that name as its target. `mapit:doctor` does not report `broken_link` for such an edge.
+
 **Blade `ui_element` label meta (ADR 0035):** when the whole visible text of an element is one translation
 call (`__`, `trans`, `trans_choice`, `Lang::get`, `Lang::choice`, `@lang`, `@choice`) with a string
 literal key, the label is the text Laravel would print for the key and the key moves to `meta.label_key`. The text is looked up where
@@ -311,9 +319,9 @@ Use `from`, `to` and `type`.
 |---|---|---|---|
 | `contains` | page | ui_element | The view contains the element. |
 | `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
-| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`). |
-| `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
-| `submits_to` | ui_element | route | Form action. |
+| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`), an app function that wraps `view()` (`meta.via: helper:<function>`, ADR 0037). |
+| `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). From a link through an app function that wraps `route()`: `meta.via: helper:<function>`, always `inferred` (ADR 0037). |
+| `submits_to` | ui_element | route | Form action. Through an app `route()` wrapper: `meta.via: helper:<function>`, `inferred`. |
 | `handled_by` | route | controller_action | |
 | `protected_by` | route, ui_element | middleware | From a route, `meta.position` keeps the order. From an element, `@auth` / `@guest`: `meta.via`, `meta.guard`, `meta.negated`. |
 | `validated_by` | controller_action | form_request | |

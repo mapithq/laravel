@@ -1,0 +1,71 @@
+# 0037. Rendered fragments, script requests and the app's own view and route helpers
+
+Status: accepted for the part below (app helpers). The other parts of
+`docs/plans/2026-12-14-rendered-view-responses.md` (fragments, script requests, service renders, viewer rules) add
+their own sections here when they land.
+
+## Context
+
+Many apps wrap `view()` and `route()` in their own global functions:
+
+```php
+function shopView(string $view, $data = [], $mergeData = []) { return view('panel.' . $view, $data, $mergeData); }
+
+function shopRoute($route, $parameters = [], bool $absolute = true): string {
+    $route = Str::startsWith($route, panelGuard() . '.') ? str_replace(panelGuard() . '.', '', $route) : $route;
+    $route = panelGuard() . '.' . $route;
+
+    return Route::has($route) ? route($route, $parameters, $absolute) : '';
+}
+```
+
+Mapit did not follow them. A controller that returns `shopView('orders.index')` had no `renders` edge, so Trace showed no
+route or service for that page. A link written `{{ shopRoute('orders.update', $order) }}` had no target (`POST:?`).
+On the app that led to this decision, one `view()` wrapper had 30 calls in controllers and one `route()` wrapper had 929 calls in 216
+views (counts only; the app is not named in the repository).
+
+## Decision
+
+**What is a wrapper.** A function declared in a file that `composer.json` lists in `autoload.files` (or `autoload-dev.files`; not in
+`vendor/`), found by its name, with no app-specific names. It is read, never run. Its body is plain assignments and one `return`,
+and the first argument of the `view()` / `route()` call in that `return` is, in order:
+
+- literals: a string, a zero-argument app function whose whole body is `return '<literal>';` (one level), or
+  `config('key', '<literal>')` (the default is the value);
+- then the first parameter of the function, either as it is or after
+  `Str::startsWith($p, P) ? str_replace(P, R, $p) : $p` (or `str_starts_with`), where `P` is also the literal prefix that is added back.
+
+A `route()` wrapper may be `Route::has(<same name>) ? route(<name>, ...) : ''`. The parameter handed on as the second argument of
+`route()` is the route's parameters. Anything else is not a wrapper: a condition, a second statement that is not an assignment,
+a call on the name (`strtoupper($name)`), text after the name, `->with()` after `view()`, a function declared twice, a variadic or
+by-reference first parameter. A call to such a function is left as it is today.
+
+**The name for a call.** Only a call whose first argument is one string literal is read; any other argument leaves the call as
+today (a controller gives no edge, a Blade target is dynamic). The name is computed as the code would run for that literal: with the
+strip step, a name that already has the prefix keeps it once. When the strip step would leave a space in the name
+(`str_replace('panel.', ' ', ...)`), no name can be told and the call is not read.
+
+**Confidence and meta.**
+- `renders` from a `view()` wrapper: `certain` when the wrapper is exactly one `return view('<literal>' . $name, ...)` or `return view($name, ...)`
+  (what the code states), `inferred` for any other wrapper (a prefix from a function or from `config()`, a local assignment, the strip step).
+- `navigates_to` / `submits_to` from a `route()` wrapper: always `inferred`, because the name is built by app code that may change.
+  The resolver keeps it `inferred` when it finds the route by name.
+- Every such edge has `meta.via: helper:<function>` (the function as declared). An edge from a ternary whose branches call wrappers also has `meta.ternary: true`.
+- `mapit:doctor` does not report `broken_link` for these edges: the wrapper above gives an empty link for a missing route, so the page does not fail.
+
+**Ids.** A `ui_element` id contains its target, so an element that had no target (`...:POST:?`) now has the route name
+(`...:POST:panel.orders.update`), as it would for a literal `route('panel.orders.update')`. A node or an edge that does not call a wrapper keeps its id. `schema_version`
+stays 1.
+
+## Consequences
+
+- Where a wrapper is read, the controller reaches its page and the button reaches its route, so Trace shows route, services and models for these pages.
+- The prefix of a route wrapper is a reading of the code, not a fact, hence `inferred`; a wrong guess shows as an unresolved placeholder, not as a wrong link.
+- Cost: `composer.json` and the autoloaded files are parsed once per extractor that walks controllers or Blade.
+
+## Not done
+
+- Wrappers that are methods (`$this->view('x')`, a base controller method), macros, or functions in files Composer does not autoload.
+- Names that are not one literal (`shopView($name)`, `shopView("orders.{$type}")`): they stay unresolved, as `view($name)` does.
+- Wrappers that choose between several names, or that call another wrapper.
+- A route name parameter that is not the first parameter.
