@@ -334,7 +334,7 @@ final class ViewScanner
         }
     }
 
-    private function submitter(Token $token, int $line, ?string $label): void
+    private function submitter(Token $token, int $line, ?Label $label): void
     {
         if ($this->form !== null) {
             $this->form['buttons'][] = [
@@ -452,7 +452,7 @@ final class ViewScanner
      * @param  list<int>  $lines
      * @param  array<string, mixed>  $meta
      */
-    private function add(Token $token, array $lines, string $kind, string $method, ?Target $target, ?string $label, array $meta = []): void
+    private function add(Token $token, array $lines, string $kind, string $method, ?Target $target, ?Label $label, array $meta = []): void
     {
         $this->elements[] = new ViewElement(
             $token->offset, $lines, $kind, $method, $target, $label, $this->guards(),
@@ -460,9 +460,9 @@ final class ViewScanner
         );
     }
 
-    private function labelOf(Token $token, int $index): ?string
+    private function labelOf(Token $token, int $index): ?Label
     {
-        $text = '';
+        $text = new Label('');
         if (! $token->selfClosing) {
             $depth = 0;
             for ($i = $index + 1, $count = count($this->tokens); $i < $count; $i++) {
@@ -479,6 +479,6 @@ final class ViewScanner
             }
         }
 
-        return $text !== '' ? $text : $this->labels->attribute($token->attributes);
+        return ! $text->isEmpty() ? $text : $this->labels->attribute($token->attributes);
     }
 }

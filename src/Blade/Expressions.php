@@ -30,6 +30,21 @@ final class Expressions
         return array_map(static fn (Arg $arg): Expr => $arg->value, $call->getArgs());
     }
 
+    /** The one expression in `code` (the inside of a `{{ }}`), or null when it does not parse as one. */
+    public static function expression(string $code): ?Expr
+    {
+        if (trim($code) === '') {
+            return null;
+        }
+        $errors = new Collecting;
+        $stmts = PhpParserFactory::parser()->parse("<?php {$code};", $errors) ?? [];
+        if ($errors->hasErrors() || count($stmts) !== 1 || ! $stmts[0] instanceof Expression) {
+            return null;
+        }
+
+        return $stmts[0]->expr;
+    }
+
     public static function string(?Expr $expr): ?string
     {
         return $expr instanceof String_ ? $expr->value : null;

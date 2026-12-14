@@ -16,7 +16,7 @@ final readonly class ViewElement
         public string $kind,
         public string $method,
         public ?Target $target,
-        public ?string $label,
+        public ?Label $label,
         public array $guards,
         public array $meta = [],
     ) {}
