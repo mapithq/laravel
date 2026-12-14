@@ -90,3 +90,9 @@ Route::domain(env('SECOND_DOMAIN'))->group(function () {
 });
 
 Route::redirect('/old-settings', '/{config(admin.prefix)}/settings');
+
+Route::prefix(config('shop/prefix'))->get('/slash', fn () => 'ok')->name('slash');
+Route::domain(env('A/B'))->group(function () {
+    Route::view('/slashed', 'slashed')->name('slashed');
+});
+Route::prefix(Locale::prefix())->get('/clos', fn () => 'ok')->name('clos');

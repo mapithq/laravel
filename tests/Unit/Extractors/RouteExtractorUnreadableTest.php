@@ -61,6 +61,13 @@ it('reads env(), config() and any other domain expression, with its source', fun
         ->toMatchArray(['domain' => '?', 'domain_source' => 'expression']);
 });
 
+it('writes a key with a character outside [\\w.-] as an expression, for a domain and for a prefix', function () {
+    $graph = scanUnreadable();
+
+    expect($graph->node('route:GET:/{?}/slash')->meta['prefix_source'])->toBe('expression')
+        ->and($graph->node('route:GET:?/slashed')->meta)->toMatchArray(['domain' => '?', 'domain_source' => 'expression']);
+});
+
 it('lets an inner domain replace an unreadable one, as Laravel does, and lists wildcard parameters', function () {
     $graph = scanUnreadable();
 
@@ -120,7 +127,9 @@ it('lists exactly the routes of the fixture', function () {
         'route:GET:/nulls-array',
         'route:GET:/{?}',
         'route:GET:/{?}/chained',
+        'route:GET:/{?}/clos',
         'route:GET:/{?}/ctl',
+        'route:GET:/{?}/slash',
         'route:GET:/{config(app.api_prefix)}/invoices',
         'route:GET:/{?}/offers',
         'route:GET:/{?}/ping',
@@ -133,6 +142,7 @@ it('lists exactly the routes of the fixture', function () {
         'route:GET:/{config(admin.prefix)}/settings',
         'route:GET:/{locale}/{env(SHOP_PREFIX)}/cart',
         'route:GET:?/audit',
+        'route:GET:?/slashed',
         'route:GET:config(app.admin_domain)/users',
         'route:GET:env(FIRST_DOMAIN)/panel',
         'route:GET:env(REPORTS_DOMAIN)/login',

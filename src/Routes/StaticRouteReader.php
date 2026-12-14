@@ -846,7 +846,8 @@ final class StaticRouteReader
         }
         if ($expr instanceof Expr\FuncCall && $expr->name instanceof Node\Name && in_array($expr->name->toLowerString(), ['env', 'config'], true)) {
             $key = $this->literal($expr->args[0]->value ?? null);
-            if ($key !== null && $key !== '') {
+            // The same characters for a domain and a prefix segment (`RouteDefinition::unreadableSegment()`).
+            if ($key !== null && preg_match('/^[\w.\-]+$/', $key) === 1) {
                 return $expr->name->toLowerString().':'.$key;
             }
         }
