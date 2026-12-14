@@ -304,6 +304,126 @@ it('reads a provider with another class name, and a loop of prefixes it cannot r
         ->and($graph->node('route:GET:/{?}/offers')->meta['uri_unreadable'])->toBeTrue();
 });
 
+// ------------------------------------------------- chains kept in variables
+
+/** A provider whose `boot()` runs `$body` inside `$this->routes()`. */
+function providerWith(string $body): string
+{
+    return <<<PHP
+    <?php
+
+    namespace App\Providers;
+
+    use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
+    use Illuminate\Support\Facades\Route;
+
+    class RouteServiceProvider extends ServiceProvider
+    {
+        public function boot(): void
+        {
+            \$this->routes(function () {
+    {$body}
+            });
+        }
+    }
+    PHP;
+}
+
+it('follows a group held in a variable, the way a provider spells a prefix and a domain', function () {
+    $graph = scanTemp([
+        'app/Providers/RouteServiceProvider.php' => providerWith(<<<'PHP'
+                $admin = Route::middleware('admin')->prefix('erp');
+                $admin->name('admin.')->group(base_path('routes/admin.php'));
+
+                $shop = Route::domain('shop.example.test');
+                $shopV2 = $shop->prefix('v2')->middleware('web');
+                $shopV2->group(base_path('routes/v2.php'));
+        PHP),
+        'routes/admin.php' => routeFile("Route::view('/users', 'admin.users')->name('users');"),
+        'routes/v2.php' => routeFile("Route::view('/faq', 'v2.faq');"),
+    ]);
+
+    expect(routeIdsOf($graph))->toBe(['route:GET:/erp/users', 'route:GET:shop.example.test/v2/faq'])
+        ->and($graph->node('route:GET:/erp/users')->meta['name'])->toBe('admin.users');
+    $edges = collect($graph->edges())->where('type.value', 'protected_by')->where('from', 'route:GET:shop.example.test/v2/faq')->pluck('to')->all();
+    expect($edges)->toBe(['middleware:group:web']);
+});
+
+it('reads both chains of a variable that an if assigns again, and only the last when no if is involved', function () {
+    $graph = scanTemp([
+        'app/Providers/RouteServiceProvider.php' => providerWith(<<<'PHP'
+                $v2 = Route::prefix(Locale::prefix().'/v2');
+                if (isV2()) {
+                    $v2 = Route::domain(env('V2_DOMAIN'))->prefix(Locale::current());
+                }
+                $v2->group(base_path('routes/v2.php'));
+
+                $plain = Route::prefix('old');
+                $plain = Route::prefix('new');
+                $plain->group(base_path('routes/plain.php'));
+        PHP),
+        'routes/v2.php' => routeFile("Route::view('/faq', 'v2.faq');"),
+        'routes/plain.php' => routeFile("Route::view('/page', 'page');"),
+    ]);
+
+    expect(routeIdsOf($graph))->toBe(['route:GET:/new/page', 'route:GET:/{?}/faq', 'route:GET:env(V2_DOMAIN)/{?}/faq']);
+});
+
+it('does not follow a variable that holds anything but group attributes, or one set in another method', function () {
+    $graph = scanTemp([
+        'app/Providers/RouteServiceProvider.php' => providerWith(<<<'PHP'
+                $group = Route::prefix('one');
+                $group->group(base_path('routes/a.php'));
+                $group = somethingElse();
+                $group->group(base_path('routes/b.php'));
+
+                $current = Route::current();
+                $current->get('/never', fn () => 1);
+        PHP),
+        'routes/a.php' => routeFile("Route::view('/a', 'a');"),
+        'routes/b.php' => routeFile("Route::view('/b', 'b');"),
+    ]);
+
+    // A variable assigned something that is not a chain of group attributes is not followed, and nothing else is guessed.
+    expect(routeIdsOf($graph))->toBe(['route:GET:/one/a']);
+});
+
+it('does not let a method see the variables of another', function () {
+    $provider = <<<'PHP'
+    <?php
+
+    namespace App\Providers;
+
+    use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
+    use Illuminate\Support\Facades\Route;
+
+    class RouteServiceProvider extends ServiceProvider
+    {
+        public function boot(): void
+        {
+            $this->routes(function () {
+                $group = Route::prefix('one');
+                $this->mapOther();
+                $group->group(base_path('routes/a.php'));
+            });
+        }
+
+        protected function mapOther(): void
+        {
+            $group->group(base_path('routes/b.php'));
+        }
+    }
+    PHP;
+
+    $graph = scanTemp([
+        'app/Providers/RouteServiceProvider.php' => $provider,
+        'routes/a.php' => routeFile("Route::view('/a', 'a');"),
+        'routes/b.php' => routeFile("Route::view('/b', 'b');"),
+    ]);
+
+    expect(routeIdsOf($graph))->toBe(['route:GET:/one/a']);
+});
+
 it('reads a routes() callback written as an arrow function', function () {
     $provider = <<<'PHP'
     <?php
@@ -398,7 +518,7 @@ it('reads a provider that bootstrap/providers.php lists', function () {
         'routes/v2.php' => routeFile("Route::view('/faq', 'v2.faq');"),
     ]);
 
-    expect(routeIdsOf($graph))->toBe(['route:GET:/login', 'route:GET:/{locale}/v2/faq']);
+    expect(routeIdsOf($graph))->toBe(['route:GET:/login', 'route:GET:/{locale}/v2/faq', 'route:GET:env(V2_DOMAIN)/{locale}/v2/faq']);
 });
 
 it('keeps the convention when the provider has no route calls', function () {

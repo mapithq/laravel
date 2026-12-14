@@ -24,9 +24,7 @@ class RouteServiceProvider extends ServiceProvider
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
 
-            Route::middleware('web')
-                ->prefix('{locale}/v2')
-                ->group(base_path('routes/v2.php'));
+            $this->mapV2Routes();
 
             Route::middleware('web')
                 ->domain(env('REPORTS_DOMAIN'))
@@ -36,6 +34,17 @@ class RouteServiceProvider extends ServiceProvider
                 ->prefix(config('shop.prefix'))
                 ->group(base_path('routes/account.php'));
         });
+    }
+
+    protected function mapV2Routes(): void
+    {
+        $v2 = Route::middleware('web')->prefix('{locale}/v2');
+
+        if (config('shop.v2_domain')) {
+            $v2 = Route::domain(env('V2_DOMAIN'))->middleware('web')->prefix('{locale}/v2');
+        }
+
+        $v2->group(base_path('routes/v2.php'));
     }
 
     protected function configureRateLimiting(): void

@@ -71,7 +71,7 @@ S under a day, M a few days, L a week or more.
 | R3 | A route under an unreadable prefix is matched to a link only by its route name, never by its URI. | `<a href="/fr/offers">` does not reach `route:GET:/{?}/offers` | v0.2 |
 | R4 | A `then:` or `using:` that is not a closure (an array callable, a variable) is not read, and neither is a `$this->booted(...)` callback in a route service provider. | `withRouting(then: [ShopRoutes::class, 'register'])` | v0.2 |
 | R5 | A `RouteServiceProvider` is read only from `app/Providers/`, and only when `config/app.php` or `bootstrap/providers.php` lists it. One in a module folder is not read. | `app/Modules/Shop/Providers/RouteServiceProvider.php` | v0.2 |
-| R6 | A provider's conditions and loops are not evaluated, so every branch is read as if it ran. The `$namespace` property is not read: an action written as `'Controller@method'` is assumed under `App\Http\Controllers` (`inferred`). | `if (config('shop.beta')) { $this->mapBetaRoutes(); }` | v0.2 |
+| R6 | A provider's conditions and loops are not evaluated, so every branch is read as if it ran, and a group variable that an `if` assigns again gives the file once under each chain (two ids for one route). The `$namespace` property is not read: an action written as `'Controller@method'` is assumed under `App\Http\Controllers` (`inferred`). | `if (config('shop.beta')) { $this->mapBetaRoutes(); }` | v0.2 |
 
 ## Permissions
 

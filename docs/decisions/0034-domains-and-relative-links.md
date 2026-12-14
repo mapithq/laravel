@@ -136,6 +136,12 @@ reader (`StaticRouteReader`) starts from more places than `web:` and `api:`:
     of its groups is `certain`, not `inferred`. A provider with none leaves the convention as it was.
   - With `withRouting(web:, api:)` as well (an app upgraded to Laravel 11), both are read; a route file that both
     load under the same group is one route.
+- **A group kept in a variable** (`$admin = Route::middleware('admin')->prefix($prefix);` and later
+  `$admin->name('admin.')->group(base_path('routes/admin.php'));`) is followed, in a provider and in a route file.
+  Only a chain of group attributes (`prefix`, `name`, `as`, `domain`, `namespace`, `controller`, `middleware`,
+  `withoutMiddleware`) is kept. When an `if` or a loop assigns the variable again, Mapit does not know which
+  assignment runs, so the variable holds both and the file is read once under each: a route may then exist twice,
+  on the two ids the two chains give. A variable set in another method or file is not visible.
 - Domains and prefixes in these places follow the same rules as in a route file: a non-literal one is kept as
   the source says it, and a route under an unreadable prefix is matched by name only.
 

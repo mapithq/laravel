@@ -35,6 +35,9 @@ final class StaticRouteReader
 
     private const OTHER_TERMINALS = ['resource', 'apiResource', 'resources', 'apiResources', 'singleton', 'apiSingleton', 'view', 'inertia', 'redirect', 'permanentRedirect', 'group'];
 
+    /** Calls that only set what the routes of a group share: a chain of them can be kept in a variable. */
+    private const ATTRIBUTES = ['prefix', 'name', 'as', 'domain', 'namespace', 'controller', 'middleware', 'withoutMiddleware'];
+
     private const ANY_VERBS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
     /** verb => [http methods, uri suffix] */
@@ -82,6 +85,17 @@ final class StaticRouteReader
     private array $providerVisiting = [];
 
     /**
+     * Route chains kept in local variables (`$admin = Route::middleware('admin')->prefix($p);`), by variable
+     * name: every context the variable may hold, because a condition may assign it again.
+     *
+     * @var array<string, list<array<string, mixed>>>
+     */
+    private array $variables = [];
+
+    /** @var int how many statements deep (if, foreach, ...) the walk is, in the current scope */
+    private int $branch = 0;
+
+    /**
      * @param  list<string>|null  $anyVerbs  the verbs `Route::any()` and `Route::redirect()` register,
      *                                       when the caller knows them (the booted router does)
      */
@@ -98,6 +112,8 @@ final class StaticRouteReader
         $this->filesWalked = 0;
         $this->providerMethods = [];
         $this->providerVisiting = [];
+        $this->variables = [];
+        $this->branch = 0;
 
         $call = $this->routingCall($files);
         foreach ($call === null ? [] : $this->routingEntries($call) as $entry) {
@@ -217,9 +233,9 @@ final class StaticRouteReader
     {
         if (isset($entry['closure'])) {
             $closure = $entry['closure'];
-            $closure instanceof Closure
+            $this->scoped(fn () => $closure instanceof Closure
                 ? $this->walk($closure->stmts, 'bootstrap/app.php', $this->context())
-                : $this->walkExpr($closure->expr, 'bootstrap/app.php', $this->context());
+                : $this->walkExpr($closure->expr, 'bootstrap/app.php', $this->context()));
 
             return;
         }
@@ -306,7 +322,7 @@ final class StaticRouteReader
             return;
         }
         $this->providerVisiting[] = strtolower($name);
-        $this->walk($method->stmts, $file, $this->context());
+        $this->scoped(fn () => $this->walk($method->stmts, $file, $this->context()));
         array_pop($this->providerVisiting);
     }
 
@@ -361,7 +377,7 @@ final class StaticRouteReader
         }
         $this->visiting[] = $file;
         $this->filesWalked++;
-        $this->walk(PhpParserFactory::parse($this->files->read($file))->stmts, $file, $ctx);
+        $this->scoped(fn () => $this->walk(PhpParserFactory::parse($this->files->read($file))->stmts, $file, $ctx));
         array_pop($this->visiting);
     }
 
@@ -377,6 +393,7 @@ final class StaticRouteReader
             } elseif ($stmt instanceof Stmt\ClassLike || $stmt instanceof Stmt\Function_ || $stmt instanceof Stmt\ClassMethod) {
                 continue;
             } elseif ($stmt instanceof Stmt) {
+                $this->branch++;
                 foreach ($stmt->getSubNodeNames() as $name) {
                     $value = $stmt->{$name};
                     if (is_array($value)) {
@@ -385,8 +402,18 @@ final class StaticRouteReader
                         $this->walk([$value], $file, $ctx);
                     }
                 }
+                $this->branch--;
             }
         }
+    }
+
+    /** Runs a walk with its own variables: a method, a file or a callback does not see the caller's. */
+    private function scoped(callable $walk): void
+    {
+        [$variables, $branch] = [$this->variables, $this->branch];
+        [$this->variables, $this->branch] = [[], 0];
+        $walk();
+        [$this->variables, $this->branch] = [$variables, $branch];
     }
 
     /** @param  array<string, mixed>  $ctx */
@@ -394,6 +421,11 @@ final class StaticRouteReader
     {
         if ($expr instanceof Expr\Include_) {
             $this->include($expr->expr, $file, $ctx);
+
+            return;
+        }
+        if ($expr instanceof Expr\Assign && $expr->var instanceof Expr\Variable && is_string($expr->var->name)) {
+            $this->assign($expr->var->name, $expr->expr, $file, $ctx);
 
             return;
         }
@@ -422,11 +454,23 @@ final class StaticRouteReader
     /** @param  array<string, mixed>  $ctx */
     private function chain(Expr $expr, string $file, array $ctx): void
     {
-        $calls = $this->flatten($expr);
-        if ($calls === null) {
+        $resolved = $this->resolveChain($expr, $ctx);
+        if ($resolved === null) {
             return;
         }
 
+        // A chain that starts at a variable continues every context the variable may hold.
+        foreach ($resolved[0] as $start) {
+            $this->chainFrom($resolved[1], $file, $start);
+        }
+    }
+
+    /**
+     * @param  list<array{name: string, args: list<Arg>, line: int}>  $calls  root call first
+     * @param  array<string, mixed>  $ctx
+     */
+    private function chainFrom(array $calls, string $file, array $ctx): void
+    {
         $terminal = null;
         foreach ($calls as $i => $call) {
             if (in_array($call['name'], [...self::REGISTER, ...self::OTHER_TERMINALS], true)) {
@@ -461,6 +505,57 @@ final class StaticRouteReader
             in_array($call['name'], ['redirect', 'permanentRedirect'], true) => $this->redirect($call, $file, $ctx),
             default => $this->register($call, $file, $ctx),
         };
+    }
+
+    /**
+     * The calls of a chain and the contexts it starts from: `Route::...` starts from the context of the
+     * code around it, `$variable->...` from the contexts the variable holds.
+     *
+     * @param  array<string, mixed>  $ctx
+     * @return array{0: list<array<string, mixed>>, 1: list<array{name: string, args: list<Arg>, line: int}>}|null
+     */
+    private function resolveChain(Expr $expr, array $ctx): ?array
+    {
+        $calls = $this->flatten($expr);
+        if ($calls !== null) {
+            return [[$ctx], $calls];
+        }
+
+        $rest = [];
+        while ($expr instanceof MethodCall && $expr->name instanceof Node\Identifier) {
+            array_unshift($rest, ['name' => $expr->name->toString(), 'args' => $this->args($expr->args), 'line' => $expr->name->getStartLine()]);
+            $expr = $expr->var;
+        }
+        if ($rest !== [] && $expr instanceof Expr\Variable && is_string($expr->name) && isset($this->variables[$expr->name])) {
+            return [$this->variables[$expr->name], $rest];
+        }
+
+        return null;
+    }
+
+    /**
+     * `$admin = Route::middleware('admin')->prefix($prefix);` keeps the group's attributes in a variable that a
+     * later `$admin->group(...)` uses. Inside an `if` the variable may or may not be assigned again, so it then
+     * holds both; a chain that does anything else than set attributes is not kept.
+     *
+     * @param  array<string, mixed>  $ctx
+     */
+    private function assign(string $name, Expr $value, string $file, array $ctx): void
+    {
+        $resolved = $value instanceof MethodCall || $value instanceof StaticCall ? $this->resolveChain($value, $ctx) : null;
+
+        if ($resolved !== null && array_diff(array_column($resolved[1], 'name'), self::ATTRIBUTES) === []) {
+            $contexts = [];
+            foreach ($resolved[0] as $start) {
+                foreach ($resolved[1] as $call) {
+                    $start = $this->applyAttribute($start, $call['name'], $call['args'], $file, $call['line']);
+                }
+                $contexts[] = $start;
+            }
+            $this->variables[$name] = $this->branch > 0 ? [...($this->variables[$name] ?? []), ...$contexts] : $contexts;
+        } elseif ($this->branch === 0) {
+            unset($this->variables[$name]);
+        }
     }
 
     /** @return list<array{name: string, args: list<Arg>, line: int}>|null root call first */
