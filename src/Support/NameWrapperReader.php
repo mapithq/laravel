@@ -89,7 +89,7 @@ final class NameWrapperReader
             return null;
         }
         // Stripped and added back must be the same prefix, or the result is not `<prefix>.<name>`.
-        if ($last[0] === 'strip' && ! $unreadable && ($last['prefix'] === '' || $last['prefix'] !== $prefix)) {
+        if ($last[0] === 'strip' && ! $unreadable && $last['prefix'] !== $prefix) {
             return null;
         }
         $paramsIndex = null;
@@ -102,7 +102,7 @@ final class NameWrapperReader
             $declaration['name'], $sink, $prefix,
             $last[0] === 'strip' ? $last['prefix'] : null, $last[0] === 'strip' ? $last['replace'] : null,
             $guard !== null,
-            $sink === 'view' && $stmts === [] && $guard === null && $last[0] === 'param' && $reader->direct($args[0]),
+            $sink === 'view' && $stmts === [] && $last[0] === 'param' && $reader->direct($args[0]),
             $paramsIndex, $declaration['file'], $function->getStartLine(), $unreadable,
         );
     }

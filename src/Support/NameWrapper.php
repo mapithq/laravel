@@ -43,7 +43,8 @@ final readonly class NameWrapper
         }
         $name = $this->prefix.$value;
 
-        // The strip step of a real app may leave a space (`str_replace('p.', ' ', ...)`): no name has one.
+        // A strip step that puts a space in the name (`str_replace('p.', ' ', ...)`) builds `p. orders.show`. The name is
+        // computable, but a route name is looked up exactly and none has a space: a dead link in the app. No edge is drawn.
         return $name === '' || preg_match('/\s/', $name) ? null : $name;
     }
 }

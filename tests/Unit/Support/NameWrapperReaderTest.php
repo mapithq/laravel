@@ -183,3 +183,52 @@ it('finds a wrapper with the plain sink only', function () {
     expect(wrapper($php, 'a', 'route'))->toBeNull()
         ->and(wrapper("function a(\$n) { return route('p.'.\$n); }", 'a'))->toBeNull();
 });
+
+it('finds functions in every branch of a function_exists guard', function () {
+    $php = "if (! function_exists('a')) { function a(\$n) { return view('p.'.\$n); } } elseif (true) { function b(\$n) { return view('p.'.\$n); } } else { function c(\$n) { return view('p.'.\$n); } }";
+    $functions = AppFunctions::of(helperApp($php));
+
+    expect($functions->find('a'))->not->toBeNull()
+        ->and($functions->find('b'))->not->toBeNull()
+        ->and($functions->find('c'))->not->toBeNull();
+});
+
+it('reads Route::has around route() only, never around view()', function () {
+    $php = "function r(\$n) { return Route::has(\$n) ? view(\$n) : ''; } function v(\$n) { return Route::has('p.'.\$n) ? view('p.'.\$n) : ''; }";
+
+    expect(wrapper($php, 'r'))->toBeNull()
+        ->and(wrapper($php, 'v'))->toBeNull();
+});
+
+it('does not read a strip whose str_replace has a fourth argument', function () {
+    $php = "function r(\$n) { \$n = Str::startsWith(\$n, 'a.') ? str_replace('a.', '', \$n, \$count) : \$n; \$n = 'a.'.\$n; return route(\$n); }";
+
+    expect(wrapper($php, 'r', 'route'))->toBeNull();
+});
+
+it('hands on as route parameters only a parameter after the name', function () {
+    $second = wrapper("function r(\$n, \$x = []) { return route('p.'.\$n, \$x); }", 'r', 'route');
+    $third = wrapper("function r(\$n, \$a = 1, \$x = []) { return route('p.'.\$n, \$x); }", 'r', 'route');
+    $same = wrapper("function r(\$n) { return route('p.'.\$n, \$n); }", 'r', 'route');
+    $none = wrapper("function r(\$n, \$x = []) { return route('p.'.\$n, ['a' => 1]); }", 'r', 'route');
+
+    expect($second->paramsIndex)->toBe(1)->and($third->paramsIndex)->toBe(2)
+        ->and($same->paramsIndex)->toBeNull()->and($none->paramsIndex)->toBeNull();
+});
+
+it('says whether a route wrapper checks Route::has', function () {
+    $guarded = wrapper("function r(\$n) { return Route::has('p.'.\$n) ? route('p.'.\$n) : ''; }", 'r', 'route');
+    $plain = wrapper("function r(\$n) { return route('p.'.\$n); }", 'r', 'route');
+
+    expect($guarded->guarded)->toBeTrue()->and($plain->guarded)->toBeFalse();
+});
+
+it('strips a prefix the name starts with, and not one in the middle of it', function () {
+    $php = "function r(\$n) { \$n = Str::startsWith(\$n, 'panel.') ? str_replace('panel.', '', \$n) : \$n; \$n = 'panel.'.\$n; return route(\$n); }";
+    $w = wrapper($php, 'r', 'route');
+
+    expect($w->name('orders.show'))->toBe('panel.orders.show')
+        ->and($w->name('panel.orders.show'))->toBe('panel.orders.show')
+        ->and($w->name('orders.panel.show'))->toBe('panel.orders.panel.show')
+        ->and($w->name('panel.orders.panel.show'))->toBe('panel.orders.show');
+});
