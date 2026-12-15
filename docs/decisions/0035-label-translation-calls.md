@@ -39,7 +39,7 @@ knew only `__('k')`, `trans('k')` and `@lang('k')` with nothing after the key. E
   any other locale, as ADR 0029 chooses once per scan).
 - `{{ }}` escapes, so the label shows the translation as written, entities included (Laravel prints them as they are). `{!! !!}`,
   `@lang` and `@choice` print the translation's HTML, so for those the label shows its text: tags removed, entities decoded
-  (`meta.label_html: true`). `@{{ }}`, `@{!! !!}` and `@@lang(...)` are Blade's escapes and are not calls.
+  (`meta.label_html: true`). `@{{ }}`, `@{!! !!}` and `@@lang(...)` are Blade's escapes and are not calls: the label is the text Blade prints (`@lang('k')`, `{{ x }}`, `{!! x !!}`: the first `@` is dropped) and carries `meta.label_literal: true`, which `LabelTranslator` leaves alone.
 - The labels of Vue and React elements (Inertia) are not changed: they still go through the pattern in `LabelTranslator`.
 
 ## Consequences

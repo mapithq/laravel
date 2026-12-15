@@ -13,11 +13,17 @@ use PhpParser\Node\Expr\Ternary;
  * When the whole visible text is one such call, the label is its key and carries `label_call` (and the
  * other `label_*` meta): `Resolve\LabelTranslator` gives it the text from the language files later. When
  * the whole text is a ternary of two calls, the label is both keys. Anything else keeps the code as written.
+ *
+ * Blade's escapes (`@@lang('k')`, `@{{ x }}`, `@{!! x !!}`) print the text without the first `@`, so the label
+ * shows that text, and carries `label_literal` so that nothing reads it as a call later.
  */
 final class LabelResolver
 {
     /** Stands in for a call while the markup around it is cleaned. */
     private const MARK = "\x01";
+
+    /** Stands in for an escaped directive or echo, which Blade prints as written. */
+    private const LITERAL = "\x02";
 
     /** @var array<string, TranslationCall|list<TranslationCall>|null> */
     private array $parsed = [];
@@ -27,11 +33,15 @@ final class LabelResolver
     {
         /** @var list<array{0: TranslationCall|list<TranslationCall>, 1: string}> $found */
         $found = [];
-        $marked = $this->mark(str_replace(self::MARK, '', (string) preg_replace('/\{\{--.*?--\}\}/s', '', $inner)), $found);
+        /** @var list<string> $literals */
+        $literals = [];
+        $marked = $this->mark(str_replace([self::MARK, self::LITERAL], '', (string) preg_replace('/\{\{--.*?--\}\}/s', '', $inner)), $found, $literals);
 
         // Tags, minding `>` inside quoted attribute values.
         $text = preg_replace('/<\/?[A-Za-z](?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/s', ' ', $marked);
         $text = preg_replace('/(?<!\w)@[A-Za-z]\w*(\s*\((?:[^()]|(?1))*\))?/', ' ', $text);
+        // Blade prints the escaped text as written, and the browser reads it as HTML like any other text.
+        $text = (string) preg_replace_callback('/'.self::LITERAL.'(\d+)'.self::LITERAL.'/', static fn (array $m): string => $literals[(int) $m[1]], $text);
         $text = trim(preg_replace('/\s+/', ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5)));
 
         if (preg_match('/^'.self::MARK.'(\d+)'.self::MARK.'$/', $text, $m) === 1) {
@@ -43,7 +53,7 @@ final class LabelResolver
             // Among other text a call gives its key and a ternary stays code, as before.
             static fn (array $m): string => is_array($found[(int) $m[1]][0]) ? $found[(int) $m[1]][1] : $found[(int) $m[1]][0]->key,
             $text,
-        ));
+        ), $literals === [] ? [] : ['label_literal' => true]);
     }
 
     /**
@@ -70,15 +80,33 @@ final class LabelResolver
     /**
      * Replaces each translation call in the source with a mark and remembers it.
      *
+     * An escape (`@@name(...)`, `@{{ }}`, `@{!! !!}`) is replaced by a second mark, and its text without the first `@`
+     * goes to `$literals`.
+     *
      * @param  list<array{0: TranslationCall|list<TranslationCall>, 1: string}>  $found
+     * @param  list<string>  $literals
      */
-    private function mark(string $source, array &$found): string
+    private function mark(string $source, array &$found, array &$literals): string
     {
         $out = '';
         $at = 0;
-        while (preg_match('/\{\{|\{!!|(?<!\w)@(lang|choice)\s*\(/', $source, $m, PREG_OFFSET_CAPTURE, $at) === 1) {
+        while (preg_match('/(?<!\w)@@[A-Za-z]\w*|@(?=\{\{|\{!!)|\{\{|\{!!|(?<!\w)@(lang|choice)\s*\(/', $source, $m, PREG_OFFSET_CAPTURE, $at) === 1) {
             [$opener, $start] = $m[0];
             $open = $start + strlen($opener);
+            if ($opener[0] === '@' && ! isset($m[1])) {
+                $end = $this->escapeEnd($source, $opener, $open);
+                if ($end === null) {
+                    $out .= substr($source, $at, $open - $at);
+                    $at = $open;
+
+                    continue;
+                }
+                $literals[] = substr($source, $start + 1, $end - $start - 1);
+                $out .= substr($source, $at, $start - $at).self::LITERAL.(count($literals) - 1).self::LITERAL;
+                $at = $end;
+
+                continue;
+            }
             $closer = match (true) {
                 $opener === '{{' => '}}',
                 $opener === '{!!' => '!!}',
@@ -86,8 +114,7 @@ final class LabelResolver
             };
             $close = $this->closing($source, $open, $closer);
             $call = null;
-            // `@{{ }}`, `@{!! !!}` and `@@lang(...)` are Blade's escapes: the text is printed as it is.
-            if ($close !== null && ! ($start > 0 && $source[$start - 1] === '@')) {
+            if ($close !== null) {
                 $code = substr($source, $open, $close - $open);
                 $call = isset($m[1]) ? $this->fromDirective($m[1][0], $code) : $this->fromCode($code);
                 // Only `{{ }}` escapes what it prints; the other forms print the translation's HTML.
@@ -106,6 +133,27 @@ final class LabelResolver
         }
 
         return $out.substr($source, $at);
+    }
+
+    /**
+     * Where an escape that starts at `$start` ends, or null when it is not closed (Blade leaves it as it is).
+     * `@@name` takes the arguments after it, as Blade does.
+     */
+    private function escapeEnd(string $source, string $opener, int $open): ?int
+    {
+        if ($opener !== '@') {
+            $at = $open + strspn($source, " \t", $open);
+            if (($source[$at] ?? '') !== '(') {
+                return $open;
+            }
+            $close = $this->closing($source, $at + 1, ')');
+
+            return $close === null ? $open : $close + 1;
+        }
+        [$closer, $length] = $source[$open] === '{' && ($source[$open + 1] ?? '') === '{' ? ['}}', 2] : ['!!}', 3];
+        $close = $this->closing($source, $open + $length, $closer);
+
+        return $close === null ? null : $close + strlen($closer);
     }
 
     /**

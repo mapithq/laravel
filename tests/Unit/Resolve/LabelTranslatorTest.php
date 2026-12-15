@@ -140,3 +140,14 @@ it('does not flag a key the framework ships, and shows the text of an unescaped 
         ->and($out->node('ui_element:t:1')->label)->toBe('Next »')
         ->and($out->node('ui_element:t:2')->meta['label_key_missing'])->toBeTrue();
 });
+
+it('does not translate or rename a label Blade prints as written', function () {
+    $graph = new Graph;
+    foreach (["@lang('admin.queue.approve')", '{{ $name }}'] as $i => $label) {
+        $graph->addNode(new Node("ui_element:t:{$i}", NodeType::UiElement, $label, 'resources/views/x.blade.php', 30 + $i, ['kind' => 'button', 'label_literal' => true], Confidence::Certain, [ev('resources/views/x.blade.php', 30 + $i)]));
+    }
+    $graph = (new LabelTranslator)->apply($graph, Translations::for(ProjectFiles::for(__DIR__.'/../../Fixtures/apps/translations')));
+
+    expect(array_map(fn ($n) => [$n->label, $n->meta['label_key'] ?? null, $n->meta['label_expr'] ?? null], $graph->nodes()))
+        ->toBe([["@lang('admin.queue.approve')", null, null], ['{{ $name }}', null, null]]);
+});

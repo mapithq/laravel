@@ -43,3 +43,10 @@ file: its `Close` is not used by `__('Close')`, and an unprefixed group key (`ap
 | 34 | Save & close | `orders.html` | `__` | `label_html` |
 | 35 | `Save <b>&amp;</b> close` | `orders.html` | `__` | (escaped echo: shown as written) |
 | 36 | Save & close | `orders.html` | `@lang` | `label_html` |
+
+Escapes. Blade prints `@@lang('k')` as `@lang('k')` and `@{!! x !!}` as `{!! x !!}`: the label is that text and is not read as a call.
+
+| line | label | `label_call` | other meta |
+|---|---|---|---|
+| 37 | `@lang('orders.approve')` | | `label_literal` |
+| 38 | `{!! __('orders.approve') !!}` | | `label_literal` |

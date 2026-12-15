@@ -6,12 +6,17 @@ namespace Mapit\Blade;
  * A view's text with everything that is not markup blanked out. Newlines and byte
  * offsets are kept, so a position in `$code` is the same position in the file and
  * line numbers stay exact.
+ *
+ * `$labelCode` is the same text with Blade's `@@name` escapes left in, because they are printed and
+ * a label shows them.
  */
 final class BladeSource
 {
-    private const HIDDEN = '/\{\{--.*?--\}\}|<!--.*?-->|(?<!@)@verbatim\b.*?@endverbatim|(?<!@)@php\b(?!\s*\().*?@endphp|<\?(?:php|=).*?(?:\?>|\z)|<(script|style)\b[^>]*>\K.*?(?=<\/\1>)|@@\w*/s';
+    private const HIDDEN = '\{\{--.*?--\}\}|<!--.*?-->|(?<!@)@verbatim\b.*?@endverbatim|(?<!@)@php\b(?!\s*\().*?@endphp|<\?(?:php|=).*?(?:\?>|\z)|<(script|style)\b[^>]*>\K.*?(?=<\/\1>)';
 
     public readonly string $code;
+
+    public readonly string $labelCode;
 
     /** @var list<string> */
     private readonly array $lines;
@@ -22,11 +27,9 @@ final class BladeSource
     public function __construct(string $original)
     {
         $this->lines = explode("\n", $original);
-        $this->code = preg_replace_callback(
-            self::HIDDEN,
-            static fn (array $m): string => preg_replace('/[^\n]/', ' ', $m[0]),
-            $original,
-        ) ?? $original;
+        $blank = static fn (array $m): string => preg_replace('/[^\n]/', ' ', $m[0]);
+        $this->code = preg_replace_callback('/'.self::HIDDEN.'|@@\w*/s', $blank, $original) ?? $original;
+        $this->labelCode = preg_replace_callback('/'.self::HIDDEN.'/s', $blank, $original) ?? $original;
 
         preg_match_all('/\n/', $original, $matches, PREG_OFFSET_CAPTURE);
         $this->breaks = array_column($matches[0], 1);
