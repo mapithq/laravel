@@ -291,3 +291,55 @@ it('does not split a match by URI, only by name', function () {
 
     expect($result->unresolved)->toHaveCount(1);
 });
+
+function assetLink(Graph $graph, string $uri): Graph
+{
+    $placeholder = "route:?:{$uri}";
+
+    return $graph
+        ->addNode(makeNode($placeholder, NodeType::Route, null, null, meta: ['uri' => $uri, 'asset' => true, 'unresolved' => true], confidence: Confidence::Certain, evidence: [ev('resources/views/a.blade.php', 2)]))
+        ->addEdge(makeEdge(ACTION, $placeholder, EdgeType::NavigatesTo, ['asset' => true], evidence: [ev('resources/views/a.blade.php', 2)]));
+}
+
+it('drops a link to a static file that no route answers, with no unresolved entry', function () {
+    $result = resolveGraph(assetLink(graphWithAction(), '/files/a.pdf'));
+
+    expect($result->graph->node('route:?:/files/a.pdf'))->toBeNull()
+        ->and($result->graph->edges())->toBe([])
+        ->and($result->unresolved)->toBe([]);
+});
+
+it('keeps the edge of a static-file link when a route has the URI', function () {
+    $graph = assetLink(graphWithAction()->addNode(routeNode('route:GET:/sitemap.xml', ['uri' => '/sitemap.xml'])), '/sitemap.xml');
+
+    $result = resolveGraph($graph);
+    [$edge] = $result->graph->edges();
+
+    expect($edge->to)->toBe('route:GET:/sitemap.xml')
+        ->and($edge->meta['asset'])->toBeTrue()
+        ->and($result->graph->node('route:?:/sitemap.xml'))->toBeNull()
+        ->and($result->unresolved)->toBe([]);
+});
+
+it('does not match a literal path to a route with a parameter, asset or not', function () {
+    $graph = assetLink(graphWithAction()->addNode(routeNode('route:GET:/orders/{order}/invoice.pdf', ['uri' => '/orders/{order}/invoice.pdf'])), '/orders/1/invoice.pdf');
+
+    $result = resolveGraph($graph);
+
+    // Known issue U3 stays: no edge to the parameter route. A static file is not reported either.
+    expect($result->graph->edges())->toBe([])->and($result->unresolved)->toBe([]);
+
+    $link = redirectTo(graphWithAction(), 'route:?:/orders/1/invoice', ['uri' => '/orders/1/invoice']);
+    expect(resolveGraph($link)->unresolved)->toHaveCount(1);
+});
+
+it('keeps a placeholder that another reference points at', function () {
+    $graph = assetLink(graphWithAction(), '/files/a.pdf')
+        ->addNode(makeNode('controller_action:App\Http\Controllers\B@show', NodeType::ControllerAction))
+        ->addEdge(makeEdge('controller_action:App\Http\Controllers\B@show', 'route:?:/files/a.pdf', EdgeType::NavigatesTo, evidence: [ev('app/B.php', 12)]));
+
+    $result = resolveGraph($graph);
+
+    expect($result->unresolved)->toHaveCount(1)
+        ->and($result->graph->node('route:?:/files/a.pdf'))->not->toBeNull();
+});

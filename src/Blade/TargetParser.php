@@ -2,6 +2,7 @@
 
 namespace Mapit\Blade;
 
+use Mapit\Support\StaticFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\PrettyPrinter\Standard;
@@ -12,7 +13,7 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final class TargetParser
 {
-    public function __construct(private readonly ?string $appUrl = null, private readonly ?RouteHelpers $helpers = null) {}
+    public function __construct(private readonly ?string $appUrl = null, private readonly ?RouteHelpers $helpers = null, private readonly ?StaticFiles $static = null) {}
 
     /**
      * @param  bool  $bound  `:href="..."`: the whole value is PHP
@@ -47,7 +48,7 @@ final class TargetParser
             return new Target(Target::DYNAMIC); // the current page
         }
 
-        return new Target(Target::URI, "/{$path}");
+        return new Target($this->static?->isAsset($path) ? Target::ASSET : Target::URI, "/{$path}");
     }
 
     /** A full URL on the app's own host and base path, as the path it means; anything else unchanged. */

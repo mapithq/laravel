@@ -222,6 +222,7 @@ final class ViewScanner
         match ($name) {
             'extends' => $view($args[0] ?? null, 'extends'),
             'include' => $view($args[0] ?? null, 'include'),
+            'includeisolated' => $view($args[0] ?? null, 'includeIsolated'),
             'includeif' => $view($args[0] ?? null, 'includeIf', true),
             'includewhen' => $view($args[1] ?? null, 'includeWhen'),
             'includeunless' => $view($args[1] ?? null, 'includeUnless'),
@@ -473,7 +474,7 @@ final class ViewScanner
                 if ($next->type === Token::OPEN) {
                     $depth += $next->selfClosing ? 0 : 1;
                 } elseif ($depth-- === 0) {
-                    $text = $this->labels->text(substr($this->source->code, $token->end, $next->offset - $token->end));
+                    $text = $this->labels->text(substr($this->source->labelCode, $token->end, $next->offset - $token->end));
                     break;
                 }
             }

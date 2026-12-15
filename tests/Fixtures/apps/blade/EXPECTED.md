@@ -3,6 +3,9 @@
 Hand-written from the views. Only `BladeExtractor` output is listed; there are no routes, so every
 target is a `route:?:` placeholder.
 
+`orders/files.blade.php` holds links to files in `public/` (ADR 0041). The extractor keeps the element and a
+`navigates_to` edge with `meta.asset`, `meta.target_kind: asset`; the Resolver drops the edge unless a route has the URI.
+
 ## Nodes
 
 ### `page`
@@ -17,6 +20,7 @@ target is a `route:?:` placeholder.
 | `page:components.forms.input` | `resources/views/components/forms/input.blade.php:1` |
 | `page:components.nav-link` | `resources/views/components/nav-link.blade.php:1` |
 | `page:components.primary-button` | `resources/views/components/primary-button.blade.php:1` |
+| `page:orders.files` | `resources/views/orders/files.blade.php:1` |
 | `page:mail::message` | — |
 
 ### `ui_element`
@@ -44,6 +48,13 @@ target is a `route:?:` placeholder.
 | `ui_element:posts:button:POST:subscribe` | Subscribe | `resources/views/posts.blade.php:39` |
 | `ui_element:posts:livewire:POST:save` | Store | `resources/views/posts.blade.php:42` |
 | `ui_element:posts:livewire:POST:like` | Like | `resources/views/posts.blade.php:45` |
+| `ui_element:orders.files:link:GET:/images/logo.png` | Logo | `resources/views/orders/files.blade.php:1` |
+| `ui_element:orders.files:link:GET:/files/terms.pdf` | Terms | `resources/views/orders/files.blade.php:2` |
+| `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` | Invoice | `resources/views/orders/files.blade.php:3` |
+| `ui_element:orders.files:link:GET:/sitemap.xml` | Sitemap | `resources/views/orders/files.blade.php:4` |
+| `ui_element:orders.files:link:GET:/feed.json` | Feed | `resources/views/orders/files.blade.php:5` |
+| `ui_element:orders.files:link:GET:/downloads/price-list` | Price list | `resources/views/orders/files.blade.php:6` |
+| `ui_element:orders.files:link:GET:/orders/1/invoice.pdf` | Invoice PDF | `resources/views/orders/files.blade.php:7` |
 
 ## Edges
 
@@ -64,6 +75,13 @@ target is a `route:?:` placeholder.
 | `ui_element:posts:link:GET:upgrade` | `route:?:upgrade` |
 | `ui_element:posts:link:GET:posts.manage` | `route:?:posts.manage` |
 | `ui_element:posts:link:GET:reports` | `route:?:reports` |
+| `ui_element:orders.files:link:GET:/images/logo.png` | `route:?:/images/logo.png` |
+| `ui_element:orders.files:link:GET:/files/terms.pdf` | `route:?:/files/terms.pdf` |
+| `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` | `route:?:/storage/invoices/1.pdf` |
+| `ui_element:orders.files:link:GET:/sitemap.xml` | `route:?:/sitemap.xml` |
+| `ui_element:orders.files:link:GET:/feed.json` | `route:?:/feed.json` |
+| `ui_element:orders.files:link:GET:/downloads/price-list` | `route:?:/downloads/price-list` |
+| `ui_element:orders.files:link:GET:/orders/1/invoice.pdf` | `route:?:/orders/1/invoice.pdf` |
 
 ### `submits_to`
 
@@ -99,6 +117,13 @@ target is a `route:?:` placeholder.
 | `page:posts` | `ui_element:posts:button:POST:subscribe` |
 | `page:posts` | `ui_element:posts:livewire:POST:save` |
 | `page:posts` | `ui_element:posts:livewire:POST:like` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/images/logo.png` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/files/terms.pdf` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/sitemap.xml` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/feed.json` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/downloads/price-list` |
+| `page:orders.files` | `ui_element:orders.files:link:GET:/orders/1/invoice.pdf` |
 
 ### `includes`
 
@@ -131,6 +156,8 @@ target is a `route:?:` placeholder.
 
 ## Must NOT be emitted
 
+- No element for `{{ asset('x.png') }}` (`orders/files.blade.php:8`).
+- No change to an element id: a static file link keeps `link:GET:<path>`.
 - Nothing from `{{-- --}}`, `<!-- -->` or `@verbatim` blocks.
 - No element for the external (`https://`) or fragment (`#top`) links, or `<button type="button">` without `wire:click`.
 - No `includes` for the dynamic `@include($dynamic)`, the missing `@includeIf` view or the missing `@includeFirst` candidate.

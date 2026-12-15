@@ -22,6 +22,7 @@ use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
 use Mapit\Routes\ClassLocator;
 use Mapit\Support\ProjectFiles;
+use Mapit\Support\StaticFiles;
 
 /**
  * The UI layer, read from Blade source without compiling it (ADR 0012).
@@ -46,6 +47,8 @@ final class BladeExtractor implements Extractor
 
     private TargetParser $targets;
 
+    private StaticFiles $static;
+
     /** @var array<string, true> inline component templates already scanned */
     private array $inline = [];
 
@@ -66,7 +69,7 @@ final class BladeExtractor implements Extractor
 
         $this->components = new ClassComponents($this->locator);
         $this->inline = [];
-        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files));
+        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files), $this->static = StaticFiles::of($files));
 
         $this->views = $files->viewNames();
 
@@ -222,6 +225,8 @@ final class BladeExtractor implements Extractor
             ...($element->label->meta ?? []),
             'page' => $view,
             'target_kind' => $element->target?->kind,
+            'path' => $element->target?->kind === Target::ASSET ? $element->target->value : null,
+            'file' => $element->target?->kind === Target::ASSET ? $this->static->file($element->target->value) : null,
             'target_via' => $element->target?->kind === Target::DYNAMIC ? $element->target->via : null,
             'target_reason' => $element->target?->reason,
             // A wrapper whose strip step leaves a space: the name as built, which no route has (ADR 0037).
@@ -256,7 +261,7 @@ final class BladeExtractor implements Extractor
                     $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null, 'guarded' => $choice->guarded ?: null]),
                     $conditional => ['via' => 'ternary'],
                     default => [],
-                },
+                } + ($choice->kind === Target::ASSET ? ['asset' => true] : []),
             ));
         }
 
@@ -288,6 +293,9 @@ final class BladeExtractor implements Extractor
                 ? ["route:?:{$value}", ['uri' => $value]]
                 : ["route:?:{$method}:{$value}", ['uri' => $value, 'method' => $method]],
         };
+        if ($target->kind === Target::ASSET) {
+            $meta['asset'] = true; // the resolver drops this placeholder when no route has the URI
+        }
 
         $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, $confidence, $evidence));
 

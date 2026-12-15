@@ -34,3 +34,5 @@
 <a href="/c3">{!! __('orders.html') !!}</a>
 <a href="/c4">{{ __('orders.html') }}</a>
 <a href="/c5">@lang('orders.html')</a>
+<a href="/c6">@@lang('orders.approve')</a>
+<a href="/c7">@{!! __('orders.approve') !!}</a>

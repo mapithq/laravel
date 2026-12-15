@@ -42,6 +42,12 @@ final class LabelTranslator
 
                 continue;
             }
+            // Text Blade prints as written (`@@lang('k')`): it is not a call, and not code.
+            if (($node->meta['label_literal'] ?? false) === true) {
+                $out->addNode($node);
+
+                continue;
+            }
             $key = $this->key($node->label);
             $text = $key === null ? null : $translations->find($key);
             $joined = $this->several($node->label, $translations);

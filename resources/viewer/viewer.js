@@ -545,6 +545,10 @@ const grid = (head, rows) => el('table', {}, el('tr', {}, head.map(h => el('th',
 function metaSections(n) {
   const meta = { ...n.meta }, parts = [];
   const take = key => { const value = meta[key]; delete meta[key]; return value; };
+  if (n.type === 'ui_element' && meta.target_kind === 'asset') {
+    const file = take('file'), path = take('path');
+    parts.push(...section('Static file', el('p', {}, 'Opens a file, not a route: ', el('code', {}, path), file ? [' (', el('code', {}, file), ')'] : null)));
+  }
   const rules = take('rules');
   if (rules) parts.push(...section('Validation rules', grid(['Field', 'Rules'], Object.entries(rules).map(([f, r]) => [f, [].concat(r).join(' | ')]))));
   if (rules) take('fields');
