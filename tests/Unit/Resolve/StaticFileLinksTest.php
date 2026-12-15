@@ -20,6 +20,7 @@ beforeEach(function () {
         '<a href="/images/logo.png">Logo</a>',
         "<a href=\"{{ url('files/terms.pdf') }}\">Terms</a>",
         '<a href="/sitemap.xml">Sitemap</a>',
+        '<form method="POST" action="/uploads/a.zip"><button>Go</button></form>',
         '<a href="/feed.json">Feed</a>',
         '<a href="/downloads/price-list">Price list</a>',
         '<a href="/orders/1/invoice.pdf">Invoice</a>',
@@ -49,10 +50,13 @@ it('keeps every file link as an element and draws an edge only to a route that h
         'ui_element:a:link:GET:/feed.json',
         'ui_element:a:link:GET:/downloads/price-list',
         'ui_element:a:link:GET:/orders/1/invoice.pdf',
+        'ui_element:a:button:POST:/uploads/a.zip',
     ])
         ->and($links['ui_element:a:link:GET:/images/logo.png']->meta)->toMatchArray(['target_kind' => 'asset'])
         ->and($links['ui_element:a:link:GET:/downloads/price-list']->meta)->toMatchArray(['target_kind' => 'asset', 'file' => 'public/downloads/price-list'])
         ->and($links['ui_element:a:link:GET:/images/logo.png']->meta)->not->toHaveKey('file')
+        ->and($links['ui_element:a:link:GET:/images/logo.png']->meta['path'])->toBe('/images/logo.png')
+        ->and($links['ui_element:a:button:POST:/uploads/a.zip']->meta)->toMatchArray(['target_kind' => 'asset', 'path' => '/uploads/a.zip'])
         ->and($links['ui_element:a:link:GET:/feed.json']->meta)->toMatchArray(['target_kind' => 'uri'])
         ->and($edges->all())->toEqual([
             'ui_element:a:link:GET:/sitemap.xml' => 'route:GET:/sitemap.xml',

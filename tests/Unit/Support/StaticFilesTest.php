@@ -17,11 +17,11 @@ it('ignores the case of the extension, a query string and a fragment', function 
 
 it('knows the folders Laravel serves from public', function (string $path) {
     expect((new StaticFiles)->isAsset($path))->toBeTrue();
-})->with(['/storage/invoices/1', '/build/assets/app-1a2b', '/vendor/telescope/app', '/Storage/a']);
+})->with(['/storage/invoices/1', '/build/assets/app-1a2b', '/vendor/telescope/app']);
 
-it('leaves json, xml, rss, ics and paths without an extension to the files that exist', function (string $path) {
+it('leaves json, xml, rss, ics, paths without an extension and a folder in another case to the files that exist', function (string $path) {
     expect((new StaticFiles)->isAsset($path))->toBeFalse();
-})->with(['/feed.json', '/sitemap.xml', '/feed.rss', '/calendar.ics', '/downloads/price-list', '/orders', '/', '', '/storage', '/orders/{order}/invoice']);
+})->with(['/feed.json', '/sitemap.xml', '/feed.rss', '/calendar.ics', '/downloads/price-list', '/orders', '/', '', '/storage', '/orders/{order}/invoice', '/Storage/a', '/BUILD/app']);
 
 it('counts a file that exists under public, whatever its name', function () {
     $files = new StaticFiles(STATIC_FILES_APP.'/public');

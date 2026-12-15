@@ -46,7 +46,7 @@ final class StaticFiles
         $extension = strtolower(pathinfo(end($segments), PATHINFO_EXTENSION));
 
         return in_array($extension, self::EXTENSIONS, true)
-            || (count($segments) > 1 && in_array(strtolower($segments[0]), self::FOLDERS, true))
+            || (count($segments) > 1 && in_array($segments[0], self::FOLDERS, true))
             || $this->file($path) !== null;
     }
 

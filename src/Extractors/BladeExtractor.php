@@ -225,6 +225,7 @@ final class BladeExtractor implements Extractor
             ...($element->label->meta ?? []),
             'page' => $view,
             'target_kind' => $element->target?->kind,
+            'path' => $element->target?->kind === Target::ASSET ? $element->target->value : null,
             'file' => $element->target?->kind === Target::ASSET ? $this->static->file($element->target->value) : null,
             'target_via' => $element->target?->kind === Target::DYNAMIC ? $element->target->via : null,
             'target_reason' => $element->target?->reason,

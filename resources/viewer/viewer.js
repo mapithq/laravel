@@ -546,7 +546,7 @@ function metaSections(n) {
   const meta = { ...n.meta }, parts = [];
   const take = key => { const value = meta[key]; delete meta[key]; return value; };
   if (n.type === 'ui_element' && meta.target_kind === 'asset') {
-    const file = take('file'), path = n.id.replace(/^ui_element:.*?:link:GET:/, '').replace(/~\d+$/, '');
+    const file = take('file'), path = take('path');
     parts.push(...section('Static file', el('p', {}, 'Opens a file, not a route: ', el('code', {}, path), file ? [' (', el('code', {}, file), ')'] : null)));
   }
   const rules = take('rules');

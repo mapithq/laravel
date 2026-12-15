@@ -48,7 +48,6 @@ target is a `route:?:` placeholder.
 | `ui_element:posts:button:POST:subscribe` | Subscribe | `resources/views/posts.blade.php:39` |
 | `ui_element:posts:livewire:POST:save` | Store | `resources/views/posts.blade.php:42` |
 | `ui_element:posts:livewire:POST:like` | Like | `resources/views/posts.blade.php:45` |
-
 | `ui_element:orders.files:link:GET:/images/logo.png` | Logo | `resources/views/orders/files.blade.php:1` |
 | `ui_element:orders.files:link:GET:/files/terms.pdf` | Terms | `resources/views/orders/files.blade.php:2` |
 | `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` | Invoice | `resources/views/orders/files.blade.php:3` |
@@ -76,7 +75,6 @@ target is a `route:?:` placeholder.
 | `ui_element:posts:link:GET:upgrade` | `route:?:upgrade` |
 | `ui_element:posts:link:GET:posts.manage` | `route:?:posts.manage` |
 | `ui_element:posts:link:GET:reports` | `route:?:reports` |
-
 | `ui_element:orders.files:link:GET:/images/logo.png` | `route:?:/images/logo.png` |
 | `ui_element:orders.files:link:GET:/files/terms.pdf` | `route:?:/files/terms.pdf` |
 | `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` | `route:?:/storage/invoices/1.pdf` |
@@ -119,7 +117,6 @@ target is a `route:?:` placeholder.
 | `page:posts` | `ui_element:posts:button:POST:subscribe` |
 | `page:posts` | `ui_element:posts:livewire:POST:save` |
 | `page:posts` | `ui_element:posts:livewire:POST:like` |
-
 | `page:orders.files` | `ui_element:orders.files:link:GET:/images/logo.png` |
 | `page:orders.files` | `ui_element:orders.files:link:GET:/files/terms.pdf` |
 | `page:orders.files` | `ui_element:orders.files:link:GET:/storage/invoices/1.pdf` |
