@@ -339,7 +339,7 @@ Use `from`, `to` and `type`.
 | Edge | From | To | Meaning |
 |---|---|---|---|
 | `contains` | page | ui_element | The view contains the element. |
-| `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
+| `includes` | page | page | `@include`, `@includeIsolated`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
 | `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`), an app function that wraps `view()` (`meta.via: helper:<function>`, ADR 0037). |
 | `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). From a link through an app function that wraps `route()`: `meta.via: helper:<function>`, always `inferred` (ADR 0037). |
 | `submits_to` | ui_element | route | Form action. Through an app `route()` wrapper: `meta.via: helper:<function>`, `inferred`. |
