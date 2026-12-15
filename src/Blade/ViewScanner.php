@@ -222,6 +222,7 @@ final class ViewScanner
         match ($name) {
             'extends' => $view($args[0] ?? null, 'extends'),
             'include' => $view($args[0] ?? null, 'include'),
+            'includeisolated' => $view($args[0] ?? null, 'includeIsolated'),
             'includeif' => $view($args[0] ?? null, 'includeIf', true),
             'includewhen' => $view($args[1] ?? null, 'includeWhen'),
             'includeunless' => $view($args[1] ?? null, 'includeUnless'),

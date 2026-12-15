@@ -75,3 +75,11 @@ it('leaves out the entry page, api routes, framework tables and pivot tables', f
 
     expect($nodes)->not->toContain('route:GET:/', 'route:GET:/api/status', 'table:cache', 'table:post_tag');
 });
+
+it('does not report a link to a static file as a missing route', function () {
+    $messages = implode("\n", array_column(doctorProblems(), 'message'));
+    $entries = Scanner::staticOnly()->scan(DOCTOR_FIXTURE)->metadata['unresolved'];
+
+    expect($messages)->not->toContain('/images/logo.png')
+        ->and(json_encode($entries))->not->toContain('/images/logo.png');
+});

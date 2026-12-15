@@ -13,6 +13,9 @@ final readonly class Target
 
     public const DYNAMIC = 'dynamic';
 
+    /** A file in `public/`, not a route (ADR 0041); the value is its path, as for a URI. */
+    public const ASSET = 'asset';
+
     /** @param  list<self>  $choices  for a dynamic target: the targets its ternary branches name */
     public function __construct(
         public string $kind,
