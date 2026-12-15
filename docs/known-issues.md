@@ -17,6 +17,7 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 | C8 | String and wildcard events (`Event::listen('order.*', …)`) and `Event::subscribe()` give no `listens` edge. | — | v0.2 |
 | C9 | A scheduled command's `handle()` is not analysed, and a mailable's view is not linked. | — | v0.2 |
 | C10 | App wrappers around `view()` are followed only as global functions in files `composer.json` autoloads (`autoload.files`), with a literal name (ADR 0037). Methods (`$this->view('x')`, a base controller method), macros, wrappers that call other wrappers, and `shopView($name)` give no `renders` edge. | `$this->render('orders.index')` | v0.2 |
+| C11 | A prefix read from `config('key', 'x')` or `env('KEY', 'x')` in an app wrapper is the literal default, even when the app's config or `.env` sets the key to something else. The edge is `inferred`; a wrong default shows as an unresolved placeholder. | `view(config('shop.view_prefix', 'panel.') . $name)` | v0.2 |
 
 ## Filament
 

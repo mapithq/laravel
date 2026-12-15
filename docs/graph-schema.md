@@ -116,15 +116,15 @@ when a `before()` method can bypass them.
 followed for a call with one string literal. A `renders` edge from a controller gets `meta.via: helper:<function>` and is `certain` only
 for a wrapper that is one `return view('<literal>' . $name, ...)`, else `inferred`. A link or form whose `href` / `action` is
 `{{ shopRoute('orders.update', $order) }}` gets the route name the function builds (`panel.orders.update`) as its target, an edge with
-`meta.via: helper:<function>` (and `meta.ternary: true` inside a ternary), `inferred`, and `meta.params` from the argument the function
-hands to `route()`. The `ui_element` id has that name as its target. `mapit:doctor` does not report `broken_link` for such an edge.
+`meta.via: helper:<function>` (and `meta.ternary: true` inside a ternary, `meta.guarded: true` when the function checks `Route::has()`), `inferred`, and `meta.params` from the argument the function
+hands to `route()`. The `ui_element` id has that name as its target. `mapit:doctor` does not report `broken_link` for a `guarded` edge (the function gives an empty link for a missing route); for an unguarded one (the function calls `route()` directly, which throws) it does.
 
 Two cases are told apart when a wrapper link has no route (ADR 0037):
 
 | Case | Where | What |
 |---|---|---|
-| The name was computed, no route with that name was read | the `route:?:<name>` placeholder node (`meta.reason`) and `metadata.unresolved[].target.reason` | `computed_no_route`. Absent when no app wrapper built the name. |
-| The name could not be computed | `meta.target_via` (`helper:<function>`) and `meta.target_reason` of the `ui_element`, which has a dynamic target and no edge | `non_literal_argument` (a variable or a built string), `no_argument`, `prefix_unreadable` (the function has the shape of a wrapper but something before the name is not a literal), `strip_leaves_space` (the name already has the prefix and the wrapper's strip step would leave a space in it) |
+| The name was computed, no route with that name was read | `metadata.unresolved[].target.reason` | `computed_no_route`, only when every reference to the name came from an app wrapper. Absent when a literal `route()` or another reference also uses the name. The placeholder node has no `reason`. |
+| The name could not be computed | `meta.target_via` (`helper:<function>`) and `meta.target_reason` of the `ui_element`, which has a dynamic target and no edge | `non_literal_argument` (a variable or a built string), `no_argument`, `prefix_unreadable` (the function has the shape of a wrapper but something before the name is not a literal), `strip_leaves_space` (the name already has the prefix and the wrapper's strip step puts a space in it: the name is computable, but no route has a name with a space, so the link is dead in the app) |
 
 A function that is not a wrapper gives neither (the call is a dynamic target, as before).
 
