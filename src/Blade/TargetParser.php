@@ -12,7 +12,7 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final class TargetParser
 {
-    public function __construct(private readonly ?string $appUrl = null) {}
+    public function __construct(private readonly ?string $appUrl = null, private readonly ?RouteHelpers $helpers = null) {}
 
     /**
      * @param  bool  $bound  `:href="..."`: the whole value is PHP
@@ -123,7 +123,7 @@ final class TargetParser
                 : $this->literal(Expressions::string($first) === '' ? '/' : Expressions::string($first)),
             'action' => $this->action($first, $params),
             'asset', 'secure_asset', 'mix' => null,
-            default => new Target(Target::DYNAMIC),
+            default => $this->helpers?->target($expr->name->getLast(), $args) ?? new Target(Target::DYNAMIC),
         };
     }
 

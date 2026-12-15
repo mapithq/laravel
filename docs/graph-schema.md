@@ -111,6 +111,23 @@ when a `before()` method can bypass them.
 `meta.csrf: false` when a form that is not `GET` has no `@csrf`, `_token` input or
 `csrf_field()` / `csrf_token()` (absent otherwise).
 
+**App view and route helpers (ADR 0037):** a global function in a file of `composer.json` `autoload.files` that ends in `view()` or
+`route()` and builds the name from its first parameter (`return view('panel.' . $name)`, `Route::has($n) ? route($n, ...) : ''`) is
+followed for a call with one string literal. A `renders` edge from a controller gets `meta.via: helper:<function>` and is `certain` only
+for a wrapper that is one `return view('<literal>' . $name, ...)`, else `inferred`. A link or form whose `href` / `action` is
+`{{ shopRoute('orders.update', $order) }}` gets the route name the function builds (`panel.orders.update`) as its target, an edge with
+`meta.via: helper:<function>` (and `meta.ternary: true` inside a ternary, `meta.guarded: true` when the function checks `Route::has()`), `inferred`, and `meta.params` from the argument the function
+hands to `route()`. The `ui_element` id has that name as its target. `mapit:doctor` does not report `broken_link` for a `guarded` edge (the function gives an empty link for a missing route); for an unguarded one (the function calls `route()` directly, which throws) it does.
+
+Two cases are told apart when a wrapper link has no route (ADR 0037):
+
+| Case | Where | What |
+|---|---|---|
+| The name was computed, no route with that name was read | `metadata.unresolved[].target.reason` | `computed_no_route`, only when every reference to the name came from an app wrapper. Absent when a literal `route()` or another reference also uses the name. The placeholder node has no `reason`. |
+| The name could not be computed | `meta.target_via` (`helper:<function>`) and `meta.target_reason` of the `ui_element`, which has a dynamic target and no edge | `non_literal_argument` (a variable or a built string), `no_argument`, `prefix_unreadable` (the function has the shape of a wrapper but something before the name is not a literal), `strip_leaves_space` (the name already has the prefix and the wrapper's strip step puts a space in it: the name is computable, but no route has a name with a space, so the link is dead in the app) |
+
+A function that is not a wrapper gives neither (the call is a dynamic target, as before).
+
 **Blade `ui_element` label meta (ADR 0035):** when the whole visible text of an element is one translation
 call (`__`, `trans`, `trans_choice`, `Lang::get`, `Lang::choice`, `@lang`, `@choice`) with a string
 literal key, the label is the text Laravel would print for the key and the key moves to `meta.label_key`. The text is looked up where
@@ -281,7 +298,7 @@ runtime mode a route the static reader could not read keeps the URI the router r
 | `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
 | `navigates_to` / `submits_to` edge from a `ui_element` | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
-| `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method` |
+| `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method`; `reason` (`computed_no_route`) for a name an app wrapper built |
 
 A route that `withRouting(then:)`, `withRouting(using:)` or a `RouteServiceProvider` registers is a `route`
 node like any other. Its `file` and `line` are where the route is written: a route file, or `bootstrap/app.php`
@@ -321,9 +338,9 @@ Use `from`, `to` and `type`.
 |---|---|---|---|
 | `contains` | page | ui_element | The view contains the element. |
 | `includes` | page | page | `@include`, `@extends`, `@component`, `<x-…>`. `meta.directive` says which. |
-| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`). |
-| `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). |
-| `submits_to` | ui_element | route | Form action. |
+| `renders` | controller_action, route | page | `view()`, `Route::view()` (`meta.via: Route::view`), a full-page component (`meta.via: livewire`), an app function that wraps `view()` (`meta.via: helper:<function>`, ADR 0037). |
+| `navigates_to` | ui_element, controller_action, route | route | Link, `href`, `redirect()->route()`, and a `Route::redirect()` route pointing at its target (`meta.via: redirect`). From a link through an app function that wraps `route()`: `meta.via: helper:<function>`, always `inferred` (ADR 0037). |
+| `submits_to` | ui_element | route | Form action. Through an app `route()` wrapper: `meta.via: helper:<function>`, `inferred`. |
 | `handled_by` | route | controller_action | |
 | `protected_by` | route, ui_element | middleware | From a route, `meta.position` keeps the order. From an element, `@auth` / `@guest`: `meta.via`, `meta.guard`, `meta.negated`. |
 | `validated_by` | controller_action | form_request | |

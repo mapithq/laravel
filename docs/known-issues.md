@@ -16,6 +16,8 @@ be. They are deferred to P12 (real-app hardening) or v0.2 (new features).
 | C6 | Package controllers (Fortify, Passkeys, Sanctum) are nodes with no body analysis, and the app's own Fortify actions (`app/Actions/Fortify/*`) are not linked to their routes (they are bound through `Fortify::createUsersUsing(...)`). | `POST /register` → `RegisteredUserController@store` stops there | v0.2 |
 | C8 | String and wildcard events (`Event::listen('order.*', …)`) and `Event::subscribe()` give no `listens` edge. | — | v0.2 |
 | C9 | A scheduled command's `handle()` is not analysed, and a mailable's view is not linked. | — | v0.2 |
+| C10 | App wrappers around `view()` are followed only as global functions in files `composer.json` autoloads (`autoload.files`), with a literal name (ADR 0037). Methods (`$this->view('x')`, a base controller method), macros, wrappers that call other wrappers, and `shopView($name)` give no `renders` edge. | `$this->render('orders.index')` | v0.2 |
+| C11 | A prefix read from `config('key', 'x')` or `env('KEY', 'x')` in an app wrapper is the literal default, even when the app's config or `.env` sets the key to something else. The edge is `inferred`; a wrong default shows as an unresolved placeholder. | `view(config('shop.view_prefix', 'panel.') . $name)` | v0.2 |
 
 ## Filament
 
@@ -61,6 +63,7 @@ S under a day, M a few days, L a week or more.
 | U7 | A `.php` view (plain PHP and HTML, no `.blade.php`) is a page that exists, so an include of it resolves, but it is not read: its links, forms and includes give no elements or edges (`meta.plain_php`). `.css` and `.html` views, which Laravel's finder also accepts, are not found. Links and forms inside a `.php` view are not read, so `mapit:doctor` can show a false `orphaned_route` for a route used only from `.php` views, and broken links and missing CSRF in them are missed. | `resources/views/orders/partials/note_box.php` | v0.2 |
 | U3 | A literal path with a filled-in parameter does not match its route: `/posts/1` stays an unresolved placeholder instead of linking to `/posts/{post}`. | `<a href="/posts/1">` | P12 |
 | U4 | Components registered with `Blade::component()`, or living outside `App\View\Components`, are not followed. | — | P12 |
+| U8 | An app function that wraps `route()` is followed when it is a global function in an autoloaded file, called with a literal name, and builds the name as `<prefix>.<name>` (ADR 0037). Other helpers (a method, a name from a variable, a `url()` wrapper, a helper that picks between names) leave the target dynamic (`POST:?`). | `{{ $app->link('orders.update') }}` | v0.2 |
 
 ## Routes
 

@@ -6,6 +6,7 @@ use Mapit\Blade\AppUrl;
 use Mapit\Blade\BladeSource;
 use Mapit\Blade\ClassComponents;
 use Mapit\Blade\RoleDirectives;
+use Mapit\Blade\RouteHelpers;
 use Mapit\Blade\Target;
 use Mapit\Blade\TargetParser;
 use Mapit\Blade\ViewElement;
@@ -65,7 +66,7 @@ final class BladeExtractor implements Extractor
 
         $this->components = new ClassComponents($this->locator);
         $this->inline = [];
-        $this->targets = new TargetParser(AppUrl::of($files));
+        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files));
 
         $this->views = $files->viewNames();
 
@@ -221,6 +222,8 @@ final class BladeExtractor implements Extractor
             ...($element->label->meta ?? []),
             'page' => $view,
             'target_kind' => $element->target?->kind,
+            'target_via' => $element->target?->kind === Target::DYNAMIC ? $element->target->via : null,
+            'target_reason' => $element->target?->reason,
             'params' => $element->target?->params,
             'guards' => $element->guards,
             'access' => RoleDirectives::rules($element->guards),
@@ -239,11 +242,16 @@ final class BladeExtractor implements Extractor
             // The `<form>` line comes before its button in the file.
             $ordered = $evidence;
             usort($ordered, Evidence::compare(...));
-            $confidence = $conditional ? Confidence::Inferred : Confidence::Certain;
+            $confidence = $conditional || $choice->inferred ? Confidence::Inferred : Confidence::Certain;
             $this->graph->addEdge(new Edge(
                 $id, $this->route($choice, $element->method, $ordered, $confidence),
                 $element->kind === 'link' ? EdgeType::NavigatesTo : EdgeType::SubmitsTo,
-                $confidence, $ordered, $conditional ? ['via' => 'ternary'] : [],
+                $confidence, $ordered,
+                match (true) {
+                    $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null, 'guarded' => $choice->guarded ?: null]),
+                    $conditional => ['via' => 'ternary'],
+                    default => [],
+                },
             ));
         }
 

@@ -8,6 +8,7 @@ use Mapit\Graph\Confidence;
 use Mapit\Graph\EdgeType;
 use Mapit\Inertia\PropReader;
 use Mapit\Routes\ClassLocator;
+use Mapit\Support\NameWrapper;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
@@ -79,6 +80,8 @@ final class MethodAnalyzer
         private readonly ServiceConfig $config,
         /** The app has `inertia-laravel`: `Inertia::render()` and `inertia()` name pages. */
         private readonly bool $inertia = false,
+        /** The app's own functions that end in `view()` (ADR 0037). */
+        private readonly ?ViewHelpers $viewHelpers = null,
     ) {}
 
     /** @return list<Finding> empty when the app does not declare the method */
@@ -313,6 +316,7 @@ final class MethodAnalyzer
         $first = $calls[0];
         $second = $calls[1] ?? null;
         $function = strtolower($first['name']);
+        $wrapper = $this->viewHelpers?->find($first['name']);
 
         match (true) {
             $function === 'view' => $this->renders($first),
@@ -322,6 +326,7 @@ final class MethodAnalyzer
             $function === 'response' && $second !== null && $second['name'] === 'view' => $this->renders($second),
             $function === 'event' => $this->dispatchesArgument($first, EdgeType::Dispatches, 'event', ['via' => 'event-helper']),
             in_array($function, ['dispatch', 'dispatch_sync'], true) => $this->dispatchesArgument($first, EdgeType::Dispatches, 'job'),
+            $wrapper !== null => $this->wrapperRenders($first, $wrapper),
             default => null,
         };
 
@@ -582,6 +587,24 @@ final class MethodAnalyzer
         }
         $view = str_replace('/', '.', $view);
         $this->findings[] = new Finding(EdgeType::Renders, "page:{$view}", $view, $this->file, $call['line']);
+    }
+
+    /**
+     * `shopView('orders.index')` where the app's `shopView()` is `view('panel.' . $name)`. Only a literal name is read.
+     * One plain `return view('<literal>' . $name)` is `certain`; any other wrapper is a reading of app code.
+     */
+    private function wrapperRenders(array $call, NameWrapper $wrapper): void
+    {
+        $argument = $this->literal($call['args'][0]->value ?? null);
+        $view = $argument === null ? null : $wrapper->name($argument);
+        if ($view === null) {
+            return;
+        }
+        $view = str_replace('/', '.', $view);
+        $this->findings[] = new Finding(
+            EdgeType::Renders, "page:{$view}", $view, $this->file, $call['line'],
+            ['via' => "helper:{$wrapper->function}"], $wrapper->plain ? Confidence::Certain : Confidence::Inferred,
+        );
     }
 
     /** `inertia('Page', [...])`, `inertia()->render(...)` and `inertia()->location(...)`. */
