@@ -298,6 +298,8 @@ runtime mode a route the static reader could not read keeps the URI the router r
 | `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
 | `navigates_to` / `submits_to` edge from a `ui_element` | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
+| `ui_element` node of a link to a static file (ADR 0041) | `target_kind: asset`; `file` (`public/<path>`, only when the file exists). The id is unchanged (`...:link:GET:/files/a.pdf`). |
+| `navigates_to` edge of such a link | `asset: true`. The resolver keeps the edge only when a route has the URI; otherwise it removes the edge and its `route:?:` placeholder and adds no `unresolved` entry. |
 | `metadata.unresolved[].target` | `domain`, `base` and `relative`, next to `by`, `value` and `method`; `reason` (`computed_no_route`) for a name an app wrapper built |
 
 A route that `withRouting(then:)`, `withRouting(using:)` or a `RouteServiceProvider` registers is a `route`
