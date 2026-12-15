@@ -73,10 +73,13 @@ it('shows an escaped directive or echo as Blade prints it, and marks it literal'
     'an escaped echo of a variable' => ['@{{ $name }}', '{{ $name }}'],
     'an escaped unescaped echo' => ["@{!! __('a') !!}", "{!! __('a') !!}"],
     'an escaped echo next to a real one' => ["@{{ x }} {{ __('a') }}", '{{ x }} a'],
+    'an escaped directive, a space before its arguments' => ["@@lang ('k')", "@lang('k')"],
+    'three at signs' => ["@@@lang('k')", "@@lang('k')"],
+    'an escape and a real call' => ["@@lang('a') {{ __('b') }}", "@lang('a') b"],
     'an escaped directive entity' => ["@@lang('a &amp; b')", "@lang('a & b')"],
 ]);
 
-it('leaves an escape that is not closed, and an email address, as they are', function () {
+it('leaves an escape that is not closed as it is, and does not mark an email address', function () {
     $resolver = new LabelResolver;
 
     expect($resolver->text('@{{ __(\'a\') ')->text)->toBe('@{{ __(\'a\')')

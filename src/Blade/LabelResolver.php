@@ -40,7 +40,7 @@ final class LabelResolver
         // Tags, minding `>` inside quoted attribute values.
         $text = preg_replace('/<\/?[A-Za-z](?:[^<>"\']|"[^"]*"|\'[^\']*\')*>/s', ' ', $marked);
         $text = preg_replace('/(?<!\w)@[A-Za-z]\w*(\s*\((?:[^()]|(?1))*\))?/', ' ', $text);
-        // Blade prints the escaped text as written, and the browser reads it as HTML like any other text.
+        // Blade prints the escaped text as written (markup inside it is not removed here: rare).
         $text = (string) preg_replace_callback('/'.self::LITERAL.'(\d+)'.self::LITERAL.'/', static fn (array $m): string => $literals[(int) $m[1]], $text);
         $text = trim(preg_replace('/\s+/', ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5)));
 
@@ -101,7 +101,9 @@ final class LabelResolver
 
                     continue;
                 }
-                $literals[] = substr($source, $start + 1, $end - $start - 1);
+                $literal = substr($source, $start + 1, $end - $start - 1);
+                // Blade drops the space between `@@name` and its arguments.
+                $literals[] = $opener === '@' ? $literal : (string) preg_replace('/^(@\w+)[ \t]+\(/', '$1(', $literal);
                 $out .= substr($source, $at, $start - $at).self::LITERAL.(count($literals) - 1).self::LITERAL;
                 $at = $end;
 

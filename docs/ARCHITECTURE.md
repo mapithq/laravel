@@ -252,12 +252,12 @@ Reads views as text; nothing is compiled or rendered. See
 
 | Class | Job |
 |---|---|
-| `Blade\BladeSource` | Blanks comments and PHP in place; offset to line. |
+| `Blade\BladeSource` | Blanks comments and PHP in place (`code`; also Blade's `@@name` escapes); offset to line. `labelCode` is the same with the escapes kept, because a label shows them. |
 | `Blade\BladeTokenizer` | Tags with attributes and directives with balanced arguments. |
 | `Blade\ViewScanner` | Tracks the open form, guard blocks and sections; collects elements and includes. |
 | `Blade\ClassComponents` | `<x-name>` to its class and what `render()` returns. |
 | `Blade\RouteHelpers` | The app's own functions that wrap `route()`: a call with a literal name is the route name the function builds, `inferred`, `via: helper:<function>`. Reads them with `Support\AppFunctions` and `Support\NameWrapperReader` (ADR 0037). |
-| `Blade\TargetParser`, `LabelResolver` | What an `href` / `action` points at; what a person calls the element. `LabelResolver` reads each `{{ }}`, `{!! !!}`, `@lang` and `@choice` with php-parser into a `Label` (text plus `label_*` meta) through `TranslationCall` (ADR 0035). |
+| `Blade\TargetParser`, `LabelResolver` | What an `href` / `action` points at; what a person calls the element. `LabelResolver` reads each `{{ }}`, `{!! !!}`, `@lang` and `@choice` with php-parser into a `Label` (text plus `label_*` meta) through `TranslationCall` (ADR 0035). An escape (`@@lang('k')`, `@{{ x }}`) is shown as Blade prints it and gets `label_literal`, which `LabelTranslator` skips. |
 | `Extractors\BladeExtractor` | Assigns ids and writes the graph. |
 
 ## Resolver, scanner and command (`src/Resolve`, `src/Scanner.php`)
