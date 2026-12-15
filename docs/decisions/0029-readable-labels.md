@@ -28,5 +28,5 @@ Trace does.
 ## Consequences
 
 - Node ids do not change; only labels and meta. Search by the old text still works through the key.
-- tototl: 119 of 187 elements show their text, 23 are named by place, none shows a raw call.
+- On a real app, 119 of 187 elements show their text, 23 are named by place, none shows a raw call.
 - An app that keeps its text outside these folders (a database, a remote service) shows keys as before.
