@@ -48,12 +48,19 @@ final class RouteHelpers
         $literal = Expressions::string($args[0] ?? null);
         $name = $literal === null ? null : $wrapper->name($literal);
         if ($name === null) {
-            return new Target(Target::DYNAMIC, via: "helper:{$wrapper->function}", reason: match (true) {
-                ! isset($args[0]), $literal === '' => 'no_argument',
-                $literal === null => 'non_literal_argument',
-                $wrapper->prefixUnreadable => 'prefix_unreadable',
-                default => 'strip_leaves_space',
-            });
+            $dead = $literal === null ? null : $wrapper->deadName($literal);
+
+            return new Target(
+                Target::DYNAMIC, $dead, via: "helper:{$wrapper->function}", reason: match (true) {
+                    ! isset($args[0]), $literal === '' => 'no_argument',
+                    $literal === null => 'non_literal_argument',
+                    $wrapper->prefixUnreadable => 'prefix_unreadable',
+                    default => 'strip_leaves_space',
+                },
+                guarded: $dead !== null && $wrapper->guarded,
+                call: $dead === null ? null : "{$wrapper->function}('{$literal}')",
+                wrapperAt: $dead === null ? null : "{$wrapper->file}:{$wrapper->line}",
+            );
         }
         $params = $wrapper->paramsIndex !== null && isset($args[$wrapper->paramsIndex])
             ? (new Standard)->prettyPrintExpr($args[$wrapper->paramsIndex])

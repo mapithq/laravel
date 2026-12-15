@@ -31,8 +31,25 @@ final readonly class NameWrapper
         public bool $prefixUnreadable = false,
     ) {}
 
-    /** The name the function builds for a literal argument; null when it cannot be told. */
+    /** The name the function builds for a literal argument; null when it cannot be told, or when it is dead (see `deadName()`). */
     public function name(string $argument): ?string
+    {
+        $name = $this->built($argument);
+
+        // A strip step that puts a space in the name (`str_replace('p.', ' ', ...)`) builds `p. orders.show`. The name is
+        // computable, but a route name is looked up exactly and none has a space: a dead link in the app. No edge is drawn.
+        return $name === null || preg_match('/\s/', $name) ? null : $name;
+    }
+
+    /** The name as built when it has whitespace, so no route can have it (docs/decisions/0037); null otherwise. */
+    public function deadName(string $argument): ?string
+    {
+        $name = $this->built($argument);
+
+        return $name !== null && preg_match('/\s/', $name) ? $name : null;
+    }
+
+    private function built(string $argument): ?string
     {
         if ($argument === '' || $this->prefixUnreadable) {
             return null;
@@ -43,8 +60,6 @@ final readonly class NameWrapper
         }
         $name = $this->prefix.$value;
 
-        // A strip step that puts a space in the name (`str_replace('p.', ' ', ...)`) builds `p. orders.show`. The name is
-        // computable, but a route name is looked up exactly and none has a space: a dead link in the app. No edge is drawn.
-        return $name === '' || preg_match('/\s/', $name) ? null : $name;
+        return $name === '' ? null : $name;
     }
 }

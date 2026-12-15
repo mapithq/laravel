@@ -28,7 +28,11 @@ final readonly class Target
         public bool $inferred = false,
         /** Why a call of an app wrapper gave no name: `non_literal_argument`, `no_argument`, `prefix_unreadable` or `strip_leaves_space`. */
         public ?string $reason = null,
-        /** The wrapper checks `Route::has()`: a missing route gives an empty link, not an exception. */
+        /** The wrapper checks `Route::has()`: a missing route gives an empty link, not an exception. Also set on a dead (`strip_leaves_space`) dynamic target. */
         public bool $guarded = false,
+        /** For `strip_leaves_space`: the call as written, `shopRoute('panel.orders.show')`. */
+        public ?string $call = null,
+        /** For `strip_leaves_space`: where the wrapper is declared, `app/helpers.php:12`. */
+        public ?string $wrapperAt = null,
     ) {}
 }

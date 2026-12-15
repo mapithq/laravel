@@ -73,7 +73,8 @@ it('reports a missing route as a broken link only when the wrapper does not chec
     sort($lines);
 
     // 13: shopRoute (guarded) is empty, not an exception. 17, 18, 21: shopPlainRoute (unguarded). 19, 20: a literal route().
-    expect($lines)->toBe([17, 18, 19, 20, 21])
+    // 7: shopSpacedRoute (guarded) builds a name with a space, a dead link: medium, "the link is empty".
+    expect($lines)->toBe([7, 17, 18, 19, 20, 21])
         ->and(implode(' ', array_map(fn ($p): string => $p->message, $broken)))->not->toContain('panel.orders.missing')
         ->and($graph->node('route:?:panel.orders.missing')?->confidence->value)->toBe('inferred');
 });

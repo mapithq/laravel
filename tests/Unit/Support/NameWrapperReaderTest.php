@@ -159,6 +159,18 @@ it('reads the strip of a prefix the name already has, as the code would run it',
         ->and($spaced->name('panel.orders.show'))->toBeNull();
 });
 
+it('gives the name as built when the strip step leaves a space, and only then', function () {
+    $strip = static fn (string $replace): string => "function r(\$n) { \$n = Str::startsWith(\$n, 'panel.') ? str_replace('panel.', '{$replace}', \$n) : \$n; \$n = 'panel.'.\$n; return route(\$n); }";
+    $clean = wrapper($strip(''), 'r', 'route');
+    $spaced = wrapper($strip(' '), 'r', 'route');
+
+    expect($spaced->deadName('panel.orders.show'))->toBe('panel. orders.show')
+        ->and($spaced->deadName('orders.show'))->toBeNull()
+        ->and($spaced->deadName(''))->toBeNull()
+        ->and($clean->deadName('panel.orders.show'))->toBeNull()
+        ->and($clean->name('panel.orders.show'))->toBe('panel.orders.show');
+});
+
 it('does not read a strip of one prefix that adds another', function () {
     $php = "function r(\$n) { \$n = Str::startsWith(\$n, 'a.') ? str_replace('a.', '', \$n) : \$n; \$n = 'b.'.\$n; return route(\$n); }";
 

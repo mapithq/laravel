@@ -229,6 +229,11 @@ final class BladeExtractor implements Extractor
             'file' => $element->target?->kind === Target::ASSET ? $this->static->file($element->target->value) : null,
             'target_via' => $element->target?->kind === Target::DYNAMIC ? $element->target->via : null,
             'target_reason' => $element->target?->reason,
+            // A wrapper whose strip step leaves a space: the name as built, which no route has (ADR 0037).
+            'target_name' => $element->target?->reason === 'strip_leaves_space' ? $element->target->value : null,
+            'target_call' => $element->target?->reason === 'strip_leaves_space' ? $element->target->call : null,
+            'target_wrapper_at' => $element->target?->reason === 'strip_leaves_space' ? $element->target->wrapperAt : null,
+            'target_guarded' => $element->target?->reason === 'strip_leaves_space' && $element->target->guarded ? true : null,
             'params' => $element->target?->params,
             'guards' => $element->guards,
             'access' => RoleDirectives::rules($element->guards),
