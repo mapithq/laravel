@@ -87,10 +87,11 @@ resource/page), `manages` (resource → model), `triggers` (ui_element → contr
 
 ## Before every pull request
 1. `php84 vendor/bin/pest` and `php84 vendor/bin/pint --test` pass.
-2. Scan the `tototl` app (sibling folder `../tototl`, which already requires this
-   package through a path repository): from there, `php84 artisan mapit:scan`.
-   Report errors, node/edge counts and anything newly unresolved. If the scan cannot
-   run, say so; do not open the PR as if it had passed. Do not edit tototl's files.
+2. Scan a real Laravel app the owner approved. Keep its path outside the repo (in
+   `CLAUDE.local.md`, which is gitignored). Run `mapit:scan` in static mode and write
+   the output outside the app. Report counts only: errors, nodes, edges and anything
+   newly unresolved. If the scan cannot run, say so; do not open the PR as if it had
+   passed. Never edit the app's files.
 3. Check that system commands work on macOS, Linux and Windows.
 
 ## Cross-platform commands

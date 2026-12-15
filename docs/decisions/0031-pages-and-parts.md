@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-A `page` node is any view or component: a real screen (`Account/Billing`), a layout (`AppShell`) or a
+A `page` node is any view or component: a real screen (`Orders/Show`), a layout (`AppShell`) or a
 small component (`FieldError`). The tree listed all of them under Pages, so a reader could not
 find the screens, and the graph around a page pulled in every other page that shares its layout.
 
@@ -22,6 +22,6 @@ find the screens, and the graph around a page pulled in every other page that sh
 ## Consequences
 
 - Only the viewer changes. `graph.json` is the same.
-- On tototl, Pages go from 87 to 50, the other 37 are layouts and components, and the graph around
-  Account/Billing no longer fills with unrelated pages.
+- On a real app, Pages go from 87 to 50, the other 37 are layouts and components, and the graph around
+  one screen no longer fills with unrelated pages.
 - The rule is a heuristic: a view that is both rendered and included counts as a page.

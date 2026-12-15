@@ -4,11 +4,11 @@ Status: accepted
 
 ## Context
 
-Some apps give the client short route names and keep the table in PHP (tototl:
-`WebRoutes::EXPOSED`, `'company.dashboard' => 'web.company.dashboard'`, `'home' => 'welcome'`).
+Some apps give the client short route names and keep the table in PHP (for example
+`ShopRoutes::EXPOSED`, `'orders.approve' => 'web.orders.approve'`, `'start' => 'welcome'`).
 ADR 0027 matches a script name by the end of the route name, but that fails when two routes end
-alike (`web.` and `api.v1.company.dashboard`) and when the alias is not a suffix at all (`home`).
-18 references stayed `route:?:` placeholders on tototl.
+alike (`web.` and `api.v1.orders.approve`) and when the alias is not a suffix at all (`start`).
+18 references stayed `route:?:` placeholders on a real app.
 
 ## Decision
 
@@ -23,6 +23,6 @@ alike (`web.` and `api.v1.company.dashboard`) and when the alias is not a suffix
 
 ## Consequences
 
-- tototl: unresolved references fall from 18 to 2 (both are `route(`a.${name}`)` calls built at
+- On a real app, unresolved references fall from 18 to 2 (both are `route(`a.${name}`)` calls built at
   run time). Edge counts are unchanged; 85 edges now reach a real route.
 - An app that serves the table from config or a helper function is not covered.

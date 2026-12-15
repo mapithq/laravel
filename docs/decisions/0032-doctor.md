@@ -49,7 +49,7 @@ lists them and can fail a CI job, and for the same list in the viewer.
 - Every check is static, so the messages say "possibly" where that is true, and fixes say when
   to leave the code as it is.
 - New checks are a class and a line in `Doctor`'s list.
-- On tototl the first draft reported 61 problems; after the panel and sign-in rules, 51, all low
+- On a real app the first draft reported 61 problems; after the panel and sign-in rules, 51, all low
   (48 routes nothing in the code leads to, mostly called from Vue code Mapit does not read yet,
   one table, two run-time route names). Orphaned routes are therefore the noisiest check, and why it
   is low severity.

@@ -19,6 +19,9 @@ _ide_helper.php
 _ide_helper_models.php
 .phpstorm.meta.php
 
+# Local, private notes
+CLAUDE.local.md
+
 # Editors
 /.idea
 /.fleet
