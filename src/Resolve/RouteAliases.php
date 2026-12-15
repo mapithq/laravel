@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * The alias maps an app keeps for its client: a literal array in `app/` of short names to
- * route names (`'company.dashboard' => 'web.company.dashboard'`), which a front end helper
+ * route names (`'orders.approve' => 'web.orders.approve'`), which a front end helper
  * fills in. Nothing is run. An array counts as a map only when it has several entries and
  * nearly every value is the name of a route that exists, so a list of labels is never one.
  */
