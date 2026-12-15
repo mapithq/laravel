@@ -39,15 +39,17 @@ final class Resolver
         $byAlias = [];
         /** @var array<string, list<string>> $splits canonical placeholder id => the routes of one definition its name matches */
         $splits = [];
+        /** @var array<string, true> $assets canonical placeholder ids of links to a static file no route answers (ADR 0041) */
+        $assets = [];
         $unresolved = [];
 
-        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved, $splits);
+        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved, $splits, $assets);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
         $resolved = new Graph;
         foreach ($nodes as $key => $node) {
-            if (! isset($renames[$key]) && ! isset($splits[$key])) {
+            if (! isset($renames[$key]) && ! isset($splits[$key]) && ! isset($assets[$key])) {
                 $resolved->addNode($node);
             }
         }
@@ -70,6 +72,9 @@ final class Resolver
         foreach ($graph->edges() as $edge) {
             $from = Node::canonicalId($edge->from);
             $to = Node::canonicalId($edge->to);
+            if (isset($assets[$to])) {
+                continue;
+            }
             $newFrom = $renames[$from] ?? $edge->from;
             // A name that matches one definition on several domains or prefixes gives an edge to each.
             foreach ($splits[$to] ?? [$renames[$to] ?? $edge->to] as $newTo) {
@@ -121,8 +126,10 @@ final class Resolver
      * prefix) is first looked up in the app's own alias map (see RouteAliases), then may match
      * the one route whose name ends with `.` and that name: both inferred.
      */
-    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits): void
+    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits, array &$assets): void
     {
+        /** @var array<string, bool> $assetOnly canonical placeholder id => every edge to it is a link to a static file */
+        $assetOnly = [];
         $names = $uris = $actions = [];
         /** @var array<string, bool> $computed canonical placeholder id => every edge to it comes from an app wrapper */
         $computed = [];
@@ -131,6 +138,7 @@ final class Resolver
                 $actions[Node::canonicalId($edge->to)][] = $edge->from;
             }
             $to = Node::canonicalId($edge->to);
+            $assetOnly[$to] = ($assetOnly[$to] ?? true) && ($edge->meta['asset'] ?? false) === true;
             $computed[$to] = ($computed[$to] ?? true) && str_starts_with((string) ($edge->meta['via'] ?? ''), 'helper:');
         }
         foreach ($nodes as $node) {
@@ -206,6 +214,13 @@ final class Resolver
 
                     continue;
                 }
+            }
+
+            // A link to a file in public/ that no route answers is not a broken reference: no edge, no entry.
+            if (($node->meta['asset'] ?? false) === true && ($assetOnly[$key] ?? false)) {
+                $assets[$key] = true;
+
+                continue;
             }
 
             $nodes[$key] = $this->placeholder($node);
