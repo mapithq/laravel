@@ -2,12 +2,12 @@
 
 namespace App\Support;
 
-final class WebRoutes
+final class ShopRoutes
 {
     /** @var array<string, string> short alias the client uses => route name */
     private const EXPOSED = [
-        'home' => 'welcome',
-        'company.dashboard' => 'web.company.dashboard',
+        'start' => 'welcome',
+        'orders.approve' => 'web.orders.approve',
         'notifications.index' => 'web.notifications.index',
         'orders.show' => 'web.orders.show',
     ];
