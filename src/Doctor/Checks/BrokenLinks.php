@@ -6,6 +6,7 @@ use Mapit\Doctor\GraphIndex;
 use Mapit\Doctor\Problem;
 use Mapit\Doctor\Severity;
 use Mapit\Graph\EdgeType;
+use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
 
 /**
@@ -44,7 +45,42 @@ final class BrokenLinks implements Check
                     $element->id,
                 );
             }
+
+            yield from $this->deadWrapperName($element);
         }
+    }
+
+    /**
+     * A wrapper call whose strip step leaves a space in the name (ADR 0037): no route has such a name, so an unguarded
+     * wrapper throws and a guarded one prints an empty link. The reader draws no edge for it, so it is read off the element.
+     *
+     * @return iterable<Problem>
+     */
+    private function deadWrapperName(Node $element): iterable
+    {
+        $name = $element->meta['target_name'] ?? null;
+        if (($element->meta['target_reason'] ?? null) !== 'strip_leaves_space' || ! is_string($name)) {
+            return;
+        }
+        $call = is_string($element->meta['target_call'] ?? null) ? $element->meta['target_call'] : 'the wrapper';
+        $wrapper = strstr($call, '(', true) ?: $call;
+        $guarded = ($element->meta['target_guarded'] ?? false) === true;
+        $at = $element->meta['target_wrapper_at'] ?? null;
+
+        // `panel. orders.show`: what follows the space is the name the page meant.
+        $parts = preg_split('/\s+/', trim($name)) ?: [];
+        $meant = end($parts) ?: $name;
+        $where = is_string($at) ? " ({$at})" : '';
+        $verb = preg_match('/:(form|button):[A-Za-z]*:\?(~\d+)?$/', $element->id) === 1 ? 'submits to' : 'points to';
+
+        yield new Problem(
+            self::CODE, $guarded ? Severity::Medium : Severity::High,
+            "\"{$element->label}\" {$verb} {$call}, which builds the route name \"{$name}\": no route can have a space, so "
+                .($guarded ? 'the link is empty.' : 'the page fails to render.'),
+            $element->file, $element->line,
+            "Call {$wrapper}('{$meant}') without the prefix, or fix the str_replace in {$wrapper}{$where}.",
+            $element->id,
+        );
     }
 
     /** The resolver's own words for a name it could not read: `route($name)`, `route(`x.${id}`)`. */

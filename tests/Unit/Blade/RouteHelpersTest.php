@@ -40,7 +40,6 @@ it('keeps a call it cannot read as a dynamic target', function (string $value) {
     'a variable name' => ['{{ shopRoute($name) }}'],
     'a built name' => ["{{ shopRoute('orders.'.\$action) }}"],
     'a name with no argument' => ['{{ shopRoute() }}'],
-    'a name the strip leaves a space in' => ["{{ shopSpacedRoute('panel.orders.show') }}"],
     'a function that is not a wrapper' => ["{{ shopRouteIf('orders.show') }}"],
     'a function the app does not declare' => ["{{ elsewhere('orders.show') }}"],
     'an empty name' => ["{{ shopRoute('') }}"],
@@ -83,4 +82,19 @@ it('leaves route() and its own wrappers alone', function () {
     $target = helperTargets()->parse("{{ route('panel.orders.show') }}");
 
     expect($target->kind)->toBe(Target::NAME)->and($target->via)->toBeNull()->and($target->inferred)->toBeFalse();
+});
+
+it('keeps the name a strip step builds with a space, as a dynamic target with no edge', function () {
+    $target = helperTargets()->parse("{{ shopSpacedRoute('panel.orders.show') }}");
+
+    expect($target->kind)->toBe(Target::DYNAMIC)
+        ->and($target->value)->toBe('panel. orders.show')
+        ->and($target->reason)->toBe('strip_leaves_space')
+        ->and($target->guarded)->toBeTrue()
+        ->and($target->call)->toBe("shopSpacedRoute('panel.orders.show')")
+        ->and($target->wrapperAt)->toBe('app/helpers.php:65');
+
+    // A call the wrapper can build has no dead name, and a call it cannot read has no name at all.
+    expect(helperTargets()->parse("{{ shopSpacedRoute('orders.show') }}")->kind)->toBe(Target::NAME)
+        ->and(helperTargets()->parse('{{ shopSpacedRoute($name) }}')->value)->toBeNull();
 });

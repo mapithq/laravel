@@ -58,7 +58,7 @@ not a gap in Mapit. No edge is drawn, and the element says `target_reason: strip
 - A wrapper that checks `Route::has($n) ? route($n) : ''` gives an empty link for a missing route, so the page still renders: its edges
   have `meta.guarded: true` and `mapit:doctor` does not report `broken_link` for them. An unguarded wrapper (`return route('panel.' . $name)`)
   throws `RouteNotFoundException` for a missing route, so its edge is reported like a literal `route()`. Doctor does not report the
-  `strip_leaves_space` case (no edge); whether it should is open.
+  `strip_leaves_space` case (no edge); whether it should is open (answered in the amendment below).
 
 **Ids.** A `ui_element` id contains its target, so an element that had no target (`...:POST:?`) now has the route name
 (`...:POST:panel.orders.update`), as it would for a literal `route('panel.orders.update')`. A node or an edge that does not call a wrapper keeps its id. `schema_version`
@@ -89,3 +89,15 @@ stays 1.
 - Names that are not one literal (`shopView($name)`, `shopView("orders.{$type}")`): they stay unresolved, as `view($name)` does.
 - Wrappers that choose between several names, or that call another wrapper.
 - A route name parameter that is not the first parameter.
+
+## Amendment: a dead name from a strip step is reported (plan: wrapper follow-ups, part a)
+
+The first version left open whether a `strip_leaves_space` name should be reported. It is now, because Laravel looks route names up
+exactly: `panel. orders.show` never exists, so the link is dead in the app whatever Mapit reads.
+
+- `NameWrapper::deadName()` returns the name as built. The element's target stays dynamic (`strip_leaves_space`, id still `...:?`,
+  no edge) but keeps that name in its value, and the element's meta gains `target_name` (the built name), `target_call` (the call as
+  written), `target_wrapper_at` (`file:line` of the wrapper) and `target_guarded` (when the wrapper checks `Route::has()`).
+- `mapit:doctor` (`broken_link`) reads those off the element: an unguarded wrapper is `high` ("so the page fails to render"), the same
+  as a literal `route()` to a missing name; a guarded one is `medium` (owner decision, 2026-12-15): the page renders, the link is empty.
+- An app that passed `mapit:doctor` because of this gap can now exit 1: an unguarded dead name is a real `RouteNotFoundException`.
