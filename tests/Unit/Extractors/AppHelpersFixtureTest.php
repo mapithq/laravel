@@ -65,14 +65,33 @@ it('leaves a link whose wrapper name is not one literal, or cannot be told, with
     }
 });
 
-it('does not call a wrapper link to a missing route a broken link', function () {
+it('reports a missing route as a broken link only when the wrapper does not check Route::has', function () {
     $graph = scanAppHelpers();
-    $placeholder = $graph->node('route:?:panel.orders.missing');
     $problems = (new Doctor)->diagnose($graph, [], ProjectFiles::for(APP_HELPERS_FIXTURE));
+    $broken = array_values(array_filter($problems, fn ($p): bool => $p->code === 'broken_link'));
+    $lines = array_map(fn ($p): int => $p->line, $broken);
+    sort($lines);
 
-    expect($placeholder?->meta['unresolved'] ?? null)->toBeTrue()
-        ->and($placeholder?->confidence->value)->toBe('inferred')
-        ->and(array_filter($problems, fn ($p): bool => $p->code === 'broken_link'))->toBe([]);
+    // 13: shopRoute (guarded) is empty, not an exception. 17, 18, 21: shopPlainRoute (unguarded). 19, 20: a literal route().
+    expect($lines)->toBe([17, 18, 19, 20, 21])
+        ->and(implode(' ', array_map(fn ($p): string => $p->message, $broken)))->not->toContain('panel.orders.missing')
+        ->and($graph->node('route:?:panel.orders.missing')?->confidence->value)->toBe('inferred');
+});
+
+it('puts meta.guarded on the edges of a wrapper that checks Route::has, and meta.ternary on a ternary branch', function () {
+    $meta = [];
+    foreach (scanAppHelpers()->edges() as $edge) {
+        if (str_starts_with($edge->from, 'ui_element:panel.orders.index:link') || str_starts_with($edge->from, 'ui_element:panel.orders.index:button')) {
+            $meta[$edge->evidence[0]->line][] = $edge->meta;
+        }
+    }
+
+    expect($meta[1][0])->toHaveKey('guarded', true)->not->toHaveKey('ternary')
+        ->and($meta[12])->toHaveCount(2)
+        ->and($meta[12][0])->toHaveKey('ternary', true)->toHaveKey('guarded', true)
+        ->and($meta[12][1])->toHaveKey('ternary', true)
+        ->and($meta[11][0])->not->toHaveKey('guarded')->not->toHaveKey('ternary')
+        ->and($meta[14][0])->not->toHaveKey('guarded');
 });
 
 it('keeps the route parameters a wrapper passes on', function () {
@@ -117,7 +136,19 @@ it('says in the unresolved entry that a wrapper computed the name but no route w
     }
 
     expect($entries['route:?:panel.orders.missing']['target'])->toBe(['by' => 'name', 'value' => 'panel.orders.missing', 'reason' => 'computed_no_route'])
-        ->and(scanAppHelpers()->node('route:?:panel.orders.missing')?->meta['reason'] ?? null)->toBe('computed_no_route');
+        ->and($entries['route:?:panel.orders.absent']['target']['reason'])->toBe('computed_no_route')
+        ->and(scanAppHelpers()->node('route:?:panel.orders.missing')?->meta)->not->toHaveKey('reason');
+});
+
+it('gives no reason to a name a literal route() also uses', function () {
+    $entries = [];
+    foreach (Scanner::staticOnly()->scan(APP_HELPERS_FIXTURE, 'app')->metadata['unresolved'] as $entry) {
+        $entries[$entry['id']] = $entry;
+    }
+
+    // The literal route() comes after the wrapper for `shared`, and before it for `mixed`.
+    expect($entries['route:?:panel.orders.shared']['target'])->toBe(['by' => 'name', 'value' => 'panel.orders.shared'])
+        ->and($entries['route:?:panel.orders.mixed']['target'])->toBe(['by' => 'name', 'value' => 'panel.orders.mixed']);
 });
 
 it('does not give a reason to an unresolved name that no app wrapper built', function () {

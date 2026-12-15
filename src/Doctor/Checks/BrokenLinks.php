@@ -22,8 +22,9 @@ final class BrokenLinks implements Check
         $names = null;
         foreach ($index->nodes(NodeType::UiElement) as $element) {
             foreach ($index->outgoing($element->id, EdgeType::NavigatesTo, EdgeType::SubmitsTo) as $edge) {
-                // A name an app helper built (`helper:<fn>`) is a reading: the helper may skip a missing route.
-                if (str_starts_with((string) ($edge->meta['via'] ?? ''), 'helper:')) {
+                // A wrapper that checks `Route::has()` gives an empty link for a missing route: the page renders.
+                // An unguarded one calls `route()`, which throws, so its missing route is a broken link.
+                if (($edge->meta['guarded'] ?? false) === true) {
                     continue;
                 }
                 $target = $index->graph->node($edge->to);

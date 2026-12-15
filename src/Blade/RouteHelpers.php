@@ -59,6 +59,6 @@ final class RouteHelpers
             ? (new Standard)->prettyPrintExpr($args[$wrapper->paramsIndex])
             : null;
 
-        return new Target(Target::NAME, $name, $params, via: "helper:{$wrapper->function}", inferred: true);
+        return new Target(Target::NAME, $name, $params, via: "helper:{$wrapper->function}", inferred: true, guarded: $wrapper->guarded);
     }
 }

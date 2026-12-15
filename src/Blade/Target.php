@@ -25,5 +25,7 @@ final readonly class Target
         public bool $inferred = false,
         /** Why a call of an app wrapper gave no name: `non_literal_argument`, `no_argument`, `prefix_unreadable` or `strip_leaves_space`. */
         public ?string $reason = null,
+        /** The wrapper checks `Route::has()`: a missing route gives an empty link, not an exception. */
+        public bool $guarded = false,
     ) {}
 }

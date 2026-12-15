@@ -55,11 +55,18 @@ is not one literal gives no edge. `pair` calls the wrapper twice with two litera
 | `ui_element:panel.orders.index:link:GET:?~4\|navigates_to\|route:GET:/panel/orders/{order}/guard` | inferred | helper:shopRoute | `resources/views/panel/orders/index.blade.php:12` |
 | `ui_element:panel.orders.index:link:GET:panel.orders.missing\|navigates_to\|route:?:panel.orders.missing` | inferred | helper:shopRoute | `resources/views/panel/orders/index.blade.php:13` |
 | `ui_element:panel.orders.index:link:GET:panel.orders.index\|navigates_to\|route:GET:/panel/orders` | certain | — | `resources/views/panel/orders/index.blade.php:14` |
+| `ui_element:panel.orders.index:link:GET:panel.orders.absent\|navigates_to\|route:?:panel.orders.absent` | inferred | helper:shopPlainRoute | `resources/views/panel/orders/index.blade.php:17` |
+| `ui_element:panel.orders.index:link:GET:panel.orders.shared\|navigates_to\|route:?:panel.orders.shared` | inferred | helper:shopPlainRoute | `resources/views/panel/orders/index.blade.php:18` |
+| `ui_element:panel.orders.index:link:GET:panel.orders.shared~2\|navigates_to\|route:?:panel.orders.shared` | inferred | — | `resources/views/panel/orders/index.blade.php:19` |
+| `ui_element:panel.orders.index:link:GET:panel.orders.mixed\|navigates_to\|route:?:panel.orders.mixed` | inferred | — | `resources/views/panel/orders/index.blade.php:20` |
+| `ui_element:panel.orders.index:link:GET:panel.orders.mixed~2\|navigates_to\|route:?:panel.orders.mixed` | inferred | helper:shopPlainRoute | `resources/views/panel/orders/index.blade.php:21` |
 
 Line 6: `shopRoute('panel.orders.row')` already has the prefix, which the wrapper strips and adds again.
 Line 7, `shopSpacedRoute('panel.orders.row')`, has no edge: the wrapper leaves a space in that name. Lines 9 and 10
 (a variable name, `shopRouteIf`) have none either. Line 12 is a ternary of two wrapper calls: both branches.
-Line 13 names no route; the wrapper would give an empty link, so it is not a `broken_link`.
+Line 13 names no route; `shopRoute` checks `Route::has()`, so the link is empty and not a `broken_link`. Line 17 names no route
+and `shopPlainRoute` calls `route()` unguarded, which throws: a `broken_link`. Lines 18 and 19 name the same missing route, once through the
+unguarded wrapper and once with a literal `route()`; lines 20 and 21 do the same in the other order.
 
 ### `submits_to`
 
@@ -70,14 +77,16 @@ Line 13 names no route; the wrapper would give an empty link, so it is not a `br
 ### Why a link has no target, or no route
 
 A link that calls a wrapper but gets no name has `meta.target_via: helper:<function>` and `meta.target_reason`. A name that was
-computed but that no route has gives a placeholder, and its `metadata.unresolved[].target.reason` is `computed_no_route`.
+computed but that no route has gives a placeholder, and its `metadata.unresolved[].target.reason` is `computed_no_route` when every
+reference to the name came from a wrapper (line 13, line 17; not the names of lines 18 to 21, which a literal `route()` also uses).
 
 | line | call | `target_reason` |
 |---|---|---|
-| 7 | `shopSpacedRoute('panel.orders.row', ...)`: the strip leaves a space | strip_leaves_space |
+| 7 | `shopSpacedRoute('panel.orders.row', ...)`: the name it builds, `panel. orders.row`, has a space, so no route has it (a dead link in the app) | strip_leaves_space |
 | 9 | `shopRoute($name)` | non_literal_argument |
 | 10 | `shopRouteIf(...)`: not a wrapper | (none) |
 | 15 | `shopUserRoute('orders.show', ...)` | prefix_unreadable |
 | 16 | `shopRoute()` | no_argument |
 
 Line 13, `shopRoute('orders.missing')`, is a computed name no route has: `route:?:panel.orders.missing`, `reason: computed_no_route`.
+The edges of `shopRoute` have `meta.guarded: true`; those of `shopPlainRoute` do not.

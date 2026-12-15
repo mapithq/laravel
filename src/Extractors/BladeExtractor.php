@@ -248,7 +248,7 @@ final class BladeExtractor implements Extractor
                 $element->kind === 'link' ? EdgeType::NavigatesTo : EdgeType::SubmitsTo,
                 $confidence, $ordered,
                 match (true) {
-                    $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null]),
+                    $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null, 'guarded' => $choice->guarded ?: null]),
                     $conditional => ['via' => 'ternary'],
                     default => [],
                 },
@@ -283,11 +283,6 @@ final class BladeExtractor implements Extractor
                 ? ["route:?:{$value}", ['uri' => $value]]
                 : ["route:?:{$method}:{$value}", ['uri' => $value, 'method' => $method]],
         };
-
-        // The name was built by app code: if no route has it, the entry says the name was computed.
-        if ($target->via !== null) {
-            $meta['reason'] = 'computed_no_route';
-        }
 
         $this->graph->addNode(new Node($id, NodeType::Route, $value, null, null, $meta, $confidence, $evidence));
 

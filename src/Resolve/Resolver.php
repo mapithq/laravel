@@ -84,7 +84,8 @@ final class Resolver
                 $meta = $edge->meta;
                 $evidence = $edge->evidence;
                 if (isset($byName[$from]) || isset($byName[$to])) {
-                    // Finding the route does not settle which ternary branch runs, or what an app helper built.
+                    // An edge through a ternary or an app helper keeps its confidence: finding the route by name does not settle
+                    // which branch runs, or that the name the helper built is the one it uses at run time.
                     $guessed = ($meta['via'] ?? null) === 'ternary' || str_starts_with((string) ($meta['via'] ?? ''), 'helper:');
                     $confidence = $guessed ? $confidence : Confidence::Certain;
                     $meta['resolved_by'] = 'name';
@@ -123,10 +124,14 @@ final class Resolver
     private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits): void
     {
         $names = $uris = $actions = [];
+        /** @var array<string, bool> $computed canonical placeholder id => every edge to it comes from an app wrapper */
+        $computed = [];
         foreach ($graph->edges() as $edge) {
             if ($edge->type === EdgeType::HandledBy) {
                 $actions[Node::canonicalId($edge->to)][] = $edge->from;
             }
+            $to = Node::canonicalId($edge->to);
+            $computed[$to] = ($computed[$to] ?? true) && str_starts_with((string) ($edge->meta['via'] ?? ''), 'helper:');
         }
         foreach ($nodes as $node) {
             if ($node->type !== NodeType::Route || $this->isPlaceholder($node)) {
@@ -205,7 +210,7 @@ final class Resolver
 
             $nodes[$key] = $this->placeholder($node);
             $unlinked[$key] = true;
-            $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence, null, $this->lookedFor($node));
+            $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence, null, $this->lookedFor($node, ($computed[$key] ?? false) ? 'computed_no_route' : null));
         }
     }
 
@@ -235,10 +240,11 @@ final class Resolver
 
     /**
      * What a placeholder asked for, said plainly: a route name, handling action or URI, and the method when it has one.
+     * `$reason` is `computed_no_route` when every reference to the name came from an app wrapper that built it.
      *
      * @return array{by: string, value: string, method?: string}|null
      */
-    private function lookedFor(Node $node): ?array
+    private function lookedFor(Node $node, ?string $reason = null): ?array
     {
         $by = match (true) {
             isset($node->meta['name']) => ['name', $node->meta['name']],
@@ -248,7 +254,7 @@ final class Resolver
         };
 
         return $by === null ? null : array_filter([
-            'by' => $by[0], 'value' => (string) $by[1], 'method' => $node->meta['method'] ?? null, 'reason' => $node->meta['reason'] ?? null,
+            'by' => $by[0], 'value' => (string) $by[1], 'method' => $node->meta['method'] ?? null, 'reason' => $reason,
         ]);
     }
 
