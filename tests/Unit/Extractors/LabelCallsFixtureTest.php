@@ -57,8 +57,16 @@ it('gives each button and link the label of its translation call', function (int
     'html of an unescaped echo is text' => [34, 'Save & close', ['label_call' => '__', 'label_html' => true, 'label_key' => 'orders.html']],
     'an escaped echo prints the translation as it is' => [35, 'Save <b>&amp;</b> close', ['label_call' => '__', 'label_key' => 'orders.html']],
     'html of a lang directive is text' => [36, 'Save & close', ['label_call' => '@lang', 'label_html' => true, 'label_key' => 'orders.html']],
+    'an escaped directive is printed, not translated' => [37, "@lang('orders.approve')", ['label_literal' => true]],
+    'an escaped raw echo is printed, not translated' => [38, "{!! __('orders.approve') !!}", ['label_literal' => true]],
     'a blade comment next to the call' => [24, 'Cancel', ['label_call' => 'trans', 'label_key' => 'orders.cancel']],
 ]);
+
+it('does not give an escaped directive a call, a key or a translation', function () {
+    foreach ([37, 38] as $line) {
+        expect(labelledButtons()[$line]->meta)->not->toHaveKey('label_call')->not->toHaveKey('label_key')->not->toHaveKey('label_expr');
+    }
+});
 
 it('leaves a ternary of anything else, and text around a call, as code or text', function () {
     $buttons = labelledButtons();

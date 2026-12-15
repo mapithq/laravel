@@ -474,7 +474,7 @@ final class ViewScanner
                 if ($next->type === Token::OPEN) {
                     $depth += $next->selfClosing ? 0 : 1;
                 } elseif ($depth-- === 0) {
-                    $text = $this->labels->text(substr($this->source->code, $token->end, $next->offset - $token->end));
+                    $text = $this->labels->text(substr($this->source->labelCode, $token->end, $next->offset - $token->end));
                     break;
                 }
             }

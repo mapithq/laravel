@@ -50,15 +50,43 @@ it('keeps anything it cannot read as a call as the code was written', function (
     'a ternary with a variable' => ["{{ \$a ? __('orders.approve') : \$b }}", "{{ \$a ? __('orders.approve') : \$b }}"],
     'a ternary of plural calls' => ["{{ \$a ? trans_choice('a', 1) : trans_choice('b', 2) }}", "{{ \$a ? trans_choice('a', 1) : trans_choice('b', 2) }}"],
     'a short ternary' => ["{{ __('a') ?: __('b') }}", "{{ __('a') ?: __('b') }}"],
-    'an escaped unescaped echo' => ["@{!! __('a') !!}", "@{!! __('a') !!}"],
-    'an escaped directive' => ["@@lang('a')", '@'],
-    'an escaped echo' => ["@{{ __('a') }}", "@{{ __('a') }}"],
     'an unclosed echo' => ["{{ __('a') ", "{{ __('a')"],
     'an empty key' => ["{{ __('') }}", "{{ __('') }}"],
     'a named argument that is not the key' => ["{{ __(locale: 'ar') }}", "{{ __(locale: 'ar') }}"],
     'plain text' => ['  Save  the <b>order</b> ', 'Save the order'],
     'entities' => ['Tom &amp; Jerry', 'Tom & Jerry'],
 ]);
+
+it('shows an escaped directive or echo as Blade prints it, and marks it literal', function (string $inner, string $text) {
+    $label = (new LabelResolver)->text($inner);
+
+    expect($label->text)->toBe($text)
+        ->and($label->meta)->toBe(['label_literal' => true]);
+})->with([
+    'an escaped directive' => ["@@lang('orders.approve')", "@lang('orders.approve')"],
+    'an escaped directive with parameters' => ["<b>@@lang('k', ['a' => (1 + 2)])</b>", "@lang('k', ['a' => (1 + 2)])"],
+    'an escaped choice' => ["@@choice('orders.items', 3)", "@choice('orders.items', 3)"],
+    'an escaped directive with a quoted bracket' => ["@@lang('a)b')", "@lang('a)b')"],
+    'an escaped directive without arguments' => ['@@csrf', '@csrf'],
+    'an escaped directive among text' => ['Use @@lang here', 'Use @lang here'],
+    'an escaped echo' => ["@{{ __('a') }}", "{{ __('a') }}"],
+    'an escaped echo of a variable' => ['@{{ $name }}', '{{ $name }}'],
+    'an escaped unescaped echo' => ["@{!! __('a') !!}", "{!! __('a') !!}"],
+    'an escaped echo next to a real one' => ["@{{ x }} {{ __('a') }}", '{{ x }} a'],
+    'an escaped directive, a space before its arguments' => ["@@lang ('k')", "@lang('k')"],
+    'three at signs' => ["@@@lang('k')", "@@lang('k')"],
+    'an escape and a real call' => ["@@lang('a') {{ __('b') }}", "@lang('a') b"],
+    'an escaped directive entity' => ["@@lang('a &amp; b')", "@lang('a & b')"],
+]);
+
+it('leaves an escape that is not closed as it is, and does not mark an email address', function () {
+    $resolver = new LabelResolver;
+
+    expect($resolver->text('@{{ __(\'a\') ')->text)->toBe('@{{ __(\'a\')')
+        ->and($resolver->text('@{{ __(\'a\') ')->meta)->toBe([])
+        ->and($resolver->text('Mail me@@example.com')->meta)->toBe([])
+        ->and($resolver->text('@@lang(\'a\'')->text)->toBe("@lang('a'");
+});
 
 it('puts the key of a call in text around it, and does not translate it', function () {
     $resolver = new LabelResolver;

@@ -143,6 +143,7 @@ All of these keys are additive and absent when they do not apply.
 | `label_plural`, `label_count` | `trans_choice` / `@choice` / `Lang::choice`: `label_plural: true`, and the literal count when the call has one (the form Laravel would pick is shown and `:count` is filled in; with no literal count the last form is shown with `:count` kept). |
 | `label_html` | `true` for `{!! !!}`, `@lang` and `@choice`, which print the translation's HTML: the label is its text, tags removed and entities decoded. `{{ }}` escapes, so its label is the translation as written. |
 | `label_variants`, `label_keys` | `{{ $x ? __('a') : __('b') }}`: both texts joined by ` / `; `label_keys` lists the two keys, and `label_call` is the first branch's. |
+| `label_literal` | `true` when the label holds text Blade prints as written: `@@lang('k')` shows as `@lang('k')`, `@{{ x }}` as `{{ x }}`, `@{!! x !!}` as `{!! x !!}`. It is not read as a call or as code, so it is never translated or turned into "text built in code". |
 | `label_expr` | As before: the source of a label that is code (any other expression). |
 
 **`ui_element` and `includes` access:** `meta.access` lists the Spatie Blade
