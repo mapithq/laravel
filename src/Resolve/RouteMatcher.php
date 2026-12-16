@@ -145,12 +145,29 @@ final class RouteMatcher
             return false;
         }
         foreach ($first as $i => $label) {
-            if (! self::fits($label, $second[$i]) && ! self::fits($second[$i], $label)) {
+            if (! self::sameLabelPossible(strtolower($label), strtolower($second[$i]))) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /** Two labels, parameters written `{}`: `shop-{}` can be `{}` or `shop-acme`, and never `blog-{}`. */
+    private static function sameLabelPossible(string $first, string $second): bool
+    {
+        if (str_contains($first, '(') || str_contains($second, '(')) {
+            return $first === $second;
+        }
+        if (! str_contains($first, '{}') || ! str_contains($second, '{}')) {
+            return self::fits($first, $second) || self::fits($second, $first);
+        }
+        // Both have a parameter: only the text before the first and after the last can rule it out.
+        $a = explode('{}', $first);
+        $b = explode('{}', $second);
+
+        return (str_starts_with($a[0], $b[0]) || str_starts_with($b[0], $a[0]))
+            && (str_ends_with(end($a), end($b)) || str_ends_with(end($b), end($a)));
     }
 
     /**

@@ -115,3 +115,11 @@ it('does not take a route for certain when a redirect host overlaps another patt
     expect($match->targets)->toHaveCount(2)->and($match->inferred)->toBeTrue()
         ->and(matcher([['/z'], ['/z', '{a}.other.test']])->match('GET', '/z', '{t}.example.test')->inferred)->toBeFalse();
 });
+
+it('sees that a label with a parameter inside can be a whole-label parameter', function (string $route, bool $overlaps) {
+    expect(matcher([['/z'], ['/z', $route]])->match('GET', '/z', '{t}.example.test')->inferred)->toBe($overlaps);
+})->with([
+    ['shop-{a}.example.test', true],
+    ['{a}-shop.example.test', true],
+    ['shop-{a}.other.test', false],
+]);
