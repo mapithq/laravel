@@ -89,8 +89,12 @@ final class RouteMatcher
             return count($ids) === 1 ? new RouteMatch([$ids[0] => 'any-domain'], true) : new RouteMatch;
         }
 
+        // A host that is itself a pattern (the domain of a redirect's route) also stands for the literal
+        // domains it covers: on one of those hosts, that route answers.
+        $covered = str_contains($domain, '{') ? array_values(array_filter($ids, fn (string $id): bool => $this->routes[$id]['domain'] !== null
+            && ! self::fits($this->routes[$id]['domain'], $domain) && self::fits($domain, $this->routes[$id]['domain']))) : [];
         $fitting = array_values(array_filter($ids, fn (string $id): bool => $this->routes[$id]['domain'] === null
-            || self::fits($this->routes[$id]['domain'], $domain)));
+            || self::fits($this->routes[$id]['domain'], $domain) || in_array($id, $covered, true)));
         $bound = array_filter($fitting, fn (string $id): bool => $this->routes[$id]['domain'] !== null);
         if ($bound === []) {
             return $this->plain($fitting);
@@ -105,7 +109,7 @@ final class RouteMatcher
             $targets[$id] = $this->routes[$id]['domain'] === null ? null : 'domain-match';
         }
 
-        return new RouteMatch($targets, count($targets) > 1);
+        return new RouteMatch($targets, count($targets) > 1 || $covered !== []);
     }
 
     /** @param  list<string>  $ids  routes with no domain */
@@ -133,20 +137,29 @@ final class RouteMatcher
     }
 
     /**
-     * Whether a URL on `$host` is one of the app's own. A pattern with no literal label
-     * (`{account}.{tld}`) would take every host, so it claims none.
+     * Whether a URL on `$host` is one of the app's own. A pattern needs two literal labels
+     * (`{tenant}.example.com`), or ends in `.localhost` or `.test`: `{account}.{tld}` or
+     * `{sub}.{name}.com` would take other people's sites, so they claim none.
      *
      * @param  list<string>  $domains  see domainsOf()
      */
     public static function serves(array $domains, string $host): bool
     {
         foreach ($domains as $domain) {
-            if (trim(self::shape($domain), '{}.') !== '' && self::fits($domain, $host)) {
+            if (self::identifies($domain) && self::fits($domain, $host)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static function identifies(string $domain): bool
+    {
+        $labels = explode('.', strtolower(self::shape($domain)));
+        $literal = array_filter($labels, static fn (string $label): bool => ! str_contains($label, '{}'));
+
+        return count($literal) === count($labels) || count($literal) > 1 || in_array(end($labels), ['localhost', 'test'], true);
     }
 
     /**

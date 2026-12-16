@@ -189,6 +189,67 @@ it('does not give a redirect to a route on another domain', function () {
     expect(links($scan))->toBe(['route:DELETE|GET|OPTIONS|PATCH|POST|PUT:admin.example.test/start|route:?:/dashboard' => 'inferred redirect']);
 });
 
+it('counts the literal domains a wildcard redirect covers', function () {
+    $scan = domainApp($this, ['routes/web.php' => webRoutes(<<<'PHP'
+        Route::view('/z', 'a');
+        Route::domain('acme.example.test')->group(function () {
+            Route::view('/z', 'a');
+            Route::view('/y', 'a');
+        });
+        Route::domain('{t}.example.test')->group(function () {
+            Route::redirect('/go-z', '/z');
+            Route::redirect('/go-y', '/y');
+        });
+        PHP)]);
+
+    $any = 'route:DELETE|GET|OPTIONS|PATCH|POST|PUT:{t}.example.test';
+
+    expect(links($scan))->toBe([
+        "{$any}/go-y|route:GET:acme.example.test/y" => 'inferred redirect',
+        "{$any}/go-z|route:GET:/z" => 'inferred redirect',
+        "{$any}/go-z|route:GET:acme.example.test/z" => 'inferred redirect',
+    ]);
+});
+
+it('gives a redirect no more than three routes', function () {
+    $domains = ['a.example.test', '{p}.example.test', 'a.{q}.test', '{p}.{q}.test'];
+    $routes = "Route::view('/x', 'a');\n".implode("\n", array_map(static fn (string $d): string => "Route::domain('{$d}')->group(fn () => Route::view('/x', 'a'));", $domains));
+    $scan = domainApp($this, ['routes/web.php' => webRoutes($routes."\nRoute::domain('a.example.test')->group(fn () => Route::redirect('/go', '/x'));")]);
+
+    expect(links($scan))->toBe(['route:DELETE|GET|OPTIONS|PATCH|POST|PUT:a.example.test/go|route:?:/x' => 'inferred redirect']);
+});
+
+it('keeps the id of a plain link when a full URL to a route domain comes first', function () {
+    $scan = domainApp($this, [
+        'routes/web.php' => webRoutes("Route::view('/users', 'a');\nRoute::domain('admin.example.test')->group(fn () => Route::view('/users', 'a'));"),
+        'resources/views/a.blade.php' => "<a href=\"https://admin.example.test/users\">x</a>\n<a href=\"/users\">y</a>",
+    ]);
+
+    expect($scan->graph->node('ui_element:a:link:GET:/users')->line)->toBe(2)
+        ->and($scan->graph->node('ui_element:a:link:GET:/users~2')->line)->toBe(1);
+});
+
+it('names no host when ternary branches ask for one path on two', function () {
+    $scan = domainApp($this, [
+        'routes/web.php' => webRoutes("Route::view('/users', 'a');\nRoute::domain('admin.example.test')->group(fn () => Route::view('/users', 'a'));\nRoute::domain('shop.example.test')->group(fn () => Route::view('/home', 'a'));"),
+        'resources/views/a.blade.php' => "<a href=\"{{ \$x ? 'https://admin.example.test/users' : 'https://shop.example.test/users' }}\">x</a>",
+    ]);
+
+    expect(links($scan))->toBe(['ui_element:a:link:GET:?|route:?:/users' => 'inferred ternary']);
+});
+
+it('does not take another site for the app', function (string $route, string $href) {
+    $scan = domainApp($this, [
+        'routes/web.php' => webRoutes("Route::domain('{$route}')->group(fn () => Route::view('/home', 'a'));"),
+        'resources/views/a.blade.php' => "<a href=\"{$href}\">x</a>",
+    ]);
+
+    expect(links($scan))->toBe([]);
+})->with([
+    'a backslash before the @' => ['admin.example.test', 'https://other.test\\@admin.example.test/home'],
+    'a pattern with one literal label' => ['{sub}.{name}.com', 'https://www.other.com/home'],
+]);
+
 it('matches an Inertia link by domain', function () {
     $scan = domainApp($this, [
         'composer.json' => '{"require":{"inertiajs/inertia-laravel":"^2.0"}}',

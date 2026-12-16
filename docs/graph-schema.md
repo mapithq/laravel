@@ -284,11 +284,16 @@ added, so `schema_version` stays 1. **Status:** written are the route keys (`dom
 
 **Matching a URL to a route.** A route with no domain answers on any host. A route with a domain is a
 candidate only when the host fits it (the same literal, or a `{param}` pattern); an `env()` or `config()`
-domain fits no literal host. A `{param}` segment matches a `{param}` segment of any name. The host is known
+domain fits no literal host. A `{param}` segment matches a `{param}` segment of any name; among routes of
+one domain, those written with the same names as the URL are preferred. The host is known
 for a full URL and for a `Route::redirect()` inside a domain group. When it is unknown, a lone route with a
 domain gives an `inferred` edge (`via: any-domain`), and several candidates of which any has a domain give
 none. When it is known and a route with a domain fits beside another route, both edges are `inferred` (up to
-three). A full URL is a link inside the app when its host is `APP_URL`'s or fits a route domain.
+three). A redirect inside a `{param}` domain also reaches the routes of the literal domains it covers,
+`inferred`. A full URL is a link inside the app when its host is `APP_URL`'s or fits a route domain (a
+pattern needs two literal labels, or ends in `.localhost` or `.test`). A `ui_element` that only a route
+domain makes one is numbered after the other elements of its view, so their ids do not change. When the
+branches of a ternary name one path on different hosts, the edge has no `href` and its host is unknown.
 
 A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
 `config(key)`, else `?` (`route:GET:env(REPORTS_DOMAIN)/reports`), in static and in runtime mode.

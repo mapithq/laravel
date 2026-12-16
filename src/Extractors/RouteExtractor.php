@@ -212,7 +212,8 @@ final class RouteExtractor implements Extractor
         $meta = ['via' => 'redirect', 'status' => $route->action->status];
         $host = $route->domain;
         if (preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', $destination)) {
-            $host = strtolower((string) parse_url($destination, PHP_URL_HOST));
+            // A browser reads `\` as `/`, so it is read that way before the host is.
+            $host = strtolower((string) parse_url(str_replace('\\', '/', $destination), PHP_URL_HOST));
             if (! RouteMatcher::serves($domains, $host)) {
                 return;
             }
@@ -221,7 +222,8 @@ final class RouteExtractor implements Extractor
 
         $uri = RouteDefinition::normalizeUri((string) (parse_url($destination, PHP_URL_PATH) ?? '/'));
         $match = $matcher->match('GET', $uri, $host);
-        $targets = $match->targets === [] ? $match->several : array_keys($match->targets);
+        $several = count($match->several) > RouteMatcher::MAX_TARGETS ? [] : $match->several;
+        $targets = $match->targets === [] ? $several : array_keys($match->targets);
         sort($targets, SORT_STRING);
 
         $confidence = count($targets) === 1 && ! $match->inferred ? Confidence::Certain : Confidence::Inferred;

@@ -37,5 +37,7 @@ final readonly class Target
         /** A full URL of the app, as written, and its host; both null otherwise. */
         public ?string $raw = null,
         public ?string $host = null,
+        /** A full URL that is a link inside the app only because of a route domain, not `APP_URL`. */
+        public bool $routed = false,
     ) {}
 }

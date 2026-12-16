@@ -41,7 +41,7 @@ final class TargetParser
 
     private function literal(string $written): ?Target
     {
-        [$value, $host] = $this->local($written);
+        [$value, $host, $routed] = $this->local($written) + [2 => false];
         if ($value === '' || $value[0] === '#' || str_starts_with($value, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $value)) {
             return null;
         }
@@ -52,7 +52,7 @@ final class TargetParser
 
         return new Target(
             $this->static?->isAsset($path) ? Target::ASSET : Target::URI, "/{$path}",
-            raw: $host === null ? null : $written, host: $host,
+            raw: $host === null ? null : $written, host: $host, routed: $routed,
         );
     }
 
@@ -61,14 +61,15 @@ final class TargetParser
      * `APP_URL`'s host and base path, or on a route's domain. The host is kept when the app has route
      * domains, so the route is chosen as that host would choose it.
      *
-     * @return array{string, string|null}
+     * @return array{0: string, 1: string|null, 2?: bool} the third is true for a URL that only a route domain makes the app's own
      */
     private function local(string $value): array
     {
         if (! preg_match('#^(https?:)?//#i', $value)) {
             return [$value, null];
         }
-        $url = parse_url($value);
+        // A browser reads `\` as `/`: `https://other.test\@admin.example.test` goes to `other.test`.
+        $url = parse_url(str_replace('\\', '/', $value));
         $host = strtolower($url['host'] ?? '');
         $app = $this->appUrl === null ? [] : parse_url($this->appUrl);
         $path = $url['path'] ?? '';
@@ -84,7 +85,7 @@ final class TargetParser
         }
 
         return $host !== '' && RouteMatcher::serves($this->domains, $host)
-            ? ['/'.ltrim($path, '/'), $host]
+            ? ['/'.ltrim($path, '/'), $host, true]
             : [$value, null];
     }
 

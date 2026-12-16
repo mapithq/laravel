@@ -322,7 +322,7 @@ final class Resolver
     {
         $host = parse_url((string) ($edge->meta['href'] ?? ''), PHP_URL_HOST);
         if (is_string($host) && $host !== '') {
-            return $host;
+            return strtolower($host);
         }
 
         return ($edge->meta['via'] ?? null) === 'redirect' ? ($nodes[Node::canonicalId($edge->from)]->meta['domain'] ?? null) : null;
