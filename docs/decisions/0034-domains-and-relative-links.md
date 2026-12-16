@@ -171,4 +171,4 @@ by a package provider (runtime mode sees those), and the `$namespace` property o
 - `<base href>`, `URL::forceRootUrl`, route registration order, a literal against a route parameter
   (known issue U3) and reading `.env` beyond `APP_URL` stay out of scope.
 - The change is made in a series of small pull requests. Until the last one, a scan does not match the
-  fixture's `EXPECTED.md`; its section "What v0.1.4 gets wrong" says what remains.
+  fixture's `EXPECTED.md`; its section "What a scan still gets wrong" says what remains.

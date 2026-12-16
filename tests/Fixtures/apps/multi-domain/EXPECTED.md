@@ -11,9 +11,9 @@ the rules of the ADR, without looking at extractor output. Paths are relative to
 `file:line` references are checked by `tests/Unit/Fixtures/MultiDomainFixtureTest.php`: if you edit the
 fixture, update the lines here in the same change.
 
-**This file describes the finished behaviour, not what v0.1.4 does.** The scored accuracy test arrives
+**This file describes the finished behaviour.** The scored accuracy test arrives
 with the last change of the series; until then a scan does not match this file. See
-[What v0.1.4 gets wrong](#what-v014-gets-wrong).
+[What a scan still gets wrong](#what-a-scan-still-gets-wrong).
 
 Unless a row says otherwise, `confidence` is `certain`.
 
@@ -230,16 +230,13 @@ Why each row is what it is:
 10. A route for `/offers` or `/settings` at the bare URI (`route:GET:/offers`, `route:GET:/settings`), or any
     link matched to the `{?}` or `{config(shop.prefix)}` route by its URI.
 
-## What v0.1.4 gets wrong
+## What a scan still gets wrong
 
-Checked on 2026-12-14 with `Scanner::staticOnly()` on this fixture. Each change of the series removes
-some of these; the last one deletes this section.
+Each change of the series removes some of these; the last one deletes this section. Matching by domain is
+done; the page's own route and domain are not followed yet.
 
 - The relative links are matched as root paths: `contact-us` on `v2.products` reaches `route:GET:/contact-us`,
-  and the layout's `faq` is `certain` on `route:GET:/faq` only. The route it must also reach,
-  `route:GET:/{locale}/v2/faq`, now exists (`then:` is read), but no link resolves to it yet.
-- Domains are ignored when matching: the `{tenant}.example.test` route is skipped (`/dashboard` stays
-  unresolved), `/help` on `v2.products` is `certain` on the plain `/help` and never reaches the route on
-  `shop.example.test`, and `/login` on `admin.login` is `certain` on the plain `/login`.
-- `https://admin.example.test/...` gives no element at all.
-- `orphan`'s `login` and `about` are `certain` on the plain routes.
+  and the layout's `faq` is `certain` on `route:GET:/faq` only. No link resolves to `route:GET:/{locale}/v2/faq`.
+- Every page's domain is unknown, so `/login` and `/help` on `v2.products` and `/login` on `admin.login`
+  are unresolved placeholders.
+- `orphan`'s `about` is `certain` on the plain route.
