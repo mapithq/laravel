@@ -89,9 +89,7 @@ final class HostRunner
     private function firstLines(string $output): string
     {
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $output) ?: [])));
-        $text = implode(' ', array_slice($lines, 0, 2));
-        $root = $this->app->basePath();
-        $text = str_replace([$root.'/', $root.'\\'], '', $text);
+        $text = RouteSource::withoutPaths(implode(' ', array_slice($lines, 0, 2)), $this->app->basePath());
 
         return $text === '' ? 'The process gave no output.' : mb_substr($text, 0, 200);
     }

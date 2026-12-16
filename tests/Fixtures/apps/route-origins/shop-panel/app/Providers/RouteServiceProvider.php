@@ -15,6 +15,10 @@ class RouteServiceProvider extends ServiceProvider
             if (request()->getHost() === config('shop.panel_host')) {
                 $this->mapPanelRoutes();
             }
+            // Some apps read the server variable instead of the request.
+            if (($_SERVER['HTTP_HOST'] ?? null) === config('shop.api_host')) {
+                Route::prefix('api')->group(base_path('routes/api.php'));
+            }
         });
     }
 

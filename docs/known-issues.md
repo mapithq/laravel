@@ -77,7 +77,7 @@ S under a day, M a few days, L a week or more.
 | R5 | A `RouteServiceProvider` is read only from `app/Providers/`. When `bootstrap/providers.php` or `config/app.php` exists, it must be listed there or in `bootstrap/app.php`; with neither file, it counts. One in a module folder is not read. | `app/Modules/Shop/Providers/RouteServiceProvider.php` | v0.2 |
 | R6 | A provider's conditions and loops are not evaluated, so every branch is read as if it ran, and a group variable that an `if` assigns again gives the file once under each chain (two ids for one route). The `$namespace` property is not read: an action written as `'Controller@method'` is assumed under `App\Http\Controllers` (`inferred`). | `if (config('shop.beta')) { $this->mapBetaRoutes(); }` | v0.2 |
 | R7 | A route file that loads only for a certain host is missed by a runtime scan without `--host`. With `--host`, the app's boot code runs as for that host, so an app that needs a database or a real request to boot can fail (reported, plain result kept). A cached config or an `app.url` that does not read `APP_URL` keeps `request()` on the old host (warned). | `if (request()->getHost() === config('shop.panel_host'))` | — |
-| R8 | When two `--host` runs load different files with the same method and URI, the graph keeps the first host's route. | two mapper files chosen by host | v0.2 |
+| R8 | A route a `--host` run loads with the same method, domain and URI as one of the plain run, or of an earlier host, is not added and not counted: the first one stays. | two mapper files chosen by host | v0.2 |
 
 ## Permissions
 

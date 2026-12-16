@@ -66,16 +66,21 @@ class ScanCommand extends Command
         $hostRoutes->clear();
         $runs = $this->runHosts($hosts, $scheme, $runner, $hostRoutes);
         $name = config('app.name');
-        $result = $scanner->scan($this->laravel->basePath(), is_string($name) ? $name : null);
+        try {
+            $result = $scanner->scan($this->laravel->basePath(), is_string($name) ? $name : null);
+            $hostReport = $this->hostReport($runs, $hostRoutes);
+        } finally {
+            // A later command in this process must not merge them.
+            $hostRoutes->clear();
+        }
 
-        $hostReport = $this->hostReport($runs, $hostRoutes);
         $metadata = $result->metadata;
         $read = array_keys(array_filter($runs, static fn (HostRunResult $run): bool => $run->error === null));
         if ($read !== [] && ($metadata['scan_mode'] ?? null) === 'runtime') {
             $metadata['scan_host'] = ['hosts' => $read, 'scheme' => $scheme];
         }
-        // A failed host run keeps the plain result but must not look like success.
-        $status = count($read) === count($runs) ? self::SUCCESS : self::FAILURE;
+        // A host whose routes are not in the graph keeps the plain result but must not look like success.
+        $status = in_array(false, array_column($hostReport, 'ok'), true) ? self::FAILURE : self::SUCCESS;
 
         $json = $writer->encode($result->graph, $metadata);
         try {
@@ -180,6 +185,9 @@ class ScanCommand extends Command
         $environment = $this->hasOption('env') ? $this->option('env') : null;
         $runs = [];
         foreach ($hosts as $host) {
+            if (! $this->option('json')) {
+                $this->line("  Reading routes with host {$host}...");
+            }
             $runs[$host] = $runner->run($host, $scheme, is_string($environment) ? $environment : null);
             if ($runs[$host]->error === null) {
                 $hostRoutes->add($host, $runs[$host]->routes);

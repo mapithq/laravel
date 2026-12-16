@@ -56,10 +56,16 @@ final class RouteSource
     /** One line for the graph's metadata, which must never carry absolute paths. */
     public static function reason(Throwable $e, string $root): string
     {
-        $message = strtok($e->getMessage(), "\n") ?: '';
-        $message = str_replace([$root.'/', realpath($root).'/'], '', $message);
-        $message = preg_replace('#(?<![\w.])(?:[A-Za-z]:)?[/\\\\](?:[^\s/\\\\:\'"]+[/\\\\])+#', '', $message);
+        $message = self::withoutPaths(strtok($e->getMessage(), "\n") ?: '', $root);
 
         return mb_substr(class_basename($e).($message === '' ? '' : ": {$message}"), 0, 200);
+    }
+
+    /** Relative to the app where it can be, else the file name only. */
+    public static function withoutPaths(string $text, string $root): string
+    {
+        $text = str_replace([$root.'/', $root.'\\', realpath($root).'/', realpath($root).'\\'], '', $text);
+
+        return (string) preg_replace('#(?<![\w.])(?:[A-Za-z]:)?[/\\\\](?:[^\s/\\\\:\'"]+[/\\\\])+#', '', $text);
     }
 }

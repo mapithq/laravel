@@ -1,12 +1,16 @@
 <?php
 
 use Illuminate\Process\PendingProcess;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
+use Mapit\Extractors\RouteExtractor;
+use Mapit\Routes\HostRoutes;
 use Mapit\Routes\HostRunner;
 use Mapit\Routes\MiddlewareUse;
 use Mapit\Routes\RouteAction;
 use Mapit\Routes\RouteDefinition;
+use Mapit\Routes\RuntimeRouteReader;
 use Mapit\Scanner;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
@@ -184,12 +188,33 @@ it('keeps the plain result and fails when a host run crashes', function () {
         ->and($scan['graph']['metadata'])->not->toHaveKey('scan_host');
 });
 
-it('reports what a child that wrote nothing printed', function () {
-    Process::fake(fn () => Process::result(errorOutput: "\n  ParseError \n\n  syntax error\n", exitCode: 255));
+it('fails when the host routes could not be merged', function () {
+    $router = Mockery::mock(Router::class);
+    $router->shouldReceive('getMiddlewareGroups')->andThrow(new RuntimeException('Router unreadable.'));
+    $this->app->bind(Scanner::class, fn () => new Scanner([new RouteExtractor(new RuntimeRouteReader($router, SHOP_PANEL))]));
+    fakeHostRuns(['panel.shop.test' => [hostRoute('/panel/orders', 'panel.orders.index')]]);
 
     $scan = scanJson($this->out, ['--host' => ['panel.shop.test']]);
 
-    expect($scan['report']['host_runs'][0]['message'])->toContain('ParseError syntax error');
+    expect($scan['status'])->toBe(1)
+        ->and($scan['report']['host_runs'][0]['message'])->toContain('were not added')
+        ->and($scan['graph']['metadata'])->not->toHaveKey('scan_host');
+});
+
+it('keeps no host routes for a later command in the same process', function () {
+    fakeHostRuns(['panel.shop.test' => [hostRoute('/panel/orders', 'panel.orders.index')]]);
+
+    scanJson($this->out, ['--host' => ['panel.shop.test']]);
+
+    expect(app(HostRoutes::class)->merge([]))->toBe([]);
+});
+
+it('reports what a child that wrote nothing printed', function () {
+    Process::fake(fn () => Process::result(errorOutput: "\n  ParseError \n\n  syntax error in /home/someone/else/Boot.php\n", exitCode: 255));
+
+    $scan = scanJson($this->out, ['--host' => ['panel.shop.test']]);
+
+    expect($scan['report']['host_runs'][0]['message'])->toContain('ParseError syntax error in Boot.php');
 });
 
 it('leaves a scan without --host as it was', function () {
@@ -257,6 +282,10 @@ it('loads the guarded routes in a real child process', function () {
         ->and($panel['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 2, 'warnings' => []])
         ->and($panel['routes']['route:GET:/panel/orders']['meta']['read_with_host'])->toBe('panel.shop.test')
         ->and($panel['routes']['route:GET:/']['meta'])->not->toHaveKey('read_with_host');
+
+    $api = $scan('--host=api.shop.test');
+    expect($api['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 1])
+        ->and($api['routes']['route:GET:/api/orders']['meta']['read_with_host'])->toBe('api.shop.test');
 
     $other = $scan('--host=other.shop.test');
     expect($other['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 0]);
