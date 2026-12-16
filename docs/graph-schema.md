@@ -34,7 +34,7 @@ reasoning behind the main choices is in
 | `fallback_reason` | string | Only when `scan_mode` is `static`: why the router was not used. |
 | `scan_host` | object | Only after `mapit:scan --host` read at least one host: `hosts` (those read, in the order given) and `scheme` (ADR 0042). |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
-| `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
+| `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`; `livewire` is planned, ADR 0039), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
 | `problems` | object[] | What `mapit:doctor` reports (ADR 0032), most severe first: `code` (`broken_link`, `missing_csrf`, `missing_auth`, `orphaned_route`, `unrouted_action`, `model_without_migration`, `table_without_model`, `unresolved`), `severity` (`high`, `medium`, `low`), `message`, `fix`, and when known `file`, `line` (relative, 1-based) and `node` (the node it is about). |
 
 Metadata never contains absolute paths (they would leak the user's home folder).
@@ -213,7 +213,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 | Type | Key | Example |
 |---|---|---|
 | `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>`, an Inertia page is `inertia::<Name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
-| `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
+| `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order (a button that joined a form with `form=` is numbered after the others, ADR 0039). | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. A domain that is not a literal is written as the source says it (see "Domains, prefixes and relative links"). | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
 | `form_request`, `service`, `model`, `event`, `listener`, `job`, `notification`, `mailable`, `policy` | FQCN, no leading `\`. A closure listener is `closure@<file>:<line>`. | `model:App\Models\Order` |
@@ -248,6 +248,23 @@ A route whose action is a Livewire component has no `controller_action`: it
 `renders` `page:livewire::<FQCN>`, defined at the class (`meta.livewire`, `meta.class`;
 `meta.vendor` and `meta.package` and no file for a package's component). `livewire`
 is a reserved view namespace, like `component`.
+
+### Livewire embeds and script buttons (planned, ADR 0039)
+
+Not emitted yet. All additive; `schema_version` stays 1.
+
+| Where | Meta |
+|---|---|
+| `includes` edge of an embed or a full-page component | `directive: livewire`, `component` (FQCN), `name` (as written), `via` (`class`, `registered`, `namespace`, `legacy-namespace`) |
+| `includes` edge of a legacy component | `passes` (sorted slot names and literal data keys), `in_loop: true`; each only when every use of the edge agrees |
+| `triggers` edge | from a `livewire` element to `controller_action:<FQCN>@<method>` |
+| `ui_element` with a magic action (`$set`, `$toggle`, ...) | `livewire.magic: true` |
+| `metadata.unresolved[]` | `kind: livewire`, with the reason `dynamic`, `no-class` or `no-method` |
+| `ui_element` of a script button | `handler: script`, `opens` (`#modalId`), `data` (sorted `data-*` attribute names) |
+
+A script button is a `ui_element` of kind `button` and method `JS`. Its target is the `#id` of the modal it opens,
+else its own literal `#id`, else `?`: `ui_element:orders.show:button:JS:#notesModal`. It has no `navigates_to` or
+`submits_to`.
 
 ### Inertia pages
 
@@ -377,7 +394,7 @@ Use `from`, `to` and `type`.
 
 | `registers` | panel, resource | resource, page | A panel's resources and pages; a resource's pages. |
 | `manages` | resource | model | `$model` (`meta.via: convention` when it is only implied by the name). |
-| `triggers` | ui_element | controller_action | The code a Filament action or save form runs on the server. |
+| `triggers` | ui_element | controller_action | The code a Filament action or save form runs on the server; the component method a Livewire element runs (planned, ADR 0039). |
 
 From an actor, a `writes` edge with `meta.via: convention` is Filament's default save,
 which no line of the app states. An `authorized_by` edge with `meta.via: filament` is
