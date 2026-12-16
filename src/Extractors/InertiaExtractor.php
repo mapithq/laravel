@@ -22,6 +22,7 @@ use Mapit\Inertia\Scan\ScriptCall;
 use Mapit\Inertia\Scan\SvelteReader;
 use Mapit\Inertia\Scan\VueReader;
 use Mapit\Inertia\SharedProps;
+use Mapit\Resolve\RouteMatcher;
 use Mapit\Routes\ClassLocator;
 use Mapit\Support\ProjectFiles;
 
@@ -72,7 +73,7 @@ final class InertiaExtractor implements Extractor
     {
         $locator = new ClassLocator($files);
         $kinds = new ClassKinds($locator, $files);
-        $routes = $this->routes($graph);
+        $routes = new RouteMatcher($graph->nodes());
         $components = new ComponentFiles($files, AliasMap::for($files));
 
         /** @var array<string, array{id: string, name: string, kind: string|null, node: Node|null}> $owners by file */
@@ -201,10 +202,9 @@ final class InertiaExtractor implements Extractor
     }
 
     /**
-     * @param  list<array{id: string, uri: string, methods: list<string>}>  $routes
      * @param  array<string, array{ability: string, model: string}>  $abilities
      */
-    private function element(ProjectFiles $files, Graph $graph, Node $page, string $component, string $id, ClientElement $element, array $routes, array $abilities, ClassLocator $locator, ClassKinds $kinds): void
+    private function element(ProjectFiles $files, Graph $graph, Node $page, string $component, string $id, ClientElement $element, RouteMatcher $routes, array $abilities, ClassLocator $locator, ClassKinds $kinds): void
     {
         $file = (string) $page->file;
         $visible = implode(' && ', array_column($element->conditions, 'expr'));
@@ -245,9 +245,9 @@ final class InertiaExtractor implements Extractor
             $graph->addNode(new Node($route, NodeType::Route, $value, null, null, $routeMeta, Confidence::Certain, $evidence));
             $graph->addEdge(new Edge($id, $route, $type, Confidence::Certain, $evidence, $meta));
         } elseif ($element->targetKind === ScriptCall::PATTERN && $target !== null) {
-            $matches = array_values(array_filter($routes, static fn (array $route): bool => in_array($element->method, $route['methods'], true) && RoutePattern::matches($target, $route['uri'])));
-            if (count($matches) === 1) {
-                $graph->addEdge(new Edge($id, $matches[0]['id'], $type, Confidence::Inferred, $evidence, [...$meta, 'via' => 'url-pattern']));
+            $match = $routes->choose($routes->matching($element->method, static fn (string $uri): bool => RoutePattern::matches($target, $uri)));
+            if (count($match->targets) === 1) {
+                $graph->addEdge(new Edge($id, array_key_first($match->targets), $type, Confidence::Inferred, $evidence, [...$meta, 'via' => 'url-pattern']));
             }
         }
 
@@ -271,19 +271,6 @@ final class InertiaExtractor implements Extractor
         }
 
         return strlen($path) > 1 ? rtrim($path, '/') : $path;
-    }
-
-    /** @return list<array{id: string, uri: string, methods: list<string>}> */
-    private function routes(Graph $graph): array
-    {
-        $routes = [];
-        foreach ($graph->nodes() as $node) {
-            if ($node->type === NodeType::Route && ! str_starts_with($node->id, 'route:?:') && isset($node->meta['uri']) && ! isset($node->meta['domain']) && ! isset($node->meta['uri_unreadable'])) {
-                $routes[] = ['id' => $node->id, 'uri' => (string) $node->meta['uri'], 'methods' => array_values($node->meta['methods'] ?? [])];
-            }
-        }
-
-        return $routes;
     }
 
     /** @param  array{ability: string, model: string}  $can */

@@ -15,6 +15,7 @@ use Mapit\Graph\NodeType;
 use Mapit\Inertia\PropReader;
 use Mapit\Middleware\AccessRules;
 use Mapit\Middleware\MiddlewareRegistry;
+use Mapit\Resolve\RouteMatcher;
 use Mapit\Routes\ClassLocator;
 use Mapit\Routes\MiddlewareUse;
 use Mapit\Routes\RouteDefinition;
@@ -65,7 +66,6 @@ final class RouteExtractor implements Extractor
         $rules = new AccessRules($registry, $locator);
         $kinds = new ClassKinds($locator, $files);
         $redirects = [];
-        $byUri = [];
         foreach ($definitions as $definition) {
             $evidence = $this->add($definition, $locator, $registry, $rules, $kinds, $files, $graph);
             if ($evidence === null) {
@@ -74,14 +74,13 @@ final class RouteExtractor implements Extractor
             if ($definition->action->isRedirect()) {
                 $redirects[] = [$definition, $evidence];
             }
-            if ($definition->domain === null && ! $definition->uriUnreadable && in_array('GET', $definition->methods, true)) {
-                $byUri[$definition->uri][] = $definition->id();
-            }
         }
 
         // Redirect targets are resolved once every route is known.
+        $matcher = new RouteMatcher($graph->nodes());
+        $domains = RouteMatcher::domainsOf($graph->nodes());
         foreach ($redirects as [$definition, $evidence]) {
-            $this->addRedirect($definition, $evidence, $byUri, $graph);
+            $this->addRedirect($definition, $evidence, $matcher, $domains, $graph);
         }
     }
 
@@ -200,24 +199,36 @@ final class RouteExtractor implements Extractor
     }
 
     /**
-     * `Route::redirect()`: navigates_to the route that serves the destination path. A full URL
-     * has no route to point at (meta only). A path nothing serves becomes an unresolved
-     * placeholder (`route:?:<path>`) and the edge is `inferred`; several matches are all linked, `inferred`.
+     * `Route::redirect()`: navigates_to the route that serves the destination, matched as a link on the
+     * redirect's own domain would be (ADR 0034). A full URL outside the app's domains has no route to
+     * point at (meta only). A path nothing serves becomes an unresolved placeholder (`route:?:<path>`)
+     * and the edge is `inferred`; several matches are all linked, `inferred`.
      *
-     * @param  array<string, list<string>>  $byUri
+     * @param  list<string>  $domains
      */
-    private function addRedirect(RouteDefinition $route, Evidence $evidence, array $byUri, Graph $graph): void
+    private function addRedirect(RouteDefinition $route, Evidence $evidence, RouteMatcher $matcher, array $domains, Graph $graph): void
     {
         $destination = $route->action->target;
+        $meta = ['via' => 'redirect', 'status' => $route->action->status];
+        $host = $route->domain;
+        $asked = $destination;
         if (preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', $destination)) {
-            return;
+            // A browser reads `\` as `/`, so it is read that way before the host is.
+            $asked = str_replace('\\', '/', $destination);
+            $host = strtolower((string) parse_url($asked, PHP_URL_HOST));
+            if (! RouteMatcher::serves($domains, $host)) {
+                return;
+            }
+            $meta['href'] = $destination;
         }
 
-        $uri = RouteDefinition::normalizeUri((string) (parse_url($destination, PHP_URL_PATH) ?? '/'));
-        $targets = array_values(array_unique($byUri[$uri] ?? []));
+        $uri = RouteDefinition::normalizeUri((string) (parse_url($asked, PHP_URL_PATH) ?? '/'));
+        $match = $matcher->match('GET', $uri, $host);
+        $several = count($match->several) > RouteMatcher::MAX_TARGETS ? [] : $match->several;
+        $targets = $match->targets === [] ? $several : array_keys($match->targets);
         sort($targets, SORT_STRING);
 
-        $confidence = count($targets) === 1 ? Confidence::Certain : Confidence::Inferred;
+        $confidence = count($targets) === 1 && ! $match->inferred ? Confidence::Certain : Confidence::Inferred;
         if ($targets === []) {
             $placeholder = "route:?:{$uri}";
             $graph->addNode(new Node($placeholder, NodeType::Route, $uri, null, null, ['unresolved' => true, 'uri' => $uri], Confidence::Inferred, [$evidence]));
@@ -228,10 +239,7 @@ final class RouteExtractor implements Extractor
             if ($target === $route->id()) {
                 continue;
             }
-            $graph->addEdge(new Edge(
-                $route->id(), $target, EdgeType::NavigatesTo, $confidence, [$evidence],
-                ['via' => 'redirect', 'status' => $route->action->status],
-            ));
+            $graph->addEdge(new Edge($route->id(), $target, EdgeType::NavigatesTo, $confidence, [$evidence], $meta));
         }
     }
 

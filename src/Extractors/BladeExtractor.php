@@ -20,6 +20,7 @@ use Mapit\Graph\Evidence;
 use Mapit\Graph\Graph;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
+use Mapit\Resolve\RouteMatcher;
 use Mapit\Routes\ClassLocator;
 use Mapit\Support\ProjectFiles;
 use Mapit\Support\StaticFiles;
@@ -69,7 +70,7 @@ final class BladeExtractor implements Extractor
 
         $this->components = new ClassComponents($this->locator);
         $this->inline = [];
-        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files), $this->static = StaticFiles::of($files));
+        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files), $this->static = StaticFiles::of($files), RouteMatcher::domainsOf($graph->nodes()));
 
         $this->views = $files->viewNames();
 
@@ -123,10 +124,12 @@ final class BladeExtractor implements Extractor
             $this->includes($page, $file, $scan->source, $include);
         }
 
-        $seen = [];
-        // A `form=` button takes its `~N` after the elements that were there without it (the sort is stable).
+        // A link to another route domain is numbered after the rest, so it never takes over the id of a
+        // plain link to the same path. A `form=` button takes its `~N` after all of those (the sort is stable).
         $elements = $scan->elements;
-        usort($elements, static fn (ViewElement $a, ViewElement $b): int => $a->joined <=> $b->joined);
+        usort($elements, static fn (ViewElement $a, ViewElement $b): int => [$a->joined, $a->target?->routed ?? false] <=> [$b->joined, $b->target?->routed ?? false]);
+
+        $seen = [];
         foreach ($elements as $element) {
             $target = match (true) {
                 $element->kind === 'livewire' => $element->meta['livewire']['action'],
@@ -252,7 +255,14 @@ final class BladeExtractor implements Extractor
         $target = $element->target;
         // A dynamic target has an edge only for what its ternary branches name.
         $conditional = $target?->kind === Target::DYNAMIC;
-        foreach ($conditional ? $target->choices : array_filter([$target]) as $choice) {
+        $choices = $conditional ? $target->choices : array_values(array_filter([$target]));
+        // Ternary branches can ask for one path on different hosts. One edge stands for both, and it
+        // cannot name one of them: its host is then unknown.
+        $hosts = [];
+        foreach ($choices as $choice) {
+            $hosts["{$choice->kind} {$choice->value}"][$choice->host ?? ''] = true;
+        }
+        foreach ($choices as $choice) {
             // The `<form>` line comes before its button in the file.
             $ordered = $evidence;
             usort($ordered, Evidence::compare(...));
@@ -265,7 +275,7 @@ final class BladeExtractor implements Extractor
                     $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null, 'guarded' => $choice->guarded ?: null]),
                     $conditional => ['via' => 'ternary'],
                     default => [],
-                } + ($choice->kind === Target::ASSET ? ['asset' => true] : []),
+                } + ($choice->kind === Target::ASSET ? ['asset' => true] : []) + ($choice->host === null || count($hosts["{$choice->kind} {$choice->value}"]) > 1 ? [] : ['href' => $choice->raw]),
             ));
         }
 
