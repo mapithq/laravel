@@ -8,8 +8,9 @@ components and buttons in every shape. It is the contract for
 this folder. `file:line` references are checked by `tests/Unit/Fixtures/UiLegacyFixtureTest.php`: if you edit the
 fixture, update the lines here in the same change.
 
-**This file describes the finished behaviour.** Script buttons, the `@componentFirst` / `passes` work and the Livewire
-edges arrive in separate changes; until then a scan does not match those parts.
+**This file describes the finished behaviour** of script buttons, labels and Livewire. Script buttons and the
+Livewire edges arrive in separate changes; until then a scan does not match those parts. The legacy component
+cases (`@componentFirst`, class components, `passes`, `in_loop`) are added with the change that reads them.
 
 Unless a row says otherwise, `confidence` is `certain`. `config/livewire.php` is absent on purpose.
 
@@ -105,11 +106,14 @@ No script button has a `submits_to` or `navigates_to` edge.
 |---|---|---|---|---|
 | `page:orders.show` | `page:components.order-row` | `component` | — | certain |
 | `page:orders.show` | `page:orders.actions` | `include` | — | certain |
-| `page:orders.show` | `page:livewire.order-notes` | `livewire` | `namespace` | certain |
+| `page:orders.show` | `page:livewire.order-notes` | `livewire` | — | certain |
 | `page:orders.show` | `page:livewire.order-search` | `livewire` | `legacy-namespace` | inferred |
 | `page:orders.show` | `page:livewire.order-badge` | `livewire` | `namespace` | certain |
 | `page:orders.show` | `page:livewire.order-history` | `livewire` | `registered` | certain |
 | `page:livewire::App\Livewire\OrderNotes` | `page:livewire.order-notes` | `livewire` | `class` | certain |
+
+`order-notes` is embedded twice, by name (line 47) and by class (line 56): the two disagree on `via`, so the edge
+has none.
 
 ### `triggers`
 
@@ -119,6 +123,9 @@ No script button has a `submits_to` or `navigates_to` edge.
 | `ui_element:livewire.order-notes:livewire:POST:save` | `controller_action:App\Livewire\OrderNotes@save` |
 | `ui_element:livewire.order-search:livewire:POST:search` | `controller_action:App\Http\Livewire\OrderSearch@search` |
 | `ui_element:livewire.order-history:livewire:POST:reload` | `controller_action:App\Widgets\OrderHistory@reload` |
+
+All are `certain`: `OrderSearch` renders its view itself, so that `triggers` edge does not depend on how the name in
+`orders.show` was resolved.
 
 `addNote` and `save` write `model:App\Models\OrderNote` (table `order_notes`), so `mapit:impact order_notes` reaches
 `page:orders.show` through the embed.
@@ -139,6 +146,9 @@ No script button has a `submits_to` or `navigates_to` edge.
 - A `triggers` edge for `$toggle`, or for `archive`, which the class does not declare.
 - A label with `Processing`, `spinner` or `<span` in it, or a label taken from `name` when the text is a translation call.
 - A raw plural string or a raw `{{ __(...) }}` as a label.
-- A script button for: `type="reset"` (`orders/actions.blade.php:5`), a button with only an icon (`:15`),
-  `data-dismiss` / `data-bs-dismiss` (`:16`, `orders/show.blade.php:46`), `wire:key` (`:17`), `formaction` (`:18`),
-  `$attributes` (`:19`) or a button inside a link (`:20`).
+- A script button for: `type="reset"` (`resources/views/orders/actions.blade.php:5`), a button with only an icon
+  (`resources/views/orders/actions.blade.php:15`), `data-dismiss` / `data-bs-dismiss`
+  (`resources/views/orders/actions.blade.php:16`, `resources/views/orders/show.blade.php:46`), `wire:key`
+  (`resources/views/orders/actions.blade.php:17`), `formaction` (`resources/views/orders/actions.blade.php:18`),
+  `$attributes` (`resources/views/orders/actions.blade.php:19`) or a button inside a link
+  (`resources/views/orders/actions.blade.php:20`).

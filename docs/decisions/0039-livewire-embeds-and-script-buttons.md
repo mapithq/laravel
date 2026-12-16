@@ -37,7 +37,8 @@ A component's views are the literal `view('...')` calls its `render()` returns (
 every edge is `inferred`. No new edge type:
 
 - Embed: `page:orders.show` `includes` `page:livewire.order-notes`, `meta.directive: livewire`, `meta.component`,
-  `meta.name`, `meta.via`.
+  `meta.name`, `meta.via`. One edge stands for every embed of a view on a page, so `meta.name` and `meta.via` are
+  written only when every use agrees.
 - Full page: `page:livewire::<FQCN>` `includes` the component's view, same meta.
 - Method: in a view that component C renders, `wire:click="addNote"` gives the element that exists today a `triggers`
   edge to `controller_action:<C>@addNote`. `certain` when C (or an app parent) declares a public method of that name
@@ -47,10 +48,10 @@ every edge is `inferred`. No new edge type:
 
 ### Script buttons
 
-- `<button form="approve-form">` (or a submit input with `form=`) belongs to the form with that literal `id` in the
-  same view, as a normal submitter, wherever it sits: HTML gives the `form` attribute priority over the enclosing
-  form. When no form in the view has the id, a button inside a form stays with it and a button outside gets no
-  element.
+- A submit button (`type` omitted or `submit`) or a `submit` / `image` input with `form="approve-form"` belongs to
+  the form with that literal `id` in the same view, as a normal submitter, wherever it sits: HTML gives the `form`
+  attribute priority over the enclosing form. When no form in the view has that literal id, it gets no element:
+  the form may be in a layout or a partial, which Mapit does not put together with this view.
 - Any other `<button>` outside a form, or `type="button"` inside one, without a `wire:` attribute or `formaction`,
   is a `ui_element` with `kind` `button` and method `JS`. Its target is the `#id` of the modal it opens
   (`data-bs-toggle="modal"` with `data-bs-target`, or `data-toggle="modal"` with `data-target`), else the element's
@@ -60,7 +61,8 @@ every edge is `inferred`. No new edge type:
   `submits_to`.
 - No element for: `type="reset"`; `data-bs-dismiss` / `data-dismiss` (close buttons); a button with no text, `title`
   or `aria-label`; a button whose tag holds `$attributes` (a component's button: its type and handlers come from the
-  caller); a button inside a link that is on the map (the link is what happens); and, in a view that opens a form
+  caller); a button inside an `<a>` whose `href` goes somewhere (not empty, `#...` or `javascript:`; the link is what
+  happens); and, in a view that opens a form
   with `Form::open()`, `Form::model()` or `html()->form()`, a button that is not `type="button"` (it submits that
   form, which Mapit does not read).
 
@@ -72,7 +74,9 @@ The id is a new case of the existing rule (method `JS`). A repeat of a key still
   them behind a toggle, in a later change.
 - `~N` numbers of targetless script buttons shift when a button is added above; the `#id` forms are stable.
 - A form whose only submit button is outside it, with `form=`, is now that button (`kind: button`) and not the form
-  (`kind: form`), so that one element id changes. It is the same change a button inside the form already makes.
+  (`kind: form`), so that one element id changes. It is the same change a button inside the form already makes, and
+  it is the one exception to "existing ids do not change".
+- A button whose `form=` names no form in the view no longer counts for the form around it.
 - A `type="submit"` button in a partial that another view includes inside its `<form>` is listed as a script button:
   Mapit reads one view at a time.
 - A component found only under the other default namespace is `inferred`: without a config file or a registration,

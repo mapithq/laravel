@@ -34,8 +34,7 @@ it('has an EXPECTED.md whose file:line references point at real lines', function
     expect($matches)->not->toBeEmpty();
 
     foreach ($matches as [$ref, $path, $line]) {
-        // `orders/actions.blade.php` in prose is a view path, not relative to the fixture root.
-        $file = UI_LEGACY_FIXTURE.'/'.(str_starts_with($path, 'orders/') ? "resources/views/{$path}" : $path);
+        $file = UI_LEGACY_FIXTURE.'/'.$path;
         expect(is_file($file))->toBeTrue("EXPECTED.md references missing file {$path}");
 
         $lines = file($file, FILE_IGNORE_NEW_LINES);
