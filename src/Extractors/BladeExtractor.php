@@ -127,6 +127,7 @@ final class BladeExtractor implements Extractor
         foreach ($scan->elements as $element) {
             $target = match (true) {
                 $element->kind === 'livewire' => $element->meta['livewire']['action'],
+                $element->method === 'JS' => $element->hint ?? '?',
                 $element->target?->kind === Target::DYNAMIC => '?',
                 default => $element->target->value,
             };

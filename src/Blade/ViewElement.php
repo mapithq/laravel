@@ -9,6 +9,7 @@ final readonly class ViewElement
      * @param  non-empty-list<int>  $lines  evidence lines; the first one is where the element is
      * @param  list<array<string, mixed>>  $guards  enclosing `@can` / `@auth` / `@role` blocks
      * @param  array<string, mixed>  $meta
+     * @param  string|null  $hint  what names a script element in its id: a `#id`, else null
      */
     public function __construct(
         public int $offset,
@@ -19,5 +20,6 @@ final readonly class ViewElement
         public ?Label $label,
         public array $guards,
         public array $meta = [],
+        public ?string $hint = null,
     ) {}
 }

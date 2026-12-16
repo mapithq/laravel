@@ -49,8 +49,8 @@ every edge is `inferred`. No new edge type:
 ### Script buttons
 
 - A submit button (`type` omitted or `submit`) or a `submit` / `image` input with `form="approve-form"` belongs to
-  the form with that literal `id` in the same view, as a normal submitter, wherever it sits: HTML gives the `form`
-  attribute priority over the enclosing form. When no form in the view has that literal id, it gets no element:
+  the form with that `id` (compared as written) in the same view, as a normal submitter, wherever it sits: HTML gives the `form`
+  attribute priority over the enclosing form. When no form in the view has that id, it gets no element:
   the form may be in a layout or a partial, which Mapit does not put together with this view.
 - Any other `<button>` outside a form, or `type="button"` inside one, without a `wire:` attribute or `formaction`,
   is a `ui_element` with `kind` `button` and method `JS`. Its target is the `#id` of the modal it opens

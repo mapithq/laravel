@@ -1,0 +1,95 @@
+<?php
+
+use Mapit\Blade\BladeSource;
+use Mapit\Blade\ViewElement;
+use Mapit\Blade\ViewScanner;
+
+/** @return list<ViewElement> */
+function elementsOf(string $blade): array
+{
+    return (new ViewScanner(new BladeSource($blade)))->elements;
+}
+
+/** @return list<string> `kind:METHOD:target` of each element, in document order */
+function keysOf(string $blade): array
+{
+    return array_map(
+        static fn (ViewElement $e): string => "{$e->kind}:{$e->method}:".($e->method === 'JS' ? $e->hint ?? '?' : $e->target?->value),
+        elementsOf($blade),
+    );
+}
+
+const ORDER_FORM = '<form id="f" method="POST" action="/orders"></form>';
+
+it('names a script button by the modal it opens, else its literal id', function (string $button, string $key) {
+    $scripted = array_values(array_filter(keysOf($button), static fn (string $k): bool => str_contains($k, ':JS:')));
+
+    expect($scripted)->toBe([$key]);
+})->with([
+    'bootstrap 5 modal' => ['<button id="a" data-bs-toggle="modal" data-bs-target="#m">Go</button>', 'button:JS:#m'],
+    'bootstrap 4 modal' => ['<button data-toggle="modal" data-target="#m">Go</button>', 'button:JS:#m'],
+    'collapse is not a modal' => ['<button id="a" data-bs-toggle="collapse" data-bs-target="#m">Go</button>', 'button:JS:#a'],
+    'mixed bootstrap attributes' => ['<button data-bs-toggle="modal" data-target="#m">Go</button>', 'button:JS:?'],
+    'built modal target' => ['<button id="a" data-bs-toggle="modal" data-bs-target="#m-{{ $i }}">Go</button>', 'button:JS:#a'],
+    'built id' => ['<button id="row-{{ $i }}">Go</button>', 'button:JS:?'],
+    'bound id' => ['<button :id="\'row\' + i">Go</button>', 'button:JS:?'],
+    'no attributes' => ['<button>Go</button>', 'button:JS:?'],
+    'explicit submit with no form' => ['<button type="submit">Go</button>', 'button:JS:?'],
+    'aria-label only' => ['<button aria-label="Go"><i class="x"></i></button>', 'button:JS:?'],
+    'translated title only' => ['<button title="{{ __(\'orders.go\') }}"><i></i></button>', 'button:JS:?'],
+    'link that goes nowhere' => ['<a href="#"><button type="button">Go</button></a>', 'button:JS:?'],
+    'script link' => ['<a href="javascript:void(0)"><button type="button">Go</button></a>', 'button:JS:?'],
+    'after a link' => ['<a href="/x">x</a><button>Go</button>', 'button:JS:?'],
+    'type=button naming a form' => [ORDER_FORM.'<button type="button" form="f">Go</button>', 'button:JS:?'],
+]);
+
+it('gives no script element', function (string $blade) {
+    expect(array_filter(elementsOf($blade), static fn (ViewElement $e): bool => $e->method === 'JS'))->toBe([]);
+})->with([
+    'reset' => ['<button type="reset">Go</button>'],
+    'built type' => ['<button type="{{ $type }}">Go</button>'],
+    'bootstrap 5 close' => ['<button data-bs-dismiss="modal">Close</button>'],
+    'bootstrap 4 close' => ['<button data-dismiss="alert">Close</button>'],
+    'icon only' => ['<button><i class="x"></i></button>'],
+    'name only' => ['<button name="go"></button>'],
+    'wire handler' => ['<button wire:click="go">Go</button>'],
+    'other wire attribute' => ['<button wire:loading.attr="disabled">Go</button>'],
+    'formaction' => ['<button type="button" formaction="/x">Go</button>'],
+    'component button' => ['<button {{ $attributes->merge([\'class\' => \'b\']) }}>Go</button>'],
+    'inside a link' => ['<a href="/x"><span><button>Go</button></span></a>'],
+    'inside an external link' => ['<a href="https://example.test"><button>Go</button></a>'],
+    'inside a component link' => ['<x-nav-link :href="route(\'home\')"><button>Go</button></x-nav-link>'],
+    'Collective form' => ['{!! Form::open([\'url\' => \'/x\']) !!}<button type="submit">Go</button>{!! Form::close() !!}'],
+    'html() form' => ['{{ html()->form(\'POST\', \'/x\')->open() }}<button>Go</button>'],
+    'submit button of a form' => ['<form action="/x"><button>Go</button></form>'],
+    'submit button naming a form' => [ORDER_FORM.'<button form="f">Go</button>'],
+    'submit button naming no form' => ['<button form="elsewhere">Go</button>'],
+    'commented out' => ['<!-- <button>Go</button> -->'],
+    'inside a script' => ['<script>var b = "<button>Go</button>";</script>'],
+]);
+
+it('keeps a type=button in a view with a Collective form', function () {
+    expect(keysOf('{!! Form::open() !!}<button type="button">Add row</button>'))->toBe(['button:JS:?']);
+});
+
+it('moves a button to the form its form attribute names', function (string $blade, array $keys) {
+    expect(keysOf($blade))->toBe($keys);
+})->with([
+    'before the form' => ['<button form="f">Go</button>'.ORDER_FORM, ['button:POST:/orders']],
+    'after the form' => [ORDER_FORM.'<button form="f">Go</button>', ['button:POST:/orders']],
+    'a submit input' => [ORDER_FORM.'<input type="submit" form="f" value="Go">', ['button:POST:/orders']],
+    'from another form' => ['<form id="a" action="/a"><button form="f">Go</button></form>'.ORDER_FORM, ['form:GET:/a', 'button:POST:/orders']],
+    'the same built id' => ['<form id="f-{{ $i }}" action="/a"></form><button form="f-{{ $i }}">Go</button>', ['button:GET:/a']],
+    'an empty form= and id' => ['<form id="" action="/a"></form><button form="">Go</button>', ['form:GET:/a']],
+    'naming no form from inside one' => ['<form action="/a"><button form="x">Go</button></form>', ['form:GET:/a']],
+    'its own formaction' => [ORDER_FORM.'<button form="f" formaction="/other">Go</button>', ['button:POST:/other']],
+]);
+
+it('lists the data attribute names and what guards the button', function () {
+    $element = elementsOf('@auth <button data-row="1" data-id="{{ $id }}" data-row="2">Go</button> @endauth')[0];
+
+    expect($element->meta['data'])->toBe(['data-id', 'data-row'])
+        ->and($element->guards[0]['directive'])->toBe('auth')
+        ->and($element->label->text)->toBe('Go')
+        ->and($element->lines)->toBe([1]);
+});

@@ -212,7 +212,7 @@ Format: `<type>:<key>`. The prefix is the node type exactly.
 | Type | Key | Example |
 |---|---|---|
 | `page` | Dotted view name. Package views keep `::`. A class component's inline template is `component::<tag name>`, a full-page Livewire component (Filament pages included) is `livewire::<FQCN>`, an Inertia page is `inertia::<Name>` (see below). | `page:checkout`, `page:mail::invoice`, `page:component::forms.search` |
-| `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI. A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
+| `ui_element` | `<view>:<kind>:<METHOD>:<target>`. `kind` is `link`, `form`, `button` or `livewire`. `target` is the route name if static, else the literal URI (for a script button, method `JS`, see below). A repeat of the same key in one view gets `~2`, `~3`, … in document order. | `ui_element:checkout:button:POST:orders.store` |
 | `route` | `<METHODS>:<domain?><uri>`. Methods upper-case, sorted, joined with `\|`. `HEAD` is dropped when `GET` is present. The URI starts with `/` (or follows the domain), has no trailing slash (except `/`), and keeps `{param}` as written. A domain that is not a literal is written as the source says it (see "Domains, prefixes and relative links"). | `route:POST:/orders`, `route:GET\|POST:/login` |
 | `controller_action` | `<FQCN>@<method>`. Invokable controllers use `@__invoke`. Closures use `closure@<file>:<line>`. | `controller_action:App\Http\Controllers\OrderController@store` |
 | `form_request`, `service`, `model`, `event`, `listener`, `job`, `notification`, `mailable`, `policy` | FQCN, no leading `\`. A closure listener is `closure@<file>:<line>`. | `model:App\Models\Order` |
@@ -248,7 +248,21 @@ A route whose action is a Livewire component has no `controller_action`: it
 `meta.vendor` and `meta.package` and no file for a package's component). `livewire`
 is a reserved view namespace, like `component`.
 
-### Livewire embeds and script buttons (planned, ADR 0039)
+### Script buttons (ADR 0039)
+
+A `<button>` that no form or Livewire handles is a `ui_element` of kind `button` and method `JS`. Its target is the
+`#id` of the modal it opens, else its own literal `#id`, else `?`: `ui_element:orders.show:button:JS:#notesModal`,
+`...:JS:?~2`. It has no `navigates_to` or `submits_to`.
+
+| Meta | Notes |
+|---|---|
+| `handler` | `script` |
+| `opens` | `#modalId`, when the button toggles a modal with a literal target |
+| `data` | sorted names of its `data-*` attributes, never their values |
+
+A submit button or input with `form="x"` belongs to the form with that `id` in the same view.
+
+### Livewire embeds (planned, ADR 0039)
 
 Not emitted yet. All additive; `schema_version` stays 1.
 
@@ -258,11 +272,6 @@ Not emitted yet. All additive; `schema_version` stays 1.
 | `triggers` edge | from a `livewire` element to `controller_action:<FQCN>@<method>` |
 | `ui_element` with a magic action (`$set`, `$toggle`, ...) | `livewire.magic: true` |
 | `metadata.unresolved[]` | `kind: livewire`, with the reason `dynamic`, `no-class` or `no-method` |
-| `ui_element` of a script button | `handler: script`, `opens` (`#modalId`), `data` (sorted `data-*` attribute names) |
-
-A script button is a `ui_element` of kind `button` and method `JS`. Its target is the `#id` of the modal it opens,
-else its own literal `#id`, else `?`: `ui_element:orders.show:button:JS:#notesModal`. It has no `navigates_to` or
-`submits_to`.
 
 ### Inertia pages
 
