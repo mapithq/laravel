@@ -321,7 +321,8 @@ none. When it is known and a route with a domain fits beside another route, both
 three). A redirect inside a `{param}` domain also reaches the routes of the literal domains it covers,
 `inferred`. A full URL is a link inside the app when its host is `APP_URL`'s or fits a route domain (a
 pattern needs two literal labels, or ends in `.localhost` or `.test`). A `ui_element` that only a route
-domain makes one is numbered after the other elements of its view, so their ids do not change. When the
+domain makes one is numbered after the other elements of its view, so their ids do not change (a button
+that joined a form with `form=` comes after these, ADR 0039). When the
 branches of a ternary name one path on different hosts, the edge has no `href` and its host is unknown.
 
 A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
