@@ -40,21 +40,76 @@ final class ViewScanner
     /** @var array<string, mixed>|null the open `<form>` */
     private ?array $form = null;
 
+    /** @var list<array<string, mixed>> closed forms, turned into elements once every `form=` button is known */
+    private array $forms = [];
+
+    /** @var list<array<string, mixed>> submitters outside any form that name theirs with `form=` */
+    private array $detached = [];
+
+    /** @var array{string, int}|null the open link that goes somewhere: its tag, and how deep that tag is nested in it */
+    private ?array $link = null;
+
+    /** @var array{string, int}|null the same for an open component that is a form (`<x-form>`, `wire:submit`) */
+    private ?array $componentForm = null;
+
+    /** Whether a helper such as `Form::open()` opens a form that has no `<form>` tag here. */
+    private readonly bool $helperForm;
+
     public function __construct(
         public readonly BladeSource $source,
         private readonly TargetParser $targets = new TargetParser,
         private readonly LabelResolver $labels = new LabelResolver,
     ) {
+        $this->helperForm = preg_match('/\b(?:Form::(?:open|model)|html\(\)\s*->\s*(?:form|modelForm))\s*\(/', $source->code) === 1;
         $this->tokens = (new BladeTokenizer)->tokenize($source->code);
         foreach ($this->tokens as $index => $token) {
             match ($token->type) {
                 Token::DIRECTIVE => $this->directive($token),
                 Token::OPEN => $this->open($token, $index),
-                Token::CLOSE => $token->name === 'form' ? $this->closeForm($token->offset) : null,
+                Token::CLOSE => $this->close($token),
             };
         }
         $this->closeForm(strlen($source->code));
+        $this->formElements();
         usort($this->elements, static fn (ViewElement $a, ViewElement $b): int => $a->offset <=> $b->offset);
+    }
+
+    private function close(Token $token): void
+    {
+        if ($token->name === 'form') {
+            $this->closeForm($token->offset);
+        }
+        $this->link = $this->leave($this->link, $token->name);
+        $this->componentForm = $this->leave($this->componentForm, $token->name);
+    }
+
+    /**
+     * @param  array{string, int}|null  $open
+     * @return array{string, int}|null the open element after `$tag` opens: a new one when `$starts`
+     */
+    private function enter(?array $open, Token $token, bool $starts): ?array
+    {
+        if ($token->selfClosing) {
+            return $open;
+        }
+        if ($open === null) {
+            return $starts ? [$token->name, 1] : null;
+        }
+
+        return $open[0] === $token->name ? [$open[0], $open[1] + 1] : $open;
+    }
+
+    /**
+     * @param  array{string, int}|null  $open
+     * @return array{string, int}|null
+     */
+    private function leave(?array $open, string $tag): ?array
+    {
+        if ($open === null || strcasecmp($open[0], $tag) !== 0) {
+            return $open;
+        }
+
+        return $open[1] > 1 ? [$open[0], $open[1] - 1] : null;
     }
 
     private function directive(Token $token): void
@@ -276,6 +331,16 @@ final class ViewScanner
 
         $this->wire($token, $index, $line);
 
+        // HTML cannot nest `<a>`, so a new one ends the last: `@if` branches can each open one and close it once.
+        if ($tag === 'a') {
+            $this->link = ! $token->selfClosing && $this->leads($token) ? ['a', 1] : ($token->selfClosing ? $this->link : null);
+        } else {
+            $this->link = $this->enter($this->link, $token, str_starts_with($tag, 'x-') && $this->leads($token));
+        }
+        // `<x-form>`, `<x-forms.ajax-form>`, `<x-filament-panels::form>`: the component holds the `<form>`.
+        $this->componentForm = $this->enter($this->componentForm, $token, str_starts_with($tag, 'x-')
+            && (preg_match('/[-.:]form$/', $tag) === 1 || $this->wireAction($token, 'submit') !== null));
+
         $href = $this->targetOf($token, 'href');
         if (($tag === 'a' || str_starts_with($tag, 'x-')) && $href !== false) {
             if ($href !== null) {
@@ -291,6 +356,81 @@ final class ViewScanner
         if ($isButton) {
             $this->submitter($token, $line, $this->labelOf($token, $index));
         }
+        if ($tag === 'button') {
+            $this->scriptButton($token, $index, $line, $type);
+        }
+    }
+
+    /** Whether clicking a link leaves the page as it is shown: not `#...` and not `javascript:`. */
+    private function leads(Token $token): bool
+    {
+        if (isset($token->attributes[':href'])) {
+            return true;
+        }
+        $href = trim($token->attributes['href'] ?? '');
+
+        return $href !== '' && ! str_starts_with($href, '#') && ! str_starts_with(strtolower($href), 'javascript:');
+    }
+
+    /**
+     * A `<button>` that no form or Livewire handles is left to a script (ADR 0039).
+     *
+     * @param  string  $type  the lower-cased `type` attribute
+     */
+    private function scriptButton(Token $token, int $index, int $line, string $type): void
+    {
+        $attributes = $token->attributes;
+        $submits = $type === '' || $type === 'submit';
+        if (! $submits && $type !== 'button') {
+            return;
+        }
+        // A form, here, named by `form=`, or opened by a helper, takes the click.
+        if ($submits && ($this->form !== null || isset($attributes['form']) || $this->helperForm || $this->componentForm !== null)) {
+            return;
+        }
+        foreach (array_keys($attributes) as $name) {
+            if (str_starts_with((string) $name, 'wire:')) {
+                return;
+            }
+        }
+        if (isset($attributes['formaction']) || isset($attributes['data-bs-dismiss']) || isset($attributes['data-dismiss'])) {
+            return;
+        }
+        // A component's button: its type and handlers come from whoever uses the component.
+        if (preg_match('/\$attributes\b/', substr($this->source->code, $token->offset, $token->end - $token->offset)) === 1) {
+            return;
+        }
+        if ($this->link !== null) {
+            return;
+        }
+        if ($this->innerText($token, $index)->isEmpty() && $this->labels->attribute($attributes, ['aria-label', 'title']) === null) {
+            return;
+        }
+
+        $opens = $this->modal($attributes);
+        $id = $attributes['id'] ?? '';
+        $data = array_values(array_filter(array_keys($attributes), static fn (int|string $name): bool => str_starts_with((string) $name, 'data-')));
+        sort($data, SORT_STRING);
+
+        $this->add($token, [$line], 'button', 'JS', null, $this->labelOf($token, $index), array_filter(
+            ['handler' => 'script', 'opens' => $opens, 'data' => $data],
+        ), $opens ?? (preg_match('/^[\w:.-]+$/', $id) === 1 ? "#{$id}" : null));
+    }
+
+    /**
+     * @param  array<string, string>  $attributes
+     * @return string|null the literal `#id` of the modal the button toggles
+     */
+    private function modal(array $attributes): ?string
+    {
+        foreach (['data-bs-', 'data-'] as $prefix) {
+            $target = $attributes["{$prefix}target"] ?? '';
+            if (($attributes["{$prefix}toggle"] ?? '') === 'modal' && preg_match('/^#[\w:.-]+$/', $target) === 1) {
+                return $target;
+            }
+        }
+
+        return null;
     }
 
     private function openForm(Token $token, int $index): void
@@ -337,22 +477,27 @@ final class ViewScanner
 
     private function submitter(Token $token, int $line, ?Label $label): void
     {
-        if ($this->form !== null) {
-            $this->form['buttons'][] = [
-                'token' => $token,
-                'line' => $line,
-                'label' => $label,
-                'guards' => $this->guards(),
-                'section' => $this->openSections === [] ? null : end($this->openSections),
-            ];
+        // Outside a form, `form=` names the owner; inside one the button stays with it, so that its id is kept.
+        // A component may use the name for something else.
+        $detached = $this->form === null && in_array($token->name, ['button', 'input'], true) && isset($token->attributes['form']);
+        if ($this->form === null && ! $detached) {
+            return;
+        }
+        $button = [
+            'token' => $token,
+            'line' => $line,
+            'label' => $label,
+            'guards' => $this->guards(),
+            'section' => $this->openSections === [] ? null : end($this->openSections),
+        ];
+        if ($detached) {
+            $this->detached[] = $button;
+        } else {
+            $this->form['buttons'][] = $button;
         }
     }
 
-    /**
-     * A form is represented by its submit buttons, or by itself when it has none.
-     *
-     * @param  int  $end  where the form's body ends: its closing tag, the next form or the end of the view
-     */
+    /** @param  int  $end  where the form's body ends: its closing tag, the next form or the end of the view */
     private function closeForm(int $end): void
     {
         $form = $this->form;
@@ -368,7 +513,41 @@ final class ViewScanner
         if ($method !== 'GET' && ! $form['csrf'] && preg_match('/\bcsrf_(?:field|token)\s*\(/', $body) !== 1) {
             $flags['csrf'] = false;
         }
-        $first = $form['buttons'][0] ?? null;
+        $this->forms[] = [...$form, 'method' => $method, 'flags' => $flags, 'joined' => []];
+    }
+
+    /** Gives each `form=` submitter to the form with that `id` in this view; with none, it is left out. */
+    private function formElements(): void
+    {
+        foreach ($this->detached as $button) {
+            $owner = $button['token']->attributes['form'];
+            foreach ($this->forms as $index => $form) {
+                if ($owner !== '' && ($form['token']->attributes['id'] ?? null) === $owner) {
+                    $this->forms[$index]['joined'][] = $button;
+
+                    break;
+                }
+            }
+        }
+        foreach ($this->forms as $form) {
+            $this->formElement($form);
+        }
+    }
+
+    /**
+     * A form is represented by its submit buttons, or by itself when it has none inside. A button that joined it with
+     * `form=` adds to that and changes no id (ADR 0039).
+     *
+     * @param  array<string, mixed>  $form
+     */
+    private function formElement(array $form): void
+    {
+        $token = $form['token'];
+        $method = $form['method'];
+        $flags = $form['flags'];
+        $inside = $form['buttons'];
+        $joined = $form['joined'];
+        $first = $inside[0] ?? $joined[0] ?? null;
 
         if ($form['wire'] !== null) {
             $this->elements[] = new ViewElement(
@@ -387,31 +566,54 @@ final class ViewScanner
         // No `action` submits to the current URL, which the view does not name.
         $action = $action === false ? new Target(Target::DYNAMIC) : $action;
 
-        foreach ($form['buttons'] as $button) {
-            $own = $this->targetOf($button['token'], 'formaction');
-            $target = $own === false ? $action : $own;
-            if ($target === null) {
-                continue;
+        foreach ($inside as $button) {
+            $this->buttonElement($button, $form, $action);
+        }
+        // Without a button inside, the form stays the element; only a joined button with its own target or method is one.
+        $plain = [];
+        foreach ($joined as $button) {
+            $attributes = $button['token']->attributes;
+            if ($inside === [] && ! isset($attributes['formaction']) && ! isset($attributes['formmethod'])) {
+                $plain[] = $button;
+            } else {
+                $this->buttonElement($button, $form, $action, joined: true);
             }
-            $override = strtoupper($button['token']->attributes['formmethod'] ?? '');
-            $this->elements[] = new ViewElement(
-                $button['token']->offset,
-                [$button['line'], $form['line']],
-                'button',
-                in_array($override, ['GET', 'POST'], true) ? $override : $method,
-                $target, $button['label'], $button['guards'],
-                [...$flags, 'section' => $button['section']],
-            );
         }
 
-        if ($form['buttons'] === [] && $action !== null) {
+        if ($inside === [] && $action !== null) {
+            $button = $plain[0] ?? null;
+            // One button's guards apply to the form; several can differ, so then only the form's own do.
+            $guards = count($plain) === 1 ? array_values(array_unique([...$form['guards'], ...$button['guards']], SORT_REGULAR)) : $form['guards'];
             $this->elements[] = new ViewElement(
-                $token->offset, [$form['line']], 'form', $method, $action,
-                $this->labels->attribute($token->attributes, ['aria-label', 'title']) ?? $form['hint'] ?? $this->labels->attribute($token->attributes, ['name']),
-                $form['guards'],
+                $token->offset, $button === null ? [$form['line']] : [$form['line'], $button['line']], 'form', $method, $action,
+                $button['label'] ?? $this->labels->attribute($token->attributes, ['aria-label', 'title']) ?? $form['hint'] ?? $this->labels->attribute($token->attributes, ['name']),
+                $guards,
                 [...$flags, 'section' => $form['section']],
             );
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $button
+     * @param  array<string, mixed>  $form
+     */
+    private function buttonElement(array $button, array $form, ?Target $action, bool $joined = false): void
+    {
+        $own = $this->targetOf($button['token'], 'formaction');
+        $target = $own === false ? $action : $own;
+        if ($target === null) {
+            return;
+        }
+        $override = strtoupper($button['token']->attributes['formmethod'] ?? '');
+        $this->elements[] = new ViewElement(
+            $button['token']->offset,
+            [$button['line'], $form['line']],
+            'button',
+            in_array($override, ['GET', 'POST'], true) ? $override : $form['method'],
+            $target, $button['label'], $button['guards'],
+            [...$form['flags'], 'section' => $button['section']],
+            joined: $joined,
+        );
     }
 
     private function wire(Token $token, int $index, int $line): void
@@ -453,15 +655,24 @@ final class ViewScanner
      * @param  list<int>  $lines
      * @param  array<string, mixed>  $meta
      */
-    private function add(Token $token, array $lines, string $kind, string $method, ?Target $target, ?Label $label, array $meta = []): void
+    private function add(Token $token, array $lines, string $kind, string $method, ?Target $target, ?Label $label, array $meta = [], ?string $hint = null): void
     {
         $this->elements[] = new ViewElement(
             $token->offset, $lines, $kind, $method, $target, $label, $this->guards(),
             [...$meta, 'section' => $this->openSections === [] ? null : end($this->openSections)],
+            $hint,
         );
     }
 
     private function labelOf(Token $token, int $index): ?Label
+    {
+        $text = $this->innerText($token, $index);
+
+        return ! $text->isEmpty() ? $text : $this->labels->attribute($token->attributes);
+    }
+
+    /** The visible text between a tag and its closing tag. */
+    private function innerText(Token $token, int $index): Label
     {
         $text = new Label('');
         if (! $token->selfClosing) {
@@ -480,6 +691,6 @@ final class ViewScanner
             }
         }
 
-        return ! $text->isEmpty() ? $text : $this->labels->attribute($token->attributes);
+        return $text;
     }
 }

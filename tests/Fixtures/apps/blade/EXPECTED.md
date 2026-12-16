@@ -44,6 +44,7 @@ target is a `route:?:` placeholder.
 | `ui_element:posts:link:GET:posts.manage` | Manage | `resources/views/posts.blade.php:21` |
 | `ui_element:posts:link:GET:reports` | Reports | `resources/views/posts.blade.php:25` |
 | `ui_element:posts:button:PUT:/posts/1` | Save | `resources/views/posts.blade.php:30` |
+| `ui_element:posts:button:JS:?` | Cancel | `resources/views/posts.blade.php:31` |
 | `ui_element:posts:form:GET:search` | Search posts | `resources/views/posts.blade.php:34` |
 | `ui_element:posts:button:POST:subscribe` | Subscribe | `resources/views/posts.blade.php:39` |
 | `ui_element:posts:livewire:POST:save` | Store | `resources/views/posts.blade.php:42` |
@@ -113,6 +114,7 @@ target is a `route:?:` placeholder.
 | `page:posts` | `ui_element:posts:link:GET:posts.manage` |
 | `page:posts` | `ui_element:posts:link:GET:reports` |
 | `page:posts` | `ui_element:posts:button:PUT:/posts/1` |
+| `page:posts` | `ui_element:posts:button:JS:?` |
 | `page:posts` | `ui_element:posts:form:GET:search` |
 | `page:posts` | `ui_element:posts:button:POST:subscribe` |
 | `page:posts` | `ui_element:posts:livewire:POST:save` |

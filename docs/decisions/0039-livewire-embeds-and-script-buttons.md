@@ -73,7 +73,8 @@ every edge is `inferred`. No new edge type:
   caller); a button inside an `<a>` (or an `<x-…>` tag) whose `href` goes somewhere (not empty, `#...` or `javascript:`; the link is what
   happens); and, in a view that opens a form
   with `Form::open()`, `Form::model()` or `html()->form()`, a button that is not `type="button"` (it submits that
-  form, which Mapit does not read).
+  form, which Mapit does not read). The same holds for a button inside a form component (an `<x-…>` tag named `form`
+  or `…-form`, or one with `wire:submit`).
 
 The id is a new case of the existing rule (method `JS`). A repeat of a key still gets `~2`, `~3`.
 

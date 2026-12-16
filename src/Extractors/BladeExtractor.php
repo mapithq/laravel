@@ -125,14 +125,15 @@ final class BladeExtractor implements Extractor
         }
 
         // A link to another route domain is numbered after the rest, so it never takes over the id of a
-        // plain link to the same path.
+        // plain link to the same path. A `form=` button takes its `~N` after all of those (the sort is stable).
         $elements = $scan->elements;
-        usort($elements, static fn (ViewElement $a, ViewElement $b): int => ($a->target?->routed ?? false) <=> ($b->target?->routed ?? false));
+        usort($elements, static fn (ViewElement $a, ViewElement $b): int => [$a->joined, $a->target?->routed ?? false] <=> [$b->joined, $b->target?->routed ?? false]);
 
         $seen = [];
         foreach ($elements as $element) {
             $target = match (true) {
                 $element->kind === 'livewire' => $element->meta['livewire']['action'],
+                $element->method === 'JS' => $element->hint ?? '?',
                 $element->target?->kind === Target::DYNAMIC => '?',
                 default => $element->target->value,
             };
