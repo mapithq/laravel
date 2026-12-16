@@ -260,7 +260,9 @@ A `<button>` that no form or Livewire handles is a `ui_element` of kind `button`
 | `opens` | `#modalId`, when the button toggles a modal with a literal target |
 | `data` | sorted names of its `data-*` attributes, never their values |
 
-A submit button or input with `form="x"` belongs to the form with that `id` in the same view.
+A submit button or input outside any `<form>` with `form="x"` joins the form with that `id` in the same view. A form
+with no submit button inside stays a `form` element, labelled by the joined button; otherwise each joined button is one
+more `button` element, and its `~N` is numbered after the others.
 
 ### Livewire embeds (planned, ADR 0039)
 
@@ -269,6 +271,7 @@ Not emitted yet. All additive; `schema_version` stays 1.
 | Where | Meta |
 |---|---|
 | `includes` edge of an embed or a full-page component | `directive: livewire`, `component` (FQCN), `name` (as written), `via` (`class`, `registered`, `namespace`, `legacy-namespace`) |
+| `includes` edge of a legacy component | `passes` (sorted slot names and literal data keys), `in_loop: true`; each only when every use of the edge agrees |
 | `triggers` edge | from a `livewire` element to `controller_action:<FQCN>@<method>` |
 | `ui_element` with a magic action (`$set`, `$toggle`, ...) | `livewire.magic: true` |
 | `metadata.unresolved[]` | `kind: livewire`, with the reason `dynamic`, `no-class` or `no-method` |

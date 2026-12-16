@@ -1,5 +1,6 @@
 <?php
 
+use Mapit\Graph\Confidence;
 use Mapit\Graph\Graph;
 use Mapit\Scanner;
 use Mapit\Tests\Support\ExpectedGraph;
@@ -22,7 +23,8 @@ it('has exactly the elements of EXPECTED.md, with their labels and lines', funct
 
     expect($report)->toBe('', "\n".$report);
     foreach ($expected->rows('ui_element') as [$id, $label]) {
-        expect($graph->node($id)?->label)->toBe($label, $id);
+        expect($graph->node($id)?->label)->toBe($label, $id)
+            ->and($graph->node($id)?->confidence)->toBe(Confidence::Certain, $id);
     }
 });
 
@@ -56,5 +58,5 @@ it('submits every form button, the one outside its form included, to the approve
         }
     }
 
-    expect($from)->toHaveCount(18)->toContain('ui_element:orders.actions:button:POST:orders.approve');
+    expect($from)->toHaveCount(18)->toContain('ui_element:orders.actions:form:POST:orders.approve');
 });

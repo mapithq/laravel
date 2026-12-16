@@ -124,7 +124,10 @@ final class BladeExtractor implements Extractor
         }
 
         $seen = [];
-        foreach ($scan->elements as $element) {
+        // A `form=` button takes its `~N` after the elements that were there without it (the sort is stable).
+        $elements = $scan->elements;
+        usort($elements, static fn (ViewElement $a, ViewElement $b): int => $a->joined <=> $b->joined);
+        foreach ($elements as $element) {
             $target = match (true) {
                 $element->kind === 'livewire' => $element->meta['livewire']['action'],
                 $element->method === 'JS' => $element->hint ?? '?',

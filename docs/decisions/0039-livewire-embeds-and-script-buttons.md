@@ -48,10 +48,19 @@ every edge is `inferred`. No new edge type:
 
 ### Script buttons
 
-- A submit button (`type` omitted or `submit`) or a `submit` / `image` input with `form="approve-form"` belongs to
-  the form with that `id` (compared as written) in the same view, as a normal submitter, wherever it sits: HTML gives the `form`
-  attribute priority over the enclosing form. When no form in the view has that id, it gets no element:
-  the form may be in a layout or a partial, which Mapit does not put together with this view.
+- A submit button (`type` omitted or `submit`) or a `submit` / `image` input outside any `<form>` with
+  `form="approve-form"` joins the form with that `id` (compared as written) in the same view, as a normal submitter.
+  Existing ids do not change:
+  - A form with a submit button inside keeps those elements. Each joined button is one more `button` element, and its
+    `~N` is numbered after the elements found without it, wherever it sits.
+  - A form with no submit button inside stays the one `form` element. It takes the label and, as a second evidence
+    line, the line of the first joined button. A joined button with `formaction` or `formmethod` is its own `button`
+    element.
+  - When no form in the view has that id, there is no element: the form may be in a layout or a partial, which
+    Mapit does not put together with this view.
+
+  A button inside a `<form>` stays with that form, whatever its `form=` says. HTML would send it to the named form;
+  this is a known limit.
 - Any other `<button>` outside a form, or `type="button"` inside one, without a `wire:` attribute or `formaction`,
   is a `ui_element` with `kind` `button` and method `JS`. Its target is the `#id` of the modal it opens
   (`data-bs-toggle="modal"` with `data-bs-target`, or `data-toggle="modal"` with `data-target`), else the element's
@@ -61,7 +70,7 @@ every edge is `inferred`. No new edge type:
   `submits_to`.
 - No element for: `type="reset"`; `data-bs-dismiss` / `data-dismiss` (close buttons); a button with no text, `title`
   or `aria-label`; a button whose tag holds `$attributes` (a component's button: its type and handlers come from the
-  caller); a button inside an `<a>` whose `href` goes somewhere (not empty, `#...` or `javascript:`; the link is what
+  caller); a button inside an `<a>` (or an `<x-…>` tag) whose `href` goes somewhere (not empty, `#...` or `javascript:`; the link is what
   happens); and, in a view that opens a form
   with `Form::open()`, `Form::model()` or `html()->form()`, a button that is not `type="button"` (it submits that
   form, which Mapit does not read). The same holds for a button inside a form component (an `<x-…>` tag named `form`
@@ -74,10 +83,6 @@ The id is a new case of the existing rule (method `JS`). A repeat of a key still
 - Script buttons add many elements to busy apps (about 15% more nodes on one app measured). The viewer will hide
   them behind a toggle, in a later change.
 - `~N` numbers of targetless script buttons shift when a button is added above; the `#id` forms are stable.
-- A form whose only submit button is outside it, with `form=`, is now that button (`kind: button`) and not the form
-  (`kind: form`), so that one element id changes. It is the same change a button inside the form already makes, and
-  it is the one exception to "existing ids do not change".
-- A button whose `form=` names no form in the view no longer counts for the form around it.
 - A `type="submit"` button in a partial that another view includes inside its `<form>` is listed as a script button:
   Mapit reads one view at a time.
 - A component found only under the other default namespace is `inferred`: without a config file or a registration,

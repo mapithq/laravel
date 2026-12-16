@@ -44,6 +44,9 @@ it('names a script button by the modal it opens, else its literal id', function 
     'type=button in a form component' => ['<x-form action="/x"><button type="button">Go</button></x-form>', 'button:JS:?'],
     'after a form component' => ['<x-form></x-form><button>Go</button>', 'button:JS:?'],
     'a component whose name only ends in the letters' => ['<x-platform><button>Go</button></x-platform>', 'button:JS:?'],
+    'after a link opened in both @if branches' => ['@if($a)<a href="/a">@else<a href="/b">@endif Text</a><button>Go</button>', 'button:JS:?'],
+    'after a link closed in another case' => ['<a href="/a">x</A><button>Go</button>', 'button:JS:?'],
+    'after a link that the next one ended' => ['<a href="/a">x<a href="#">y</a><button>Go</button>', 'button:JS:?'],
     'after a link' => ['<a href="/x">x</a><button>Go</button>', 'button:JS:?'],
     'type=button naming a form' => [ORDER_FORM.'<button type="button" form="f">Go</button>', 'button:JS:?'],
 ]);
@@ -73,7 +76,6 @@ it('gives no script element', function (string $blade) {
     'namespaced form component' => ['<x-filament-panels::form wire:submit="save"><button type="submit">Go</button></x-filament-panels::form>'],
     'component with wire:submit' => ['<x-card wire:submit.prevent="save"><button>Go</button></x-card>'],
     'nested form component' => ['<x-form><x-form></x-form><button>Go</button></x-form>'],
-    'link nested in a link' => ['<a href="/x"><a href="/y">in</a><button type="button">Go</button></a>'],
     'commented out' => ['<!-- <button>Go</button> -->'],
     'inside a script' => ['<script>var b = "<button>Go</button>";</script>'],
 ]);
@@ -82,18 +84,28 @@ it('keeps a type=button in a view with a Collective form', function () {
     expect(keysOf('{!! Form::open() !!}<button type="button">Add row</button>'))->toBe(['button:JS:?']);
 });
 
-it('moves a button to the form its form attribute names', function (string $blade, array $keys) {
+it('joins a button outside a form to the form its form attribute names', function (string $blade, array $keys) {
     expect(keysOf($blade))->toBe($keys);
 })->with([
-    'before the form' => ['<button form="f">Go</button>'.ORDER_FORM, ['button:POST:/orders']],
-    'after the form' => [ORDER_FORM.'<button form="f">Go</button>', ['button:POST:/orders']],
-    'a submit input' => [ORDER_FORM.'<input type="submit" form="f" value="Go">', ['button:POST:/orders']],
-    'from another form' => ['<form id="a" action="/a"><button form="f">Go</button></form>'.ORDER_FORM, ['form:GET:/a', 'button:POST:/orders']],
-    'the same built id' => ['<form id="f-{{ $i }}" action="/a"></form><button form="f-{{ $i }}">Go</button>', ['button:GET:/a']],
+    'before the form' => ['<button form="f">Go</button>'.ORDER_FORM, ['form:POST:/orders']],
+    'after the form' => [ORDER_FORM.'<button form="f">Go</button>', ['form:POST:/orders']],
+    'a submit input' => [ORDER_FORM.'<input type="submit" form="f" value="Go">', ['form:POST:/orders']],
+    'the same built id' => ['<form id="f-{{ $i }}" action="/a"></form><button form="f-{{ $i }}">Go</button>', ['form:GET:/a']],
+    'its own formaction' => [ORDER_FORM.'<button form="f" formaction="/other">Go</button>', ['form:POST:/orders', 'button:POST:/other']],
+    'a form with a button inside' => ['<form id="f" action="/a"><button>In</button></form><button form="f">Go</button>', ['button:GET:/a', 'button:GET:/a']],
     'an empty form= and id' => ['<form id="" action="/a"></form><button form="">Go</button>', ['form:GET:/a']],
-    'naming no form from inside one' => ['<form action="/a"><button form="x">Go</button></form>', ['form:GET:/a']],
-    'its own formaction' => [ORDER_FORM.'<button form="f" formaction="/other">Go</button>', ['button:POST:/other']],
+    'inside another form it stays there' => ['<form id="a" action="/a"><button form="f">Go</button></form>'.ORDER_FORM, ['button:GET:/a', 'form:POST:/orders']],
+    'inside a form, naming none' => ['<form action="/a"><button form="x">Go</button></form>', ['button:GET:/a']],
 ]);
+
+it('labels and guards a form element by the button that joined it', function () {
+    $element = elementsOf(ORDER_FORM."\n@auth <button form=\"f\">Send</button> @endauth")[0];
+
+    expect($element->kind)->toBe('form')
+        ->and($element->label->text)->toBe('Send')
+        ->and($element->lines)->toBe([1, 2])
+        ->and($element->guards[0]['directive'])->toBe('auth');
+});
 
 it('lists the data attribute names and what guards the button', function () {
     $element = elementsOf('@auth <button data-row="1" data-id="{{ $id }}" data-row="2">Go</button> @endauth')[0];
@@ -104,8 +116,9 @@ it('lists the data attribute names and what guards the button', function () {
         ->and($element->lines)->toBe([1]);
 });
 
-it('keeps document order for a form= button before its Livewire form', function () {
-    $element = elementsOf('<button form="f">First</button><form id="f" wire:submit="save"><button>Second</button></form>')[0];
-
-    expect($element->label->text)->toBe('First');
-});
+it('labels a Livewire form by the button inside it, else by the one that joined it', function (string $blade, string $label) {
+    expect(elementsOf($blade)[0]->label->text)->toBe($label);
+})->with([
+    'inside wins' => ['<button form="f">Outside</button><form id="f" wire:submit="save"><button>Inside</button></form>', 'Inside'],
+    'only outside' => ['<button form="f">Outside</button><form id="f" wire:submit="save"></form>', 'Outside'],
+]);
