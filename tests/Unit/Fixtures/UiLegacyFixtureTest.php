@@ -43,14 +43,22 @@ it('has an EXPECTED.md whose file:line references point at real lines', function
     }
 });
 
-it('lists every view in EXPECTED.md as a page', function () {
+it('lists every view in EXPECTED.md as a page, and no other', function () {
     $expected = file_get_contents(UI_LEGACY_FIXTURE.'/EXPECTED.md');
+    preg_match('/^### `page`\R(.*?)^##/ms', $expected, $section);
+    // A `livewire::` page is a component class, not a view file.
+    preg_match_all('/^\| `page:(?!livewire::)([^`]+)` \|/m', $section[1], $m);
 
+    $views = [];
     $root = UI_LEGACY_FIXTURE.'/resources/views';
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
         $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($root) + 1));
-        $view = str_replace('/', '.', substr($relative, 0, -strlen('.blade.php')));
-
-        expect($expected)->toContain("| `page:{$view}` |");
+        $views[] = str_replace('/', '.', substr($relative, 0, -strlen('.blade.php')));
     }
+
+    sort($views);
+    $listed = $m[1];
+    sort($listed);
+
+    expect($listed)->toBe($views);
 });

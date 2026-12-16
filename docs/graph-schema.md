@@ -33,7 +33,7 @@ reasoning behind the main choices is in
 | `scan_mode` | string | Where routes came from: `runtime` (the booted router) or `static` (`routes/*.php` only, so package routes are missing). |
 | `fallback_reason` | string | Only when `scan_mode` is `static`: why the router was not used. |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
-| `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
+| `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`; `livewire` is planned, ADR 0039), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
 | `problems` | object[] | What `mapit:doctor` reports (ADR 0032), most severe first: `code` (`broken_link`, `missing_csrf`, `missing_auth`, `orphaned_route`, `unrouted_action`, `model_without_migration`, `table_without_model`, `unresolved`), `severity` (`high`, `medium`, `low`), `message`, `fix`, and when known `file`, `line` (relative, 1-based) and `node` (the node it is about). |
 
 Metadata never contains absolute paths (they would leak the user's home folder).
@@ -403,7 +403,7 @@ Use `from`, `to` and `type`.
 
 | `registers` | panel, resource | resource, page | A panel's resources and pages; a resource's pages. |
 | `manages` | resource | model | `$model` (`meta.via: convention` when it is only implied by the name). |
-| `triggers` | ui_element | controller_action | The code a Filament action or save form runs on the server. |
+| `triggers` | ui_element | controller_action | The code a Filament action or save form runs on the server; the component method a Livewire element runs (planned, ADR 0039). |
 
 From an actor, a `writes` edge with `meta.via: convention` is Filament's default save,
 which no line of the app states. An `authorized_by` edge with `meta.via: filament` is
