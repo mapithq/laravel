@@ -53,9 +53,9 @@ every edge is `inferred`. No new edge type:
   Existing ids do not change:
   - A form with a submit button inside keeps those elements. Each joined button is one more `button` element, and its
     `~N` is numbered after the elements found without it, wherever it sits.
-  - A form with no submit button inside stays the one `form` element. It takes the label and, as a second evidence
-    line, the line of the first joined button. A joined button with `formaction` or `formmethod` is its own `button`
-    element.
+  - A form with no submit button inside stays the one `form` element. A joined button with `formaction` or `formmethod` is its own `button`
+    element. The form takes the label and, as a second evidence line, the line of the first other joined button, and
+    also that button's guards when it is the only one.
   - When no form in the view has that id, there is no element: the form may be in a layout or a partial, which
     Mapit does not put together with this view.
 
