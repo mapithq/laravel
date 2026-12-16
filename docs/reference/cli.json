@@ -21,6 +21,18 @@
                 "description": "Open the viewer in the browser after scanning",
                 "takes_value": false,
                 "default": null
+            },
+            {
+                "name": "host",
+                "description": "Also read the routes the app loads for this host (repeat for up to 5)",
+                "takes_value": true,
+                "default": []
+            },
+            {
+                "name": "scheme",
+                "description": "Scheme used with --host: http (default) or https",
+                "takes_value": true,
+                "default": null
             }
         ]
     },

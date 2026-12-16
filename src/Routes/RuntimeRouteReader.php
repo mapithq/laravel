@@ -23,6 +23,8 @@ final class RuntimeRouteReader
     public function __construct(
         private readonly Router $router,
         private readonly string $basePath,
+        /** Routes the `--host` runs read, merged after the router's own (ADR 0042). */
+        private readonly ?HostRoutes $hosts = null,
     ) {}
 
     /** The verbs this Laravel registers for `Route::any()` / `Route::redirect()`. */
@@ -55,7 +57,7 @@ final class RuntimeRouteReader
             }
         }
 
-        return $definitions;
+        return $this->hosts?->merge($definitions) ?? $definitions;
     }
 
     /**

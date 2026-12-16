@@ -34,6 +34,24 @@ Mapit also puts a `.gitignore` in that folder so neither file gets committed.
 | `--open` | Open the viewer when the scan is done |
 | `--json` | Print the stats as JSON instead of tables |
 | `--output=path/graph.json` | Write elsewhere; `index.html` goes next to it. Mapit adds no `.gitignore` outside `storage/mapit/` |
+| `--host=panel.shop.test` | Also read the routes your app loads only for this host. Repeat for up to 5 hosts |
+| `--scheme=https` | Scheme used with `--host` (default `http`) |
+
+### Routes that depend on the domain
+
+Some apps load a route file only when the request has a certain host. Under artisan the host is `localhost`, so a plain
+scan does not see those routes. `--host` boots the app once more in a separate process, as for that host, and adds what
+it loads:
+
+```bash
+php artisan mapit:scan --host=panel.shop.test
+```
+
+That process runs your app's boot code and route files as a web request for the host would. If the app needs a
+database or something else to boot that way and it is not there, Mapit says so, keeps the result of the normal scan and
+exits with that process's status. With `--json`, `host_runs` has one entry per host: `host`, `ok`, `new_routes`, `message` and
+`warnings`. A cached route or config file stops `--host` from working; run `php artisan route:clear` or
+`php artisan config:clear` first.
 
 ## Read the viewer
 
