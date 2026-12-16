@@ -248,6 +248,22 @@ A route whose action is a Livewire component has no `controller_action`: it
 `meta.vendor` and `meta.package` and no file for a package's component). `livewire`
 is a reserved view namespace, like `component`.
 
+### Livewire embeds and script buttons (planned, ADR 0039)
+
+Not emitted yet. All additive; `schema_version` stays 1.
+
+| Where | Meta |
+|---|---|
+| `includes` edge of an embed or a full-page component | `directive: livewire`, `component` (FQCN), `name` (as written), `via` (`class`, `registered`, `namespace`, `legacy-namespace`) |
+| `triggers` edge | from a `livewire` element to `controller_action:<FQCN>@<method>` |
+| `ui_element` with a magic action (`$set`, `$toggle`, ...) | `livewire.magic: true` |
+| `metadata.unresolved[]` | `kind: livewire`, with the reason `dynamic`, `no-class` or `no-method` |
+| `ui_element` of a script button | `handler: script`, `opens` (`#modalId`), `data` (sorted `data-*` attribute names) |
+
+A script button is a `ui_element` of kind `button` and method `JS`. Its target is the `#id` of the modal it opens,
+else its own literal `#id`, else `?`: `ui_element:orders.show:button:JS:#notesModal`. It has no `navigates_to` or
+`submits_to`.
+
 ### Inertia pages
 
 `Inertia::render('Orders/Index')`, `inertia('Orders/Index')` and `Route::inertia($uri, 'Orders/Index')`
