@@ -8,6 +8,7 @@ use Mapit\Graph\Edge;
 use Mapit\Graph\EdgeType;
 use Mapit\Graph\Evidence;
 use Mapit\Graph\Graph;
+use Mapit\Graph\Merge;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
 use Mapit\Support\ProjectFiles;
@@ -42,14 +43,20 @@ final class Resolver
         /** @var array<string, true> $assets canonical placeholder ids of links to a static file no route answers (ADR 0041) */
         $assets = [];
         $unresolved = [];
+        /** @var array<string, RouteMatch> $linked edge id => the routes its URL reaches (ADR 0034) */
+        $linked = [];
+        /** @var array<string, list<Evidence>> $moved route id => the evidence of the links that reached it */
+        $moved = [];
+        /** @var array<string, true> $replaced canonical placeholder ids whose edges all went to routes */
+        $replaced = [];
 
-        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved, $splits, $assets);
+        $this->routes($graph, $nodes, $files, $renames, $unlinked, $byName, $bySuffix, $byAlias, $unresolved, $splits, $assets, $linked, $moved, $replaced);
         $this->pages($nodes, $files, $renames, $unlinked, $unresolved);
         $this->classes($nodes, $graph, $renames);
 
         $resolved = new Graph;
         foreach ($nodes as $key => $node) {
-            if (! isset($renames[$key]) && ! isset($splits[$key]) && ! isset($assets[$key])) {
+            if (! isset($renames[$key]) && ! isset($splits[$key]) && ! isset($assets[$key]) && ! isset($replaced[$key])) {
                 $resolved->addNode($node);
             }
         }
@@ -69,15 +76,21 @@ final class Resolver
             ));
         }
 
+        foreach ($moved as $id => $evidence) {
+            $target = $resolved->node($id);
+            $resolved->addNode(new Node($id, NodeType::Route, $target->label, $target->file, $target->line, $target->meta, $target->confidence, $evidence));
+        }
+
         foreach ($graph->edges() as $edge) {
             $from = Node::canonicalId($edge->from);
             $to = Node::canonicalId($edge->to);
-            if (isset($assets[$to])) {
+            $match = $linked[$edge->id()] ?? null;
+            if (isset($assets[$to]) && $match === null) {
                 continue;
             }
             $newFrom = $renames[$from] ?? $edge->from;
             // A name that matches one definition on several domains or prefixes gives an edge to each.
-            foreach ($splits[$to] ?? [$renames[$to] ?? $edge->to] as $newTo) {
+            foreach ($match !== null ? array_keys($match->targets) : ($splits[$to] ?? [$renames[$to] ?? $edge->to]) as $newTo) {
                 $missing = $resolved->node($newFrom) === null ? $newFrom : ($resolved->node($newTo) === null ? $newTo : null);
                 if ($missing !== null) {
                     $unresolved[] = new UnresolvedReference(UnresolvedReference::DANGLING_EDGE, $edge->id(), $edge->evidence, $missing);
@@ -104,8 +117,12 @@ final class Resolver
                     $confidence = Confidence::Inferred;
                     $meta['resolved_by'] = 'name-suffix';
                 }
-                if (isset($unlinked[$from]) || isset($unlinked[$to])) {
+                if (isset($unlinked[$from]) || ($match === null && isset($unlinked[$to]))) {
                     $confidence = Confidence::Inferred;
+                }
+                if ($match !== null) {
+                    $confidence = $match->inferred ? Confidence::Inferred : $confidence;
+                    $meta += array_filter(['via' => $match->targets[$newTo]]);
                 }
 
                 $resolved->addEdge(new Edge($newFrom, $newTo, $edge->type, $confidence, $evidence, $meta));
@@ -126,11 +143,13 @@ final class Resolver
      * prefix) is first looked up in the app's own alias map (see RouteAliases), then may match
      * the one route whose name ends with `.` and that name: both inferred.
      */
-    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits, array &$assets): void
+    private function routes(Graph $graph, array &$nodes, ProjectFiles $files, array &$renames, array &$unlinked, array &$byName, array &$bySuffix, array &$byAlias, array &$unresolved, array &$splits, array &$assets, array &$linked, array &$moved, array &$replaced): void
     {
         /** @var array<string, bool> $assetOnly canonical placeholder id => every edge to it is a link to a static file */
         $assetOnly = [];
-        $names = $uris = $actions = [];
+        $names = $actions = [];
+        /** @var array<string, list<Edge>> $incoming canonical id => the edges that end there */
+        $incoming = [];
         /** @var array<string, bool> $computed canonical placeholder id => every edge to it comes from an app wrapper */
         $computed = [];
         foreach ($graph->edges() as $edge) {
@@ -138,6 +157,7 @@ final class Resolver
                 $actions[Node::canonicalId($edge->to)][] = $edge->from;
             }
             $to = Node::canonicalId($edge->to);
+            $incoming[$to][] = $edge;
             $assetOnly[$to] = ($assetOnly[$to] ?? true) && ($edge->meta['asset'] ?? false) === true;
             $computed[$to] = ($computed[$to] ?? true) && str_starts_with((string) ($edge->meta['via'] ?? ''), 'helper:');
         }
@@ -148,13 +168,9 @@ final class Resolver
             if (isset($node->meta['name'])) {
                 $names[$node->meta['name']][] = $node->id;
             }
-            if (isset($node->meta['uri']) && ! isset($node->meta['domain']) && ! isset($node->meta['uri_unreadable'])) {
-                foreach ($node->meta['methods'] ?? [] as $method) {
-                    $uris["{$method} {$node->meta['uri']}"][] = $node->id;
-                }
-            }
         }
 
+        $matcher = new RouteMatcher($nodes);
         $aliases = null;
         foreach ($nodes as $key => $node) {
             if ($node->type !== NodeType::Route || ! $this->isPlaceholder($node)) {
@@ -178,10 +194,14 @@ final class Resolver
                     $node->meta['method'], $nodes[Node::canonicalId($id)]->meta['methods'] ?? [], true,
                 )));
             }
+            if (isset($node->meta['uri']) && ! isset($node->meta['name']) && ! isset($node->meta['action'])) {
+                $this->byUri($node, $key, $incoming[$key] ?? [], $matcher, $nodes, $assetOnly[$key] ?? false, $computed[$key] ?? false, $renames, $unlinked, $unresolved, $assets, $linked, $moved, $replaced);
+
+                continue;
+            }
             $matches = match (true) {
                 $named !== [] => $named,
                 isset($node->meta['action']) => $actions[Node::canonicalId("controller_action:{$node->meta['action']}")] ?? [],
-                isset($node->meta['uri']) => $uris[($node->meta['method'] ?? 'GET')." {$node->meta['uri']}"] ?? [],
                 default => [],
             };
 
@@ -227,6 +247,87 @@ final class Resolver
             $unlinked[$key] = true;
             $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $node->evidence, null, $this->lookedFor($node, ($computed[$key] ?? false) ? 'computed_no_route' : null));
         }
+    }
+
+    /**
+     * A placeholder that asks for a URI. Each edge is matched on its own, because the URL it was written
+     * with may name a host: two links to `/login` can reach different routes. When every edge reaches the
+     * same route for certain, the placeholder is renamed to it, as a name match is.
+     *
+     * @param  list<Edge>  $edges
+     */
+    private function byUri(Node $node, string $key, array $edges, RouteMatcher $matcher, array &$nodes, bool $assetOnly, bool $computed, array &$renames, array &$unlinked, array &$unresolved, array &$assets, array &$linked, array &$moved, array &$replaced): void
+    {
+        $method = $node->meta['method'] ?? 'GET';
+        $found = $missed = $domains = [];
+        foreach ($edges as $edge) {
+            $domain = $this->domainOf($edge, $nodes);
+            $match = $matcher->match($method, $node->meta['uri'], $domain);
+            if ($match->targets === []) {
+                $missed[] = $edge;
+                $domains[$domain ?? ''] = true;
+            } else {
+                $found[$edge->id()] = $match;
+            }
+        }
+
+        $certain = array_filter($found, static fn (RouteMatch $match): bool => ! $match->inferred && array_values($match->targets) === [null]);
+        $ids = array_unique(array_merge([], ...array_values(array_map(static fn (RouteMatch $match): array => array_keys($match->targets), $found))));
+        if ($missed === [] && count($certain) === count($found) && count($ids) === 1) {
+            $renames[$key] = reset($ids);
+
+            return;
+        }
+
+        foreach ($edges as $edge) {
+            $match = $found[$edge->id()] ?? null;
+            if ($match === null) {
+                continue;
+            }
+            $linked[$edge->id()] = $match;
+            foreach (array_keys($match->targets) as $id) {
+                $moved[$id] = [...$moved[$id] ?? $nodes[Node::canonicalId($id)]->evidence, ...$edge->evidence];
+            }
+        }
+
+        // A link to a file in public/ that no route answers is not a broken reference: no edge, no entry.
+        if (($missed !== [] || $edges === []) && ($node->meta['asset'] ?? false) === true && $assetOnly) {
+            $assets[$key] = true;
+
+            return;
+        }
+        if ($missed === [] && $edges !== []) {
+            $replaced[$key] = true;
+
+            return;
+        }
+
+        $evidence = $found === [] ? $node->evidence : Merge::evidence(array_merge([], ...array_map(static fn (Edge $edge): array => $edge->evidence, $missed)), []);
+        // The host is said only when every link left unresolved asked on the same one.
+        $domain = count($domains) === 1 ? (string) array_key_first($domains) : '';
+        $asked = new Node($node->id, $node->type, $node->label, null, null, [...$node->meta, ...array_filter(['domain' => $domain])], $node->confidence, $evidence);
+
+        $nodes[$key] = $this->placeholder($asked);
+        $unlinked[$key] = true;
+        $target = $this->lookedFor($asked, $computed ? 'computed_no_route' : null);
+        $unresolved[] = new UnresolvedReference(UnresolvedReference::PLACEHOLDER, $node->id, $evidence, null, $target === null ? null : $target + array_filter(['domain' => $domain]));
+    }
+
+    /**
+     * The host a link asks on: the one written in its URL, or for a redirect the domain of its own route.
+     * A link on a page does not say (the page's routes are not followed yet).
+     *
+     * @param  array<string, Node>  $nodes
+     */
+    private function domainOf(Edge $edge, array $nodes): ?string
+    {
+        // `\` is read as `/`, as a browser reads it and as the parser that found the host did.
+        $host = parse_url(str_replace('\\', '/', (string) ($edge->meta['href'] ?? '')), PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            return strtolower($host);
+        }
+
+        return ($edge->meta['via'] ?? null) === 'redirect' ? ($nodes[Node::canonicalId($edge->from)]->meta['domain'] ?? null) : null;
     }
 
     /** Routes of one definition a name may match before the edge is left unresolved (ADR 0034). */
