@@ -3,14 +3,21 @@
 namespace Mapit\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Foundation\Application;
 use Mapit\Doctor\Doctor;
 use Mapit\Graph\Confidence;
 use Mapit\Graph\Graph;
 use Mapit\Output\AtomicFile;
 use Mapit\Output\HtmlWriter;
 use Mapit\Output\JsonWriter;
+use Mapit\Routes\HostRoutes;
+use Mapit\Routes\HostRunner;
+use Mapit\Routes\HostRunResult;
+use Mapit\Routes\RouteSource;
+use Mapit\Routes\RuntimeRouteReader;
 use Mapit\Scanner;
 use Mapit\Support\BrowserOpener;
+use Mapit\Support\ProjectFiles;
 
 class ScanCommand extends Command
 {
@@ -18,13 +25,30 @@ class ScanCommand extends Command
     protected $signature = 'mapit:scan
         {--json : Print the stats as JSON instead of tables}
         {--output= : Where to write the graph (default: storage/mapit/graph.json); index.html goes next to it}
-        {--open : Open the viewer in the browser after scanning}';
+        {--open : Open the viewer in the browser after scanning}
+        {--host=* : Also read the routes the app loads for this host (repeat for up to 5)}
+        {--scheme= : Scheme used with --host: http (default) or https}';
 
     /** @var string */
     protected $description = 'Statically analyze this Laravel app and build its living map';
 
-    public function handle(Scanner $scanner, JsonWriter $writer, HtmlWriter $html, BrowserOpener $opener): int
+    public function handle(Scanner $scanner, JsonWriter $writer, HtmlWriter $html, BrowserOpener $opener, HostRoutes $hostRoutes, HostRunner $runner): int
     {
+        // Set only by HostRunner, in the child process of a `--host` run.
+        $result = getenv(HostRunner::RESULT);
+        if ($result !== false && $result !== '') {
+            return $this->hostRun($result);
+        }
+
+        $hosts = array_values(array_unique(array_map(strtolower(...), (array) $this->option('host'))));
+        $scheme = $this->option('scheme');
+        if (($error = $this->hostOptionsError($hosts, $scheme, $scanner)) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
+        $scheme = is_string($scheme) ? strtolower($scheme) : 'http';
+
         $path = $this->outputPath();
         $viewer = dirname($path).'/index.html';
         if (basename($path) === 'index.html') {
@@ -39,10 +63,21 @@ class ScanCommand extends Command
         }
 
         $started = hrtime(true);
+        $hostRoutes->clear();
+        $runs = $this->runHosts($hosts, $scheme, $runner, $hostRoutes);
         $name = config('app.name');
         $result = $scanner->scan($this->laravel->basePath(), is_string($name) ? $name : null);
 
-        $json = $writer->encode($result->graph, $result->metadata);
+        $hostReport = $this->hostReport($runs, $hostRoutes);
+        $metadata = $result->metadata;
+        $read = array_keys(array_filter($runs, static fn (HostRunResult $run): bool => $run->error === null));
+        if ($read !== [] && ($metadata['scan_mode'] ?? null) === 'runtime') {
+            $metadata['scan_host'] = ['hosts' => $read, 'scheme' => $scheme];
+        }
+        // A failed host run keeps the plain result but must not look like success.
+        $status = count($read) === count($runs) ? self::SUCCESS : self::FAILURE;
+
+        $json = $writer->encode($result->graph, $metadata);
         try {
             AtomicFile::write($path, $json);
             $html->write($json, $viewer, $this->laravel->basePath());
@@ -67,13 +102,14 @@ class ScanCommand extends Command
                 'output' => $this->display($path),
                 'viewer' => $this->display($viewer),
                 ...array_intersect_key($result->metadata, ['scan_mode' => true, 'fallback_reason' => true]),
+                ...($hostReport === [] ? [] : ['host_runs' => $hostReport]),
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
             if ($this->option('open')) {
                 $opener->open($viewer);
             }
 
-            return self::SUCCESS;
+            return $status;
         }
 
         $this->newLine();
@@ -90,6 +126,12 @@ class ScanCommand extends Command
             $this->components->warn('Routes were read in static mode, not from the router: package routes are missing and others may be too.');
             $this->line("  Reason: {$result->metadata['fallback_reason']}");
         }
+        foreach ($hostReport as $report) {
+            $report['ok'] ? $this->components->info($report['message']) : $this->components->error($report['message']);
+            foreach ($report['warnings'] as $warning) {
+                $this->components->warn($warning);
+            }
+        }
         if ($unresolved > 0) {
             $this->components->warn("{$unresolved} reference(s) could not be resolved (see metadata.unresolved).");
         }
@@ -104,6 +146,112 @@ class ScanCommand extends Command
         if ($this->option('open') && ! $opener->open($viewer)) {
             $this->components->warn('Could not open a browser; open the viewer file yourself.');
         }
+
+        return $status;
+    }
+
+    /** @param  list<string>  $hosts */
+    private function hostOptionsError(array $hosts, mixed $scheme, Scanner $scanner): ?string
+    {
+        if ($hosts === []) {
+            return $scheme === null ? null : '--scheme is only used with --host.';
+        }
+        foreach ($hosts as $host) {
+            if (! HostRunner::isValidHost($host)) {
+                return "--host takes a host name such as panel.shop.test (optionally with a port), without a scheme or path: '{$host}' is not one.";
+            }
+        }
+        if (count($hosts) > HostRunner::MAX_HOSTS) {
+            return '--host can be given at most '.HostRunner::MAX_HOSTS.' times.';
+        }
+        if ($scheme !== null && ! in_array(strtolower((string) $scheme), ['http', 'https'], true)) {
+            return '--scheme must be http or https.';
+        }
+
+        return $scanner->readsRouter() ? null : '--host needs runtime mode: this scan reads route files only.';
+    }
+
+    /**
+     * @param  list<string>  $hosts
+     * @return array<string, HostRunResult>
+     */
+    private function runHosts(array $hosts, string $scheme, HostRunner $runner, HostRoutes $hostRoutes): array
+    {
+        $environment = $this->hasOption('env') ? $this->option('env') : null;
+        $runs = [];
+        foreach ($hosts as $host) {
+            $runs[$host] = $runner->run($host, $scheme, is_string($environment) ? $environment : null);
+            if ($runs[$host]->error === null) {
+                $hostRoutes->add($host, $runs[$host]->routes);
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * One entry per host, for the console and `--json`.
+     *
+     * @param  array<string, HostRunResult>  $runs
+     * @return list<array{host: string, ok: bool, new_routes: ?int, message: string, warnings: list<string>}>
+     */
+    private function hostReport(array $runs, HostRoutes $hostRoutes): array
+    {
+        $report = [];
+        foreach ($runs as $host => $run) {
+            $added = $hostRoutes->added($host);
+            $warnings = [];
+            if ($run->error !== null) {
+                $message = "The app did not boot with host {$host}: {$run->error} The result of the plain run is kept.";
+            } elseif ($added === null) {
+                $message = "Routes of host {$host} were not added: the router of this run could not be read.";
+            } else {
+                $message = $added === 0 ? "No new routes with host {$host}." : "{$added} new route(s) with host {$host}.";
+                $warnings = $this->hostWarnings($host, (string) $run->seenHost);
+            }
+            $report[] = [
+                'host' => $host,
+                'ok' => $run->error === null && $added !== null,
+                'new_routes' => $added,
+                'message' => $message,
+                'warnings' => $warnings,
+            ];
+        }
+
+        return $report;
+    }
+
+    /** @return list<string> */
+    private function hostWarnings(string $host, string $seen): array
+    {
+        $warnings = [];
+        if ($this->laravel instanceof Application && $this->laravel->routesAreCached()) {
+            $warnings[] = 'Routes are cached, so --host cannot change which routes load. Run php artisan route:clear and scan again.';
+        }
+        $name = explode(':', $host)[0];
+        if (strtolower($seen) !== $name) {
+            $why = $this->laravel instanceof Application && $this->laravel->configurationIsCached()
+                ? 'config is cached (run php artisan config:clear)'
+                : 'config/app.php does not take app.url from APP_URL';
+            $warnings[] = "request()->getHost() was '{$seen}', not '{$name}', in that run: {$why}. Conditions on request() did not see the host.";
+        }
+
+        return $warnings;
+    }
+
+    /** The child of a `--host` run (ADR 0042): reads the routes and hands them to the parent. */
+    private function hostRun(string $result): int
+    {
+        $root = $this->laravel->basePath();
+        $reader = new RuntimeRouteReader($this->laravel->make('router'), $root);
+        $fallback = null;
+        $routes = RouteSource::definitions(ProjectFiles::for($root), $reader, $fallback);
+        if ($fallback !== null) {
+            HostRunner::writeError($result, new \RuntimeException($fallback), $root);
+
+            return self::FAILURE;
+        }
+        HostRunner::write($result, $routes, $this->laravel->make('request')->getHost());
 
         return self::SUCCESS;
     }

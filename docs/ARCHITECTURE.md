@@ -25,7 +25,7 @@ There is no cache between runs yet: every scan parses the whole app
 | Path | Role |
 |---|---|
 | `src/Scanner.php` | The pipeline: detect → files → extractors → resolver |
-| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open]`), `DoctorCommand` (`php artisan mapit:doctor [--json] [--severity=]`), `ImpactCommand` (`php artisan mapit:impact {target} [--json] [--certain]`) |
+| `src/Commands/` | `ScanCommand` (`php artisan mapit:scan [--json] [--output=] [--open] [--host=] [--scheme=]`), `DoctorCommand` (`php artisan mapit:doctor [--json] [--severity=]`), `ImpactCommand` (`php artisan mapit:impact {target} [--json] [--certain]`) |
 | `src/Impact/` | The backwards walk: `TargetResolver`, `ImpactAnalyzer`, `ImpactReport`, `ImpactRules` (ADR 0033) |
 | `src/Doctor/` | Problem checks over the resolved graph (ADR 0032) |
 | `src/Graph/` | Graph value objects, no I/O |
@@ -125,6 +125,7 @@ Emits `route`, `controller_action` and `middleware` nodes and `handled_by` /
 | `Extractors\RouteExtractor` | Picks the source (booted router when given a `RuntimeRouteReader`, else static; falls back to static on any error) and writes the graph. `RouteExtractor::forApplication($app)` builds the runtime variant. |
 | `Routes\StaticRouteReader` | AST fallback: `withRouting()` entry files and its `then:` / `using:` closures, the route calls of a registered `RouteServiceProvider` (which replace the `routes/web.php` convention), `Route::` chains, groups, `resource` / `resources` / `singleton`, `view`, `redirect`, `require`d route files. Skips what it cannot read. A domain or prefix that is not a literal is kept (`env(KEY)`, `config(key)`, `?`; the segment `{config(key)}`, `{env(KEY)}` or `{?}`), never dropped (ADR 0034). |
 | `Routes\RuntimeRouteReader` | Reads `Router::getRoutes()` plus Reflection for action locations; keeps vendor routes with `meta.vendor` / `meta.package`; takes definition lines from the static match. By id first, refused when both routes are named and the names differ. Else a fallback match, which also gives the static spelling of an `env()` domain or an unreadable prefix: the methods, name, action (same controller method, closure file and line, or view, page, destination), domain and URI must fit, a route under an unreadable prefix must be named, and exactly one booted route may fit the static route (one to one). Otherwise the booted route stays as the router reports it. The vendor flag is set from the booted action unless the id matched. |
+| `Routes\HostRunner`, `Routes\HostRoutes` | `mapit:scan --host` (ADR 0042): `HostRunner` boots the app in a child process whose environment names the host and reads its routes; `HostRoutes` holds them and `RuntimeRouteReader` appends those with a new id, marked `read_with_host`. |
 | `Routes\ClassLocator` | FQCN and method to declaring file and line via the app's PSR-4 map, following `extends`. |
 | `RouteDefinition`, `RouteAction`, `MiddlewareUse` | Plain values shared by both readers. A class-only action that is a Livewire component is a `component` action: the route renders its page (ADR 0023). |
 

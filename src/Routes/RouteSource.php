@@ -54,7 +54,7 @@ final class RouteSource
     }
 
     /** One line for the graph's metadata, which must never carry absolute paths. */
-    private static function reason(Throwable $e, string $root): string
+    public static function reason(Throwable $e, string $root): string
     {
         $message = strtok($e->getMessage(), "\n") ?: '';
         $message = str_replace([$root.'/', realpath($root).'/'], '', $message);

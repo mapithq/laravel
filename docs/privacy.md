@@ -21,7 +21,9 @@ still happens. Mapit then reads the route list from the router. It sends no HTTP
 request to your app, runs no database query and calls none of your controllers,
 jobs or models.
 
-The one program it starts is your system's file opener, and only with `--open`.
+It starts two programs, each only when you ask: your system's file opener with `--open`, and with `--host` your own
+`php artisan`, once per host, which boots your application as for that host. Whatever your app does at boot for that
+host happens.
 
 ## What Mapit writes
 

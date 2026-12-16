@@ -34,6 +34,8 @@ final readonly class RouteDefinition
         public ?string $prefixSource = null,
         /** A group prefix could not be read, so `uri` holds an unreadable segment (`{?}`, `{config(key)}`) where it would be (ADR 0034). */
         public bool $uriUnreadable = false,
+        /** The `--host` whose run alone loaded this route (ADR 0042). */
+        public ?string $readWithHost = null,
     ) {
         $this->methods = self::normalizeMethods($methods);
         $this->uri = self::normalizeUri($uri);
@@ -103,6 +105,18 @@ final readonly class RouteDefinition
             $file, $line, $snippet ?? $this->snippet,
             $this->vendor, $this->package,
             $this->domainSource, $this->prefixSource, $this->uriUnreadable,
+            $this->readWithHost,
+        );
+    }
+
+    /** The same route, marked as loaded only by the run for `$host`. */
+    public function readWith(string $host): self
+    {
+        return new self(
+            $this->methods, $this->uri, $this->domain, $this->name, $this->action, $this->middleware,
+            $this->file, $this->line, $this->snippet, $this->vendor, $this->package,
+            $this->domainSource, $this->prefixSource, $this->uriUnreadable,
+            $host,
         );
     }
 }
