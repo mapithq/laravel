@@ -39,6 +39,11 @@ it('names a script button by the modal it opens, else its literal id', function 
     'translated title only' => ['<button title="{{ __(\'orders.go\') }}"><i></i></button>', 'button:JS:?'],
     'link that goes nowhere' => ['<a href="#"><button type="button">Go</button></a>', 'button:JS:?'],
     'script link' => ['<a href="javascript:void(0)"><button type="button">Go</button></a>', 'button:JS:?'],
+    'after a self-closing link' => ['<a href="/x" /><button>Go</button>', 'button:JS:?'],
+    'a variable that only starts like $attributes' => ['<button type="button" class="{{ $attributesClass }}">Go</button>', 'button:JS:?'],
+    'type=button in a form component' => ['<x-form action="/x"><button type="button">Go</button></x-form>', 'button:JS:?'],
+    'after a form component' => ['<x-form></x-form><button>Go</button>', 'button:JS:?'],
+    'a component whose name only ends in the letters' => ['<x-platform><button>Go</button></x-platform>', 'button:JS:?'],
     'after a link' => ['<a href="/x">x</a><button>Go</button>', 'button:JS:?'],
     'type=button naming a form' => [ORDER_FORM.'<button type="button" form="f">Go</button>', 'button:JS:?'],
 ]);
@@ -64,6 +69,11 @@ it('gives no script element', function (string $blade) {
     'submit button of a form' => ['<form action="/x"><button>Go</button></form>'],
     'submit button naming a form' => [ORDER_FORM.'<button form="f">Go</button>'],
     'submit button naming no form' => ['<button form="elsewhere">Go</button>'],
+    'form component' => ['<x-form action="/x"><button>Go</button></x-form>'],
+    'namespaced form component' => ['<x-filament-panels::form wire:submit="save"><button type="submit">Go</button></x-filament-panels::form>'],
+    'component with wire:submit' => ['<x-card wire:submit.prevent="save"><button>Go</button></x-card>'],
+    'nested form component' => ['<x-form><x-form></x-form><button>Go</button></x-form>'],
+    'link nested in a link' => ['<a href="/x"><a href="/y">in</a><button type="button">Go</button></a>'],
     'commented out' => ['<!-- <button>Go</button> -->'],
     'inside a script' => ['<script>var b = "<button>Go</button>";</script>'],
 ]);
@@ -92,4 +102,10 @@ it('lists the data attribute names and what guards the button', function () {
         ->and($element->guards[0]['directive'])->toBe('auth')
         ->and($element->label->text)->toBe('Go')
         ->and($element->lines)->toBe([1]);
+});
+
+it('keeps document order for a form= button before its Livewire form', function () {
+    $element = elementsOf('<button form="f">First</button><form id="f" wire:submit="save"><button>Second</button></form>')[0];
+
+    expect($element->label->text)->toBe('First');
 });

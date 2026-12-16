@@ -46,8 +46,11 @@ final class ViewScanner
     /** @var list<array<string, mixed>> submitters that name their form with `form=` */
     private array $detached = [];
 
-    /** The tag of the open link that goes somewhere, when there is one. */
-    private ?string $link = null;
+    /** @var array{string, int}|null the open link that goes somewhere: its tag, and how deep that tag is nested in it */
+    private ?array $link = null;
+
+    /** @var array{string, int}|null the same for an open component that is a form (`<x-form>`, `wire:submit`) */
+    private ?array $componentForm = null;
 
     /** Whether a helper such as `Form::open()` opens a form that has no `<form>` tag here. */
     private readonly bool $helperForm;
@@ -75,9 +78,38 @@ final class ViewScanner
     {
         if ($token->name === 'form') {
             $this->closeForm($token->offset);
-        } elseif ($token->name === $this->link) {
-            $this->link = null;
         }
+        $this->link = $this->leave($this->link, $token->name);
+        $this->componentForm = $this->leave($this->componentForm, $token->name);
+    }
+
+    /**
+     * @param  array{string, int}|null  $open
+     * @return array{string, int}|null the open element after `$tag` opens: a new one when `$starts`
+     */
+    private function enter(?array $open, Token $token, bool $starts): ?array
+    {
+        if ($token->selfClosing) {
+            return $open;
+        }
+        if ($open === null) {
+            return $starts ? [$token->name, 1] : null;
+        }
+
+        return $open[0] === $token->name ? [$open[0], $open[1] + 1] : $open;
+    }
+
+    /**
+     * @param  array{string, int}|null  $open
+     * @return array{string, int}|null
+     */
+    private function leave(?array $open, string $tag): ?array
+    {
+        if ($open === null || $open[0] !== $tag) {
+            return $open;
+        }
+
+        return $open[1] > 1 ? [$tag, $open[1] - 1] : null;
     }
 
     private function directive(Token $token): void
@@ -299,9 +331,10 @@ final class ViewScanner
 
         $this->wire($token, $index, $line);
 
-        if (($tag === 'a' || str_starts_with($tag, 'x-')) && ! $token->selfClosing && $this->leads($token)) {
-            $this->link = $tag;
-        }
+        $this->link = $this->enter($this->link, $token, ($tag === 'a' || str_starts_with($tag, 'x-')) && $this->leads($token));
+        // `<x-form>`, `<x-forms.ajax-form>`, `<x-filament-panels::form>`: the component holds the `<form>`.
+        $this->componentForm = $this->enter($this->componentForm, $token, str_starts_with($tag, 'x-')
+            && (preg_match('/[-.:]form$/', $tag) === 1 || $this->wireAction($token, 'submit') !== null));
 
         $href = $this->targetOf($token, 'href');
         if (($tag === 'a' || str_starts_with($tag, 'x-')) && $href !== false) {
@@ -347,7 +380,7 @@ final class ViewScanner
             return;
         }
         // A form, here, named by `form=`, or opened by a helper, takes the click.
-        if ($submits && ($this->form !== null || isset($attributes['form']) || $this->helperForm)) {
+        if ($submits && ($this->form !== null || isset($attributes['form']) || $this->helperForm || $this->componentForm !== null)) {
             return;
         }
         foreach (array_keys($attributes) as $name) {
@@ -359,7 +392,7 @@ final class ViewScanner
             return;
         }
         // A component's button: its type and handlers come from whoever uses the component.
-        if (str_contains(substr($this->source->code, $token->offset, $token->end - $token->offset), '$attributes')) {
+        if (preg_match('/\$attributes\b/', substr($this->source->code, $token->offset, $token->end - $token->offset)) === 1) {
             return;
         }
         if ($this->link !== null) {
