@@ -53,13 +53,13 @@ function fakeHostRuns(array $answers, ?array &$started = null): void
 {
     Process::fake(function (PendingProcess $process) use ($answers, &$started) {
         $started[] = $process;
-        $host = $process->environment['HTTP_HOST'];
+        $host = $process->environment['MAPIT_HOST'];
         $answer = $answers[$host];
         $file = $process->environment[HostRunner::RESULT];
         if (is_string($answer)) {
             HostRunner::writeError($file, new RuntimeException($answer), SHOP_PANEL);
 
-            return Process::result(exitCode: 1);
+            return Process::result(exitCode: 255);
         }
         HostRunner::write($file, $answer, explode(':', $host)[0]);
 
@@ -115,15 +115,17 @@ it('gives the child the host, the scheme and APP_URL', function () {
     scanJson($this->out, ['--host' => ['Panel.Shop.test:8443'], '--scheme' => 'https']);
 
     expect($started)->toHaveCount(1)
-        ->and($started[0]->command)->toContain('artisan', 'mapit:scan')
+        ->and($started[0]->command)->toContain('artisan', 'mapit:scan', '--internal-host-run')
+        ->and($started[0]->command[1])->toBe('-d')
+        ->and($started[0]->command[2])->toStartWith('auto_prepend_file="')->toEndWith('/resources/host-prepend.php"')
         ->and($started[0]->path)->toBe(SHOP_PANEL)
         ->and($started[0]->environment)->toMatchArray([
             'APP_URL' => 'https://panel.shop.test:8443',
-            'HTTP_HOST' => 'panel.shop.test:8443',
-            'SERVER_NAME' => 'panel.shop.test',
-            'SERVER_PORT' => '8443',
-            'REQUEST_SCHEME' => 'https',
-            'HTTPS' => 'on',
+            'MAPIT_HOST' => 'panel.shop.test:8443',
+            'MAPIT_HOST_SCHEME' => 'https',
+            'MAPIT_HOST_PREPEND' => (string) ini_get('auto_prepend_file'),
+            'HTTP_HOST' => false,
+            'HTTPS' => false,
         ]);
 });
 
@@ -132,7 +134,7 @@ it('uses http unless told otherwise', function () {
 
     scanJson($this->out, ['--host' => ['panel.shop.test']]);
 
-    expect($started[0]->environment)->toMatchArray(['APP_URL' => 'http://panel.shop.test', 'SERVER_PORT' => '80', 'HTTPS' => false]);
+    expect($started[0]->environment)->toMatchArray(['APP_URL' => 'http://panel.shop.test', 'MAPIT_HOST_SCHEME' => 'http']);
 });
 
 it('lets the child read .env again instead of inheriting what this process loaded from it', function () {
@@ -177,12 +179,12 @@ it('says when a host changes nothing', function () {
         ->and(Artisan::output())->toContain('No new routes with host other.shop.test');
 });
 
-it('keeps the plain result and fails when a host run crashes', function () {
+it('keeps the plain result and exits with the child code when a host run crashes', function () {
     fakeHostRuns(['reports.shop.test' => 'Database file does not exist.']);
 
     $scan = scanJson($this->out, ['--host' => ['reports.shop.test']]);
 
-    expect($scan['status'])->toBe(1)
+    expect($scan['status'])->toBe(255)
         ->and($scan['report']['host_runs'][0]['message'])->toContain('did not boot with host reports.shop.test: RuntimeException: Database file does not exist.')
         ->and($scan['graph']['nodes'])->not->toBeEmpty()
         ->and($scan['graph']['metadata'])->not->toHaveKey('scan_host');
@@ -215,6 +217,33 @@ it('reports what a child that wrote nothing printed', function () {
     $scan = scanJson($this->out, ['--host' => ['panel.shop.test']]);
 
     expect($scan['report']['host_runs'][0]['message'])->toContain('ParseError syntax error in Boot.php');
+});
+
+it('refuses --internal-host-run outside a host run', function () {
+    expect(Artisan::call('mapit:scan', ['--internal-host-run' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('cannot be run directly');
+});
+
+it('sets the server variables from the prepend file and loads the one it replaced', function () {
+    mkdir($this->out.'/own (prepend)', 0755, true);
+    $own = $this->out.'/own (prepend)/own.php';
+    file_put_contents($own, "<?php\n\$ownSaw = \$_SERVER['HTTP_HOST'] ?? null;\n");
+    $prepend = str_replace('\\', '/', dirname(__DIR__).'/resources/host-prepend.php');
+    $code = 'echo json_encode([$_SERVER["HTTP_HOST"] ?? null, $_SERVER["SERVER_NAME"] ?? null, $_SERVER["SERVER_PORT"] ?? null, $_SERVER["HTTPS"] ?? null, $GLOBALS["ownSaw"] ?? null, isset($GLOBALS["mapitPrepend"])]);';
+
+    // `-r` does not run auto_prepend_file, so the check is a script.
+    file_put_contents($this->out.'/probe.php', '<?php '.$code);
+    $run = function (array $env) use ($prepend): array {
+        $process = new SymfonyProcess([PHP_BINARY, '-d', "auto_prepend_file=\"{$prepend}\"", $this->out.'/probe.php'], null, $env);
+        $process->mustRun();
+
+        return json_decode($process->getOutput(), true);
+    };
+
+    expect($run(['MAPIT_HOST' => 'panel.shop.test:8443', 'MAPIT_HOST_SCHEME' => 'https', 'MAPIT_HOST_PREPEND' => $own]))
+        ->toBe(['panel.shop.test:8443', 'panel.shop.test', '8443', 'on', 'panel.shop.test:8443', false])
+        ->and($run(['MAPIT_HOST' => 'panel.shop.test', 'MAPIT_HOST_SCHEME' => 'http', 'MAPIT_HOST_PREPEND' => $this->out.'/missing.php', 'HTTPS' => false]))
+        ->toBe(['panel.shop.test', 'panel.shop.test', '80', null, null, false]);
 });
 
 it('leaves a scan without --host as it was', function () {
@@ -261,12 +290,19 @@ it('loads the guarded routes in a real child process', function () {
     exit(\$app->handleCommand(new Symfony\Component\Console\Input\ArgvInput));
     PHP);
 
-    $scan = function (string ...$options) use ($app): array {
+    // A prepend file the user already has, in a folder whose name needs quoting.
+    mkdir($this->out.'/own (prepend)', 0755, true);
+    $marker = var_export($this->out.'/seen.txt', true);
+    file_put_contents($this->out.'/own (prepend)/own.php', "<?php\nfile_put_contents({$marker}, (\$_SERVER['HTTP_HOST'] ?? 'plain').\"\\n\", FILE_APPEND);\n");
+    $own = str_replace('\\', '/', $this->out.'/own (prepend)/own.php');
+
+    $scan = function (string ...$options) use ($app, $own): array {
         // Without the variables Testbench set: the app must read its own .env.
-        $process = new SymfonyProcess([PHP_BINARY, 'artisan', 'mapit:scan', '--json', ...$options], $app, ['APP_URL' => false, 'APP_ENV' => false, 'APP_KEY' => false, 'DB_CONNECTION' => false]);
+        $process = new SymfonyProcess([PHP_BINARY, '-d', "auto_prepend_file=\"{$own}\"", 'artisan', 'mapit:scan', '--json', ...$options], $app, ['APP_URL' => false, 'APP_ENV' => false, 'APP_KEY' => false, 'DB_CONNECTION' => false]);
         $process->setTimeout(120)->run();
 
         return [
+            'stderr' => $process->getErrorOutput().$process->getOutput(),
             'status' => $process->getExitCode(),
             'report' => json_decode($process->getOutput(), true) ?? throw new RuntimeException($process->getOutput().$process->getErrorOutput()),
             'routes' => routeNodes(json_decode(file_get_contents("{$app}/storage/mapit/graph.json"), true)),
@@ -281,7 +317,8 @@ it('loads the guarded routes in a real child process', function () {
     expect($panel['status'])->toBe(0)
         ->and($panel['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 2, 'warnings' => []])
         ->and($panel['routes']['route:GET:/panel/orders']['meta']['read_with_host'])->toBe('panel.shop.test')
-        ->and($panel['routes']['route:GET:/']['meta'])->not->toHaveKey('read_with_host');
+        ->and($panel['routes']['route:GET:/']['meta'])->not->toHaveKey('read_with_host')
+        ->and(file($this->out.'/seen.txt', FILE_IGNORE_NEW_LINES))->toBe(['plain', 'plain', 'panel.shop.test']);
 
     $api = $scan('--host=api.shop.test');
     expect($api['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 1])
@@ -291,7 +328,9 @@ it('loads the guarded routes in a real child process', function () {
     expect($other['report']['host_runs'][0])->toMatchArray(['ok' => true, 'new_routes' => 0]);
 
     $crash = $scan('--host=reports.shop.test', '--host=panel.shop.test');
-    expect($crash['status'])->toBe(1)
+    // What the crashed child printed is passed on, and stdout stays JSON.
+    expect($crash['stderr'])->toContain('QueryException')
+        ->and($crash['status'])->toBe(1)
         ->and($crash['report']['host_runs'][0]['message'])->toContain('did not boot with host reports.shop.test', 'QueryException')
         ->and($crash['report']['host_runs'][1])->toMatchArray(['ok' => true, 'new_routes' => 2]);
 })->group('slow');

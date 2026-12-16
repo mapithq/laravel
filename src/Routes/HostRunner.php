@@ -10,9 +10,9 @@ use Throwable;
 /**
  * Boots the app once more, as for one host, and reads its routes (ADR 0042). Route files
  * are loaded while the application boots, before a command runs, so a host can only be
- * given to a new process: its environment holds `HTTP_HOST` and friends (`$_SERVER` in
- * the CLI includes the environment) and `APP_URL`, from which the console kernel builds
- * `request()`.
+ * given to a new process: `resources/host-prepend.php` sets `$_SERVER['HTTP_HOST']` and
+ * friends before the app boots, and `APP_URL` in its environment is what the console
+ * kernel builds `request()` from.
  *
  * The child writes its result to a temporary file named in `MAPIT_HOST_RUN`, so output
  * the app prints while booting cannot corrupt it.
@@ -34,7 +34,8 @@ final class HostRunner
         return preg_match('/^[a-z0-9_]([a-z0-9_.\-]*[a-z0-9_])?(:\d{1,5})?$/iD', $host) === 1;
     }
 
-    public function run(string $host, string $scheme, ?string $environment = null): HostRunResult
+    /** @param  (callable(string, string): void)|null  $output  receives what the child prints, as it prints it */
+    public function run(string $host, string $scheme, ?string $environment = null, ?callable $output = null): HostRunResult
     {
         $result = tempnam(sys_get_temp_dir(), 'mapit-host-');
         if ($result === false) {
@@ -42,7 +43,9 @@ final class HostRunner
         }
 
         try {
-            $command = [PHP_BINARY, 'artisan', 'mapit:scan', '--no-ansi', '--no-interaction'];
+            // Quoted for the ini parser; forward slashes work on every system.
+            $prepend = str_replace('\\', '/', dirname(__DIR__, 2).'/resources/host-prepend.php');
+            $command = [PHP_BINARY, '-d', "auto_prepend_file=\"{$prepend}\"", 'artisan', 'mapit:scan', '--internal-host-run', '--no-ansi', '--no-interaction'];
             if ($environment !== null) {
                 $command[] = "--env={$environment}";
             }
@@ -50,9 +53,9 @@ final class HostRunner
             $process = Process::path($this->app->basePath())
                 ->env([...$this->environment($host, $scheme), self::RESULT => $result])
                 ->timeout(self::TIMEOUT_SECONDS)
-                ->run($command);
+                ->run($command, $output);
 
-            return $this->read($result, $process->successful(), $process->errorOutput()."\n".$process->output());
+            return $this->read($result, $process->exitCode(), $process->errorOutput()."\n".$process->output());
         } catch (Throwable $e) {
             return new HostRunResult(error: RouteSource::reason($e, $this->app->basePath()));
         } finally {
@@ -72,17 +75,17 @@ final class HostRunner
         file_put_contents($file, serialize(['error' => RouteSource::reason($e, $root)]));
     }
 
-    private function read(string $file, bool $successful, string $output): HostRunResult
+    private function read(string $file, ?int $exitCode, string $output): HostRunResult
     {
         $content = (string) file_get_contents($file);
         $data = $content === '' ? false : @unserialize($content, ['allowed_classes' => [RouteDefinition::class, RouteAction::class, MiddlewareUse::class]]);
         $data = is_array($data) ? $data : [];
 
-        if ($successful && isset($data['routes'])) {
+        if ($exitCode === 0 && isset($data['routes'])) {
             return new HostRunResult($data['routes'], $data['host']);
         }
 
-        return new HostRunResult(error: $data['error'] ?? $this->firstLines($output));
+        return new HostRunResult(error: $data['error'] ?? $this->firstLines($output), exitCode: $exitCode ?: 1);
     }
 
     /** For a crash that never reached the exception handler: the class and message as artisan printed them. */
@@ -99,17 +102,16 @@ final class HostRunner
      */
     private function environment(string $host, string $scheme): array
     {
-        [$name, $port] = array_pad(explode(':', $host, 2), 2, null);
-        $secure = $scheme === 'https';
-
         return [
             ...$this->fromEnvironmentFile(),
             'APP_URL' => "{$scheme}://{$host}",
-            'HTTP_HOST' => $host,
-            'SERVER_NAME' => $name,
-            'SERVER_PORT' => $port ?? ($secure ? '443' : '80'),
-            'REQUEST_SCHEME' => $scheme,
-            'HTTPS' => $secure ? 'on' : false,
+            // Read by the prepend file.
+            'MAPIT_HOST' => $host,
+            'MAPIT_HOST_SCHEME' => $scheme,
+            'MAPIT_HOST_PREPEND' => (string) ini_get('auto_prepend_file'),
+            // What a shell exported must not stand in for what the prepend file sets.
+            'HTTP_HOST' => false,
+            'HTTPS' => false,
         ];
     }
 

@@ -49,7 +49,7 @@ php artisan mapit:scan --host=panel.shop.test
 
 That process runs your app's boot code and route files as a web request for the host would. If the app needs a
 database or something else to boot that way and it is not there, Mapit says so, keeps the result of the normal scan and
-exits with status 1. With `--json`, `host_runs` has one entry per host: `host`, `ok`, `new_routes`, `message` and
+exits with that process's status. With `--json`, `host_runs` has one entry per host: `host`, `ok`, `new_routes`, `message` and
 `warnings`. A cached route or config file stops `--host` from working; run `php artisan route:clear` or
 `php artisan config:clear` first.
 

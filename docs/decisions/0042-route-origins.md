@@ -36,23 +36,25 @@ A probe at the end of `routes/web.php`, run with `php artisan route:list`:
 
 - `mapit:scan --host=<host[:port]>` (repeatable, at most 5) with `--scheme=http|https` (default `http`). Runtime mode
   only.
-- Each host gets one child process, `php artisan mapit:scan`, with `APP_URL`, `HTTP_HOST`, `SERVER_NAME`,
-  `SERVER_PORT`, `REQUEST_SCHEME` and `HTTPS` in its environment. A second application in the same process is rejected:
-  the two would share facades and static state.
-- No prepend file. The plan had one; the spike shows the environment does the same, and passing `-d` would have
-  replaced the user's own prepend file.
-- The child is recognised by `MAPIT_HOST_RUN`, the file it writes its routes to, not by an option: there is nothing for
-  a user to pass, and `--help` and the CLI reference stay as they are. A file, so that what the app prints while booting
-  cannot corrupt the result.
+- Each host gets one child process, `php -d auto_prepend_file=… artisan mapit:scan --internal-host-run`. A second
+  application in the same process is rejected: the two would share facades and static state.
+- `resources/host-prepend.php` sets `HTTP_HOST`, `SERVER_NAME`, `SERVER_PORT`, `REQUEST_SCHEME` and `HTTPS` in
+  `$_SERVER`; `APP_URL` is set in the child's environment. The spike shows that environment variables alone would reach
+  `$_SERVER` in the CLI; the prepend file is what the plan decided (owner, 2026-12-16).
+- `-d` replaces a prepend file that is already configured, so the parent passes that one along and Mapit's file loads it
+  after setting the variables.
+- The routes come back in a file named by `MAPIT_HOST_RUN`, so that what the app prints while booting cannot corrupt
+  them. What the child prints is passed through as it comes (to stderr with `--json`).
 - Values `.env` put into the parent's environment are removed from the child's, so it reads the file again and
   `${APP_URL}` inside it follows the new host.
 - The parent merges routes by id: the plain run first, then each host in the order given. A route that only a host run
   loaded has `meta.read_with_host`. `metadata.scan_host` lists the hosts that were read and the scheme. No other value
   from the app or its environment is written; the host is the one the developer passed.
 - A host run that fails is reported with the exception class and first line, the plain result is kept, nothing is
-  retried, and the command exits 1.
-- A warning says when the host could not work: routes cached, or `request()` in the child did not report the host
-  (config cached, or `config/app.php` does not read `APP_URL`).
+  retried, and the command exits with the child's exit code. It exits 1 when the child succeeded but its routes could
+  not be added because the parent could not read its own router.
+- A warning says when the host may not work: routes cached, config cached, or `request()` in the child did not report
+  the host.
 
 ## Consequences
 

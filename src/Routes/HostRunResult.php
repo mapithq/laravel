@@ -13,5 +13,7 @@ final readonly class HostRunResult
         public array $routes = [],
         public ?string $seenHost = null,
         public ?string $error = null,
+        /** The child's exit code when it failed. */
+        public int $exitCode = 0,
     ) {}
 }
