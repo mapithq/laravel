@@ -255,6 +255,7 @@ Not emitted yet. All additive; `schema_version` stays 1.
 | Where | Meta |
 |---|---|
 | `includes` edge of an embed or a full-page component | `directive: livewire`, `component` (FQCN), `name` (as written), `via` (`class`, `registered`, `namespace`, `legacy-namespace`) |
+| `includes` edge of a legacy component | `passes` (sorted slot names and literal data keys), `in_loop: true`; each only when every use of the edge agrees |
 | `triggers` edge | from a `livewire` element to `controller_action:<FQCN>@<method>` |
 | `ui_element` with a magic action (`$set`, `$toggle`, ...) | `livewire.magic: true` |
 | `metadata.unresolved[]` | `kind: livewire`, with the reason `dynamic`, `no-class` or `no-method` |

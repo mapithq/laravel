@@ -56,7 +56,7 @@ Unless a row says otherwise, `confidence` is `certain`. `config/livewire.php` is
 | `ui_element:orders.show:button:JS:?` | `Refresh totals` | `resources/views/orders/show.blade.php:43` |
 | `ui_element:orders.actions:button:JS:#preview-order` | `Preview` | `resources/views/orders/actions.blade.php:3` |
 | `ui_element:orders.actions:button:JS:?` | `Recalculate` | `resources/views/orders/actions.blade.php:4` |
-| `ui_element:orders.actions:button:POST:orders.approve` | `Reject` | `resources/views/orders/actions.blade.php:8` |
+| `ui_element:orders.actions:form:POST:orders.approve` | `Reject` | `resources/views/orders/actions.blade.php:1` |
 | `ui_element:orders.actions:button:JS:#print-order` | `Print` | `resources/views/orders/actions.blade.php:9` |
 | `ui_element:orders.actions:button:JS:?~2` | `Highlight` | `resources/views/orders/actions.blade.php:10` |
 | `ui_element:orders.actions:button:JS:#helpModal` | `Help` | `resources/views/orders/actions.blade.php:11` |
@@ -89,15 +89,15 @@ The script buttons above (method `JS`) and their meta. `handler` is `script` for
 | `ui_element:orders.actions:button:JS:?~4` | — | — |
 | `ui_element:orders.actions:button:JS:?~5` | — | — |
 
-`ui_element:orders.actions:button:POST:orders.approve` is the `form="reject-form"` button: its form has no submit
-button of its own, so there is no `form` element.
+`ui_element:orders.actions:form:POST:orders.approve` is `reject-form`: it has no submit button of its own, so it stays
+a `form` element, and the `form="reject-form"` button (`resources/views/orders/actions.blade.php:8`) gives it its label.
 
 ## Edges
 
 ### `submits_to`
 
 `ui_element:orders.show:button:POST:orders.approve` and its `~2` to `~17` repeats, and
-`ui_element:orders.actions:button:POST:orders.approve`, submit to `route:POST:/orders/{order}/approve`.
+`ui_element:orders.actions:form:POST:orders.approve`, submit to `route:POST:/orders/{order}/approve`.
 No script button has a `submits_to` or `navigates_to` edge.
 
 ### `includes`
@@ -112,7 +112,7 @@ No script button has a `submits_to` or `navigates_to` edge.
 | `page:orders.show` | `page:livewire.order-history` | `livewire` | `registered` | certain |
 | `page:livewire::App\Livewire\OrderNotes` | `page:livewire.order-notes` | `livewire` | `class` | certain |
 
-`order-notes` is embedded twice, by name (line 47) and by class (line 56): the two disagree on `via`, so the edge
+`order-notes` is embedded twice, by name (`resources/views/orders/show.blade.php:47`) and by class (`resources/views/orders/show.blade.php:56`): the two disagree on `via`, so the edge
 has none.
 
 ### `triggers`
