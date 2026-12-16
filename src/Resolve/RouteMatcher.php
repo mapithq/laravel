@@ -89,10 +89,10 @@ final class RouteMatcher
             return count($ids) === 1 ? new RouteMatch([$ids[0] => 'any-domain'], true) : new RouteMatch;
         }
 
-        // A host that is itself a pattern (the domain of a redirect's route) also stands for the literal
-        // domains it covers: on one of those hosts, that route answers.
+        // A host that is itself a pattern (the domain of a redirect's route) also stands for the hosts it
+        // shares with other domains: on one of those, that route answers.
         $covered = str_contains($domain, '{') ? array_values(array_filter($ids, fn (string $id): bool => $this->routes[$id]['domain'] !== null
-            && ! self::fits($this->routes[$id]['domain'], $domain) && self::fits($domain, $this->routes[$id]['domain']))) : [];
+            && ! self::fits($this->routes[$id]['domain'], $domain) && self::overlaps($this->routes[$id]['domain'], $domain))) : [];
         $fitting = array_values(array_filter($ids, fn (string $id): bool => $this->routes[$id]['domain'] === null
             || self::fits($this->routes[$id]['domain'], $domain) || in_array($id, $covered, true)));
         $bound = array_filter($fitting, fn (string $id): bool => $this->routes[$id]['domain'] !== null);
@@ -136,6 +136,23 @@ final class RouteMatcher
         return preg_match('/^'.str_replace('\{\}', '[^.{}()]+', preg_quote($pattern, '/')).'$/', $host) === 1;
     }
 
+    /** Whether two domains can be one host: as many labels, and each pair able to be equal. */
+    private static function overlaps(string $first, string $second): bool
+    {
+        $first = explode('.', self::shape($first));
+        $second = explode('.', self::shape($second));
+        if (count($first) !== count($second)) {
+            return false;
+        }
+        foreach ($first as $i => $label) {
+            if (! self::fits($label, $second[$i]) && ! self::fits($second[$i], $label)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * Whether a URL on `$host` is one of the app's own. A pattern needs two literal labels
      * (`{tenant}.example.com`), or ends in `.localhost` or `.test`: `{account}.{tld}` or
@@ -158,8 +175,16 @@ final class RouteMatcher
     {
         $labels = explode('.', strtolower(self::shape($domain)));
         $literal = array_filter($labels, static fn (string $label): bool => ! str_contains($label, '{}'));
+        if (count($literal) === count($labels)) {
+            return true;
+        }
+        // `co.uk` and `com.au` are one suffix: anyone can register under them.
+        if (count($labels) > 2 && strlen((string) end($labels)) === 2
+            && in_array($labels[count($labels) - 2], ['ac', 'co', 'com', 'edu', 'gov', 'net', 'org'], true)) {
+            array_pop($literal);
+        }
 
-        return count($literal) === count($labels) || count($literal) > 1 || in_array(end($labels), ['localhost', 'test'], true);
+        return count($literal) > 1 || in_array(end($labels), ['localhost', 'test'], true);
     }
 
     /**

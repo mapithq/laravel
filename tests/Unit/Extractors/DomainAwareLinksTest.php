@@ -250,6 +250,15 @@ it('does not take another site for the app', function (string $route, string $hr
     'a pattern with one literal label' => ['{sub}.{name}.com', 'https://www.other.com/home'],
 ]);
 
+it('asks on the host a browser would, when the URL holds a backslash', function () {
+    $scan = domainApp($this, [
+        'routes/web.php' => webRoutes("Route::domain('admin.example.test')->group(fn () => Route::view('/@other.test/home', 'a'));"),
+        'resources/views/a.blade.php' => '<a href="https://admin.example.test\@other.test/home">x</a>',
+    ]);
+
+    expect(array_values(links($scan)))->toBe(['certain domain-match']);
+});
+
 it('matches an Inertia link by domain', function () {
     $scan = domainApp($this, [
         'composer.json' => '{"require":{"inertiajs/inertia-laravel":"^2.0"}}',

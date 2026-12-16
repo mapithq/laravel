@@ -8,6 +8,7 @@ use Mapit\Graph\Edge;
 use Mapit\Graph\EdgeType;
 use Mapit\Graph\Evidence;
 use Mapit\Graph\Graph;
+use Mapit\Graph\Merge;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
 use Mapit\Support\ProjectFiles;
@@ -301,7 +302,7 @@ final class Resolver
             return;
         }
 
-        $evidence = $found === [] ? $node->evidence : array_merge([], ...array_map(static fn (Edge $edge): array => $edge->evidence, $missed));
+        $evidence = $found === [] ? $node->evidence : Merge::evidence(array_merge([], ...array_map(static fn (Edge $edge): array => $edge->evidence, $missed)), []);
         // The host is said only when every link left unresolved asked on the same one.
         $domain = count($domains) === 1 ? (string) array_key_first($domains) : '';
         $asked = new Node($node->id, $node->type, $node->label, null, null, [...$node->meta, ...array_filter(['domain' => $domain])], $node->confidence, $evidence);
@@ -320,7 +321,8 @@ final class Resolver
      */
     private function domainOf(Edge $edge, array $nodes): ?string
     {
-        $host = parse_url((string) ($edge->meta['href'] ?? ''), PHP_URL_HOST);
+        // `\` is read as `/`, as a browser reads it and as the parser that found the host did.
+        $host = parse_url(str_replace('\\', '/', (string) ($edge->meta['href'] ?? '')), PHP_URL_HOST);
         if (is_string($host) && $host !== '') {
             return strtolower($host);
         }

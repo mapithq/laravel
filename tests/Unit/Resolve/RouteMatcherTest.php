@@ -102,5 +102,16 @@ it('knows which hosts the app serves', function () {
         ->and(RouteMatcher::serves($domains, 'acme.shops.test'))->toBeTrue()
         ->and(RouteMatcher::serves($domains, 'other.test'))->toBeFalse()
         ->and(RouteMatcher::serves($domains, 'admin.example.test.evil.test'))->toBeFalse()
-        ->and(RouteMatcher::serves(['{account}.{tld}'], 'google.com'))->toBeFalse();
+        ->and(RouteMatcher::serves(['{account}.{tld}'], 'google.com'))->toBeFalse()
+        ->and(RouteMatcher::serves(['{tenant}.co.uk'], 'other.co.uk'))->toBeFalse()
+        ->and(RouteMatcher::serves(['{tenant}.shop.co.uk'], 'acme.shop.co.uk'))->toBeTrue();
+});
+
+it('does not take a route for certain when a redirect host overlaps another pattern', function () {
+    $matcher = matcher([['/z'], ['/z', '{a}.{b}.test']]);
+
+    $match = $matcher->match('GET', '/z', '{t}.example.test');
+
+    expect($match->targets)->toHaveCount(2)->and($match->inferred)->toBeTrue()
+        ->and(matcher([['/z'], ['/z', '{a}.other.test']])->match('GET', '/z', '{t}.example.test')->inferred)->toBeFalse();
 });
