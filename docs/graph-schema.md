@@ -32,6 +32,7 @@ reasoning behind the main choices is in
 | `extractors` | string[] | Extractors that ran, sorted. |
 | `scan_mode` | string | Where routes came from: `runtime` (the booted router) or `static` (`routes/*.php` only, so package routes are missing). |
 | `fallback_reason` | string | Only when `scan_mode` is `static`: why the router was not used. |
+| `scan_host` | object | Only after `mapit:scan --host` read at least one host: `hosts` (those read, in the order given) and `scheme` (ADR 0042). |
 | `stats` | object | `nodes`, `edges`, `nodes_by_type`, `edges_by_type`, `inferred_edges`, `files_scanned`, `files_from_cache`, `duration_ms`. |
 | `unresolved` | object[] | What the resolver could not link, sorted by `kind` then `id`: `kind` (`placeholder`, `missing_view`, `dangling_edge`), `id` (node id, or the id of the removed edge), `missing` (the absent endpoint, dangling edges only), `target` (what was looked for, placeholders and missing views: `by` is `name`, `uri`, `action` or `view`, with `value` and, for a route, `method`), `evidence` (`file:line` strings). |
 | `problems` | object[] | What `mapit:doctor` reports (ADR 0032), most severe first: `code` (`broken_link`, `missing_csrf`, `missing_auth`, `orphaned_route`, `unrouted_action`, `model_without_migration`, `table_without_model`, `unresolved`), `severity` (`high`, `medium`, `low`), `message`, `fix`, and when known `file`, `line` (relative, 1-based) and `node` (the node it is about). |
@@ -310,6 +311,7 @@ runtime mode a route the static reader could not read keeps the URI the router r
 
 | Where | Meta |
 |---|---|
+| `route` node | `read_with_host` (the `--host` whose run alone loaded the route, ADR 0042) |
 | `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
 | `navigates_to` / `submits_to` edge from a `ui_element` (and `href` from a `Route::redirect()` to a full URL) | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |

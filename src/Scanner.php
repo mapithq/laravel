@@ -80,6 +80,18 @@ final class Scanner
         ]);
     }
 
+    /** Whether routes come from a booted router (`--host` needs one). */
+    public function readsRouter(): bool
+    {
+        foreach ($this->extractors as $extractor) {
+            if ($extractor instanceof RouteExtractor && $extractor->readsRouter()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function scan(string $root, ?string $appName = null): ScanResult
     {
         MemoryLimit::atLeast('512M');

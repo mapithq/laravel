@@ -36,7 +36,7 @@ $describe = function (string $class): array {
             'description' => $option->getDescription(),
             'takes_value' => $option->acceptValue(),
             'default' => $option->acceptValue() ? $option->getDefault() : null,
-        ], $options),
+        ], array_values(array_filter($options, fn ($option) => ! str_starts_with($option->getName(), 'internal-')))),
     ];
 };
 
