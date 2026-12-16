@@ -17,6 +17,7 @@ use Mapit\Middleware\AccessRules;
 use Mapit\Middleware\MiddlewareRegistry;
 use Mapit\Resolve\RouteMatcher;
 use Mapit\Routes\ClassLocator;
+use Mapit\Routes\HostRoutes;
 use Mapit\Routes\MiddlewareUse;
 use Mapit\Routes\RouteDefinition;
 use Mapit\Routes\RouteSource;
@@ -47,9 +48,14 @@ final class RouteExtractor implements Extractor
         return $this->fallbackReason;
     }
 
+    public function readsRouter(): bool
+    {
+        return $this->runtime !== null;
+    }
+
     public static function forApplication(Application $app): self
     {
-        return new self(new RuntimeRouteReader($app->make('router'), $app->basePath()));
+        return new self(new RuntimeRouteReader($app->make('router'), $app->basePath(), $app->make(HostRoutes::class)));
     }
 
     public function supports(Stack $stack): bool
@@ -120,6 +126,7 @@ final class RouteExtractor implements Extractor
             'status' => $action->isRedirect() ? $action->status : null,
             'vendor' => $route->vendor ? true : null,
             'package' => $route->package,
+            'read_with_host' => $route->readWithHost,
             'roles' => $this->values($certain, 'roles', 'role'),
             'abilities' => $this->values($certain, 'abilities', 'permission', 'can'),
         ], static fn ($v): bool => $v !== null && $v !== []);

@@ -15,6 +15,7 @@ use Mapit\Graph\Graph;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
 use Mapit\Routes\ClassLocator;
+use Mapit\Routes\HostRoutes;
 use Mapit\Routes\RouteAction;
 use Mapit\Routes\RouteSource;
 use Mapit\Routes\RuntimeRouteReader;
@@ -54,7 +55,7 @@ final class ControllerExtractor implements Extractor
 
     public static function forApplication(Application $app): self
     {
-        return new self(new RuntimeRouteReader($app->make('router'), $app->basePath()));
+        return new self(new RuntimeRouteReader($app->make('router'), $app->basePath(), $app->make(HostRoutes::class)));
     }
 
     public function supports(Stack $stack): bool
