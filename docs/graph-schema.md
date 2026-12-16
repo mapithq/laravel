@@ -277,9 +277,18 @@ work as in any view. `component` is a reserved view namespace here.
 ### Domains, prefixes and relative links
 
 Specified by [ADR 0034](decisions/0034-domains-and-relative-links.md). All keys are optional and
-added, so `schema_version` stays 1. **Status: the route keys are written** (`domain_source`,
-`domain_params`, `prefix_source`, `uri_unreadable`). The edge and placeholder keys are not written yet;
-the changes that follow the ADR add them one by one.
+added, so `schema_version` stays 1. **Status:** written are the route keys (`domain_source`,
+`domain_params`, `prefix_source`, `uri_unreadable`), `href` on the edge of a full URL to the app, `via`
+`domain-match` and `any-domain`, and `domain` on placeholders and `unresolved` targets. `relative`,
+`base_route`, `base`, `href` on other links and `via` `relative` and `assumed-root` are not written yet.
+
+**Matching a URL to a route.** A route with no domain answers on any host. A route with a domain is a
+candidate only when the host fits it (the same literal, or a `{param}` pattern); an `env()` or `config()`
+domain fits no literal host. A `{param}` segment matches a `{param}` segment of any name. The host is known
+for a full URL and for a `Route::redirect()` inside a domain group. When it is unknown, a lone route with a
+domain gives an `inferred` edge (`via: any-domain`), and several candidates of which any has a domain give
+none. When it is known and a route with a domain fits beside another route, both edges are `inferred` (up to
+three). A full URL is a link inside the app when its host is `APP_URL`'s or fits a route domain.
 
 A route whose domain is not a literal has it in its id as the source says it: `env(KEY)`,
 `config(key)`, else `?` (`route:GET:env(REPORTS_DOMAIN)/reports`), in static and in runtime mode.
@@ -297,7 +306,7 @@ runtime mode a route the static reader could not read keeps the URI the router r
 | Where | Meta |
 |---|---|
 | `route` node | `domain_source` (`literal`, `env:<KEY>`, `config:<key>`, `expression`); `prefix_source` (same values, only when a prefix was not a literal); `domain_params` (names in a wildcard domain, `['tenant']`); `uri_unreadable: true` when a prefix could not be read (the route is not matched by URI) |
-| `navigates_to` / `submits_to` edge from a `ui_element` | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
+| `navigates_to` / `submits_to` edge from a `ui_element` (and `href` from a `Route::redirect()` to a full URL) | `href` (as written, only when it differs from the target URI); `relative: true`; `base_route` (id of the route that rendered the page, used as the base); `via`: `relative`, `domain-match`, `any-domain` or `assumed-root` |
 | placeholder `route:?:` node | `domain` and `base` (the URI of the base route) when known |
 | `ui_element` node of a link to a static file (ADR 0041) | `target_kind: asset`; `path` (the URL path as written, `/files/a.pdf`; also for a form or button); `file` (`public/<path>`, only when the file exists). The id is unchanged (`...:link:GET:/files/a.pdf`). |
 | `navigates_to` edge of such a link | `asset: true`. The resolver keeps the edge only when a route has the URI; otherwise it removes the edge and its `route:?:` placeholder and adds no `unresolved` entry. |

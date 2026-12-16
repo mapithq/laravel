@@ -2,6 +2,7 @@
 
 namespace Mapit\Blade;
 
+use Mapit\Resolve\RouteMatcher;
 use Mapit\Support\StaticFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
@@ -13,7 +14,8 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final class TargetParser
 {
-    public function __construct(private readonly ?string $appUrl = null, private readonly ?RouteHelpers $helpers = null, private readonly ?StaticFiles $static = null) {}
+    /** @param  list<string>  $domains  the route domains: a full URL on one is a link inside the app (ADR 0034) */
+    public function __construct(private readonly ?string $appUrl = null, private readonly ?RouteHelpers $helpers = null, private readonly ?StaticFiles $static = null, private readonly array $domains = []) {}
 
     /**
      * @param  bool  $bound  `:href="..."`: the whole value is PHP
@@ -37,9 +39,9 @@ final class TargetParser
         return $this->literal($value);
     }
 
-    private function literal(string $value): ?Target
+    private function literal(string $written): ?Target
     {
-        $value = $this->local($value);
+        [$value, $host] = $this->local($written);
         if ($value === '' || $value[0] === '#' || str_starts_with($value, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $value)) {
             return null;
         }
@@ -48,28 +50,42 @@ final class TargetParser
             return new Target(Target::DYNAMIC); // the current page
         }
 
-        return new Target($this->static?->isAsset($path) ? Target::ASSET : Target::URI, "/{$path}");
+        return new Target(
+            $this->static?->isAsset($path) ? Target::ASSET : Target::URI, "/{$path}",
+            raw: $host === null ? null : $written, host: $host,
+        );
     }
 
-    /** A full URL on the app's own host and base path, as the path it means; anything else unchanged. */
-    private function local(string $value): string
+    /**
+     * A full URL of the app's own, as the path it means; anything else unchanged. It is the app's own on
+     * `APP_URL`'s host and base path, or on a route's domain. The host is kept when the app has route
+     * domains, so the route is chosen as that host would choose it.
+     *
+     * @return array{string, string|null}
+     */
+    private function local(string $value): array
     {
-        if ($this->appUrl === null || ! preg_match('#^(https?:)?//#i', $value)) {
-            return $value;
+        if (! preg_match('#^(https?:)?//#i', $value)) {
+            return [$value, null];
         }
-        $app = parse_url($this->appUrl);
         $url = parse_url($value);
-        if (strcasecmp($app['host'] ?? '', $url['host'] ?? '') !== 0 || ($app['port'] ?? null) !== ($url['port'] ?? null)) {
-            return $value;
-        }
-
-        $base = rtrim($app['path'] ?? '', '/');
+        $host = strtolower($url['host'] ?? '');
+        $app = $this->appUrl === null ? [] : parse_url($this->appUrl);
         $path = $url['path'] ?? '';
-        if ($base !== '' && $path !== $base && ! str_starts_with($path, "{$base}/")) {
-            return $value;
+
+        if ($host !== '' && strcasecmp($app['host'] ?? '', $host) === 0) {
+            $base = rtrim($app['path'] ?? '', '/');
+            if (($app['port'] ?? null) !== ($url['port'] ?? null)
+                || ($base !== '' && $path !== $base && ! str_starts_with($path, "{$base}/"))) {
+                return [$value, null];
+            }
+
+            return ['/'.ltrim(substr($path, strlen($base)), '/'), $this->domains === [] ? null : $host];
         }
 
-        return '/'.ltrim(substr($path, strlen($base)), '/');
+        return $host !== '' && RouteMatcher::serves($this->domains, $host)
+            ? ['/'.ltrim($path, '/'), $host]
+            : [$value, null];
     }
 
     private function expression(string $code): ?Target

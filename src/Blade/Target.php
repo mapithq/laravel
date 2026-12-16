@@ -34,5 +34,8 @@ final readonly class Target
         public ?string $call = null,
         /** For `strip_leaves_space`: where the wrapper is declared, `app/helpers.php:12`. */
         public ?string $wrapperAt = null,
+        /** A full URL of the app, as written, and its host; both null otherwise. */
+        public ?string $raw = null,
+        public ?string $host = null,
     ) {}
 }

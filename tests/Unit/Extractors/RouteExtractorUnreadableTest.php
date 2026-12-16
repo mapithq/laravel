@@ -219,7 +219,8 @@ it('does not match a link to such a route by its URI, but still by its name', fu
     }
 
     expect($targets['ui_element:links:link:GET:/offers'])->toBe(['route:?:/offers'])
-        ->and($targets['ui_element:links:link:GET:/login'])->toBe(['route:GET:/login'])
+        // `/login` also exists on the env() domain and the page's host is unknown: neither is chosen (ADR 0034).
+        ->and($targets['ui_element:links:link:GET:/login'])->toBe(['route:?:/login'])
         ->and($graph->node('route:GET:/{?}/offers'))->not->toBeNull();
 
     $byName = collect($graph->edges())->first(fn ($e) => $e->type->value === 'navigates_to' && $e->to === 'route:GET:/{?}/offers');

@@ -20,6 +20,7 @@ use Mapit\Graph\Evidence;
 use Mapit\Graph\Graph;
 use Mapit\Graph\Node;
 use Mapit\Graph\NodeType;
+use Mapit\Resolve\RouteMatcher;
 use Mapit\Routes\ClassLocator;
 use Mapit\Support\ProjectFiles;
 use Mapit\Support\StaticFiles;
@@ -69,7 +70,7 @@ final class BladeExtractor implements Extractor
 
         $this->components = new ClassComponents($this->locator);
         $this->inline = [];
-        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files), $this->static = StaticFiles::of($files));
+        $this->targets = new TargetParser(AppUrl::of($files), RouteHelpers::of($files), $this->static = StaticFiles::of($files), RouteMatcher::domainsOf($graph->nodes()));
 
         $this->views = $files->viewNames();
 
@@ -261,7 +262,7 @@ final class BladeExtractor implements Extractor
                     $choice->via !== null => array_filter(['via' => $choice->via, 'ternary' => $conditional ?: null, 'guarded' => $choice->guarded ?: null]),
                     $conditional => ['via' => 'ternary'],
                     default => [],
-                } + ($choice->kind === Target::ASSET ? ['asset' => true] : []),
+                } + ($choice->kind === Target::ASSET ? ['asset' => true] : []) + ($choice->host === null ? [] : ['href' => $choice->raw]),
             ));
         }
 
