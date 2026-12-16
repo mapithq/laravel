@@ -302,7 +302,7 @@ it('loads the guarded routes in a real child process', function () {
         $process->setTimeout(120)->run();
 
         return [
-            'stderr' => $process->getErrorOutput().$process->getOutput(),
+            'stderr' => $process->getErrorOutput(),
             'status' => $process->getExitCode(),
             'report' => json_decode($process->getOutput(), true) ?? throw new RuntimeException($process->getOutput().$process->getErrorOutput()),
             'routes' => routeNodes(json_decode(file_get_contents("{$app}/storage/mapit/graph.json"), true)),
@@ -329,7 +329,7 @@ it('loads the guarded routes in a real child process', function () {
 
     $crash = $scan('--host=reports.shop.test', '--host=panel.shop.test');
     // What the crashed child printed is passed on, and stdout stays JSON.
-    expect($crash['stderr'])->toContain('QueryException')
+    expect($crash['stderr'])->toContain('In Connection.php')
         ->and($crash['status'])->toBe(1)
         ->and($crash['report']['host_runs'][0]['message'])->toContain('did not boot with host reports.shop.test', 'QueryException')
         ->and($crash['report']['host_runs'][1])->toMatchArray(['ok' => true, 'new_routes' => 2]);

@@ -22,8 +22,9 @@ request to your app, runs no database query and calls none of your controllers,
 jobs or models.
 
 It starts two programs, each only when you ask: your system's file opener with `--open`, and with `--host` your own
-`php artisan`, once per host, which boots your application as for that host. Whatever your app does at boot for that
-host happens.
+`php artisan`, once per host, which boots your application as for that host. A small Mapit file is prepended to that
+process to set the host; it then loads the `auto_prepend_file` you already had, if any. Whatever your app does at
+boot for that host happens.
 
 ## What Mapit writes
 
